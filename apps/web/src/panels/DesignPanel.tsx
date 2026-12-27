@@ -67,14 +67,14 @@ export function DesignPanel({ editor }: { editor: Editor }) {
       </div>
 
       {single && parent?.layout && (
-        <Section title="Auto layout child">
+        <Section title="Placement">
           <div className="row">
             <Segmented
               label="Positioning"
               value={single.positioning ?? "auto"}
               options={[
-                { value: "auto", label: "In flow" },
-                { value: "absolute", label: "Absolute" },
+                { value: "auto", label: "Lines up" },
+                { value: "absolute", label: "Free" },
               ]}
               onChange={(v) => commit("Positioning", ids, { positioning: v })}
             />
@@ -163,7 +163,7 @@ function AutoLayoutSection({ editor, node }: { editor: Editor; node: ViewportNod
   const set = (patch: Partial<AutoLayout>, live?: boolean) => commit("Auto layout", [node.id], { layout: { ...l!, ...patch } }, live);
   return (
     <Section
-      title="Auto layout"
+      title="Arrange"
       actions={
         l ? (
           <IconButton label="Remove auto layout" onClick={() => commit("Remove auto layout", [node.id], { layout: undefined, horizontalSizing: "fixed", verticalSizing: "fixed" })}>
@@ -188,11 +188,11 @@ function AutoLayoutSection({ editor, node }: { editor: Editor; node: ViewportNod
               ]}
               onChange={(v) => set({ direction: v })}
             />
-            <NumberField label="Gap" value={l.primaryAlign === "space-between" ? null : l.gap} min={0} onChange={(v, live) => set({ gap: v, primaryAlign: l.primaryAlign === "space-between" ? "start" : l.primaryAlign }, live)} />
+            <NumberField label="Space" value={l.primaryAlign === "space-between" ? null : l.gap} min={0} onChange={(v, live) => set({ gap: v, primaryAlign: l.primaryAlign === "space-between" ? "start" : l.primaryAlign }, live)} />
           </div>
           <div className="grid2">
-            <NumberField label="Pad X" value={l.padding.left === l.padding.right ? l.padding.left : null} min={0} onChange={(v, live) => set({ padding: { ...l.padding, left: v, right: v } }, live)} />
-            <NumberField label="Pad Y" value={l.padding.top === l.padding.bottom ? l.padding.top : null} min={0} onChange={(v, live) => set({ padding: { ...l.padding, top: v, bottom: v } }, live)} />
+            <NumberField label="Sides" value={l.padding.left === l.padding.right ? l.padding.left : null} min={0} onChange={(v, live) => set({ padding: { ...l.padding, left: v, right: v } }, live)} />
+            <NumberField label="Top" value={l.padding.top === l.padding.bottom ? l.padding.top : null} min={0} onChange={(v, live) => set({ padding: { ...l.padding, top: v, bottom: v } }, live)} />
           </div>
           <div className="grid2">
             <Select
@@ -219,7 +219,7 @@ function AutoLayoutSection({ editor, node }: { editor: Editor; node: ViewportNod
           </div>
         </>
       ) : (
-        <p className="hint">Stack children in a row or column with consistent spacing. Shift+A</p>
+        <p className="hint">Line things up in a row or column, evenly spaced. Shift+A</p>
       )}
     </Section>
   );

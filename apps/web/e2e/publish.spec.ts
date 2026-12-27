@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => indexedDB.deleteDatabase("viewport"));
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__viewport);
+  await page.getByRole("button", { name: "Just look around" }).click();
 });
 
 test("publish: layers move in 3D as the page scrolls", async ({ page }, info) => {

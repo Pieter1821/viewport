@@ -18,6 +18,7 @@ async function boot(page: Page, fresh = true) {
   }
   await page.goto("/");
   await page.waitForFunction(() => (window as unknown as Win).__viewport && (window as unknown as Win).__viewportEngine);
+  if (fresh) await page.getByRole("button", { name: "Just look around" }).click();
   return errors;
 }
 

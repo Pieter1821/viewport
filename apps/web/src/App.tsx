@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
 import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, saveDocumentFile, saveWorkingCopy, supportsFileSystem } from "./editor/files";
@@ -10,6 +10,9 @@ import { DesignPanel } from "./panels/DesignPanel";
 import { DevPanel } from "./panels/DevPanel";
 import { Logo } from "./brand/Logo";
 import { Icon } from "./panels/Icon";
+import { AddPanel, DRAG_TYPE } from "./panels/AddPanel";
+import { QuickBar } from "./panels/QuickBar";
+import { StartScreen } from "./panels/StartScreen";
 
 const TOOLS: { tool: Tool; key: string; label: string; icon: string }[] = [
   { tool: "move", key: "V", label: "Move", icon: "M4 2l9 6-4 1 2 5-2 1-2-5-3 3z" },
@@ -26,6 +29,7 @@ type SaveState = "saved" | "unsaved" | "saving" | "local";
 export function App() {
   const measurer = useMemo<TextMeasurer>(() => createCanvasMeasurer(), []);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [starting, setStarting] = useState<Starting>(false);
 
   useEffect(() => {
     requestPersistentStorage();
@@ -35,12 +39,17 @@ export function App() {
       const stress = params.get("stress")?.match(/^(\d{1,4})x(\d{1,4})$/);
       const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : wc?.doc ?? buildSampleDocument(measurer);
       setEditor(new Editor(new DocumentStore(doc, measurer)));
+      // First visit: ask what they want to make.
+      setStarting(!wc && !stress && !params.has("new") && "first");
     });
   }, [measurer]);
 
   if (!editor) return <div className="boot" aria-busy="true" />;
-  return <Workspace editor={editor} measurer={measurer} replaceEditor={setEditor} />;
+  return <Workspace editor={editor} measurer={measurer} replaceEditor={setEditor} starting={starting} setStarting={setStarting} />;
 }
+
+/** The start screen: closed, shown on a first visit, or opened with New. */
+type Starting = false | "first" | "new";
 
 type RenderStatsView = { drawn: number; culled: number; ms: number };
 /** Render stats arrive every frame; only this label re-renders, at most 4 times a second. */
@@ -77,7 +86,8 @@ function ZoomLabel({ editor }: { editor: Editor }) {
   return <>{Math.round(st.camera.zoom * 100)}%</>;
 }
 
-function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measurer: TextMeasurer; replaceEditor: (e: Editor) => void }) {
+function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: { editor: Editor; measurer: TextMeasurer; replaceEditor: (e: Editor) => void; starting: Starting; setStarting: (v: Starting) => void }) {
+  const [dropping, setDropping] = useState(false);
   // Panels re-render on edits, selection, tool and mode; never on pan or zoom.
   useRevision(editor);
   const st = editor.state;
@@ -86,7 +96,8 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
   const [saveState, setSaveState] = useState<SaveState>("local");
   const statsStore = useMemo(createStatsStore, []);
   const [error, setError] = useState<string | null>(null);
-  const savedVersion = useRef(editor.store.version);
+  /** The document version last written to a file; -1 when it never was. */
+  const savedVersion = useRef(-1);
   const centerRef = useRef<HTMLElement>(null);
   const canvasSize = { get current() { const el = centerRef.current; return { w: el?.clientWidth ?? 1200, h: el?.clientHeight ?? 800 }; } };
 
@@ -100,10 +111,12 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
 
   // Autosave a working copy to IndexedDB shortly after each change.
   useEffect(() => {
+    // Nothing is kept until a first-time visitor has chosen what to make.
+    if (starting === "first") return;
     const t = setTimeout(() => saveWorkingCopy(editor.doc as never, fileName).catch(() => undefined), 400);
     if (editor.store.version !== savedVersion.current) setSaveState(handle.current ? "unsaved" : "local");
     return () => clearTimeout(t);
-  }, [editor.store.version]);
+  }, [editor, editor.store.version, starting]);
 
   const save = async (saveAs = false) => {
     try {
@@ -126,6 +139,7 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
       if (!r) return;
       const next = new Editor(new DocumentStore(r.doc, measurer));
       handle.current = r.handle as FsHandle;
+      savedVersion.current = next.store.version;
       setFileName(r.name);
       replaceEditor(next);
     } catch (e) {
@@ -133,11 +147,46 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
     }
   };
 
-  const newDoc = () => {
-    if (saveState === "unsaved" && !confirm("Discard unsaved changes?")) return;
+  const startFrom = (key: string) => {
+    // Work that is not in a file exists only here, so ask before replacing it.
+    const unsaved = editor.store.version !== savedVersion.current && Object.keys(editor.doc.nodes).length > editor.doc.pageIds.length;
+    if (starting === "new" && unsaved && !confirm("Start something new? Your current design has not been saved to a file and will be replaced.")) return;
     handle.current = null;
+    savedVersion.current = -1;
     setFileName(null);
-    replaceEditor(new Editor(new DocumentStore(createDocument("Untitled"), measurer)));
+    setStarting(false);
+    replaceEditor(new Editor(new DocumentStore(buildTemplate(key, measurer), measurer)));
+  };
+
+  /** The page point in the middle of the canvas, or under the pointer. */
+  const pagePoint = (at?: { clientX: number; clientY: number }) => {
+    const r = centerRef.current!.getBoundingClientRect();
+    return editor.screenToPage(at ? at.clientX - r.left : r.width / 2, at ? at.clientY - r.top : r.height / 2);
+  };
+  const addImages = async (files: FileList, p = pagePoint()) => {
+    try {
+      for (const [n, file] of [...files].entries()) await editor.insertImage(file, { x: p.x + n * 24, y: p.y + n * 24 });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const onDragOver = (e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes(DRAG_TYPE) && !e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setDropping(true);
+    // Outline the frame that will receive the drop.
+    const into = editor.containerAt(pagePoint(e));
+    const hover = into === editor.state.pageId ? null : into;
+    if (hover !== editor.state.hover) editor.set({ hover });
+  };
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDropping(false);
+    editor.set({ hover: null });
+    const key = e.dataTransfer.getData(DRAG_TYPE);
+    if (key) editor.insert(key, pagePoint(e));
+    else if (e.dataTransfer.files.length) addImages(e.dataTransfer.files, pagePoint(e));
   };
 
   /** Build a web page from the frames on the current page: preview it, or download it. */
@@ -242,7 +291,7 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
           <Logo size={22} />
         </div>
         <nav className="file-actions" aria-label="File">
-          <button className="text-btn" onClick={newDoc} title="New document">
+          <button className="text-btn" onClick={() => setStarting("new")} title="Start something new">
             New
           </button>
           <button className="text-btn" onClick={open} title="Open (Ctrl+O)">
@@ -295,10 +344,12 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
       )}
 
       <aside className="left">
+        {st.mode === "design" && <AddPanel onAdd={(key) => (editor.insert(key, pagePoint()), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
-      <main className="center" ref={centerRef}>
+      <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
         <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
+        <QuickBar editor={editor} />
         {st.mode === "design" && (
           <div className="tools" role="toolbar" aria-label="Tools">
             {TOOLS.map((t) => (
@@ -319,6 +370,8 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
         )}
       </main>
       <aside className="right">{st.mode === "dev" ? <DevPanel editor={editor} measurer={measurer} /> : <DesignPanel editor={editor} />}</aside>
+
+      {starting && <StartScreen onPick={startFrom} onClose={() => setStarting(false)} />}
 
       <footer className="statusbar">
         <span>{st.selection.length ? `${st.selection.length} selected` : `${nodeCount} layers`}</span>

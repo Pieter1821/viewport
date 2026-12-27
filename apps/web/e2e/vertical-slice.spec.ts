@@ -129,7 +129,8 @@ test("vertical slice: create, edit, save, reopen, inspect, export, MCP", async (
 
   // 7. Reopen: new empty document, then open the saved file.
   await page.getByRole("button", { name: "New", exact: true }).click();
-  await expect(page.locator(".layer-row")).toHaveCount(0);
+  await page.getByRole("button", { name: /A blank page/ }).click();
+  await expect(page.locator(".layer-row")).toHaveCount(1);
   const choosing = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await (await choosing).setFiles(file);

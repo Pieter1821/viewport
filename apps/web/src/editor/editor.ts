@@ -3,6 +3,8 @@ import {
   DocumentStore,
   newId,
   subtreeIds,
+  buildOps,
+  INSERTABLES,
   worldBounds,
   worldMatrix,
   invert,
@@ -213,6 +215,61 @@ export class Editor {
     const node = createNode(type, { parentId, name: `${name} ${count}`, x: Math.round(local.x), y: Math.round(local.y), width: Math.round(rect.width), height: Math.round(rect.height), ...extra });
     this.transact(`Add ${name.toLowerCase()}`, [{ op: "create", node }]);
     return node.id;
+  }
+
+  /**
+   * Add a ready-made element at a page point. Sections join the web page under
+   * the point; other elements go into the frame under it.
+   */
+  insert(key: string, p: { x: number; y: number }): NodeId {
+    const item = INSERTABLES.find((i) => i.key === key)!;
+    const spec = item.spec();
+    let parentId = this.containerAt(p);
+    if (item.section) {
+      // Climb to the top-level frame; only a stacked page can take a section.
+      while (parentId !== this._state.pageId && this.doc.nodes[parentId]!.parentId !== this._state.pageId) parentId = this.doc.nodes[parentId]!.parentId!;
+      if (this.doc.nodes[parentId]!.layout?.direction !== "vertical") parentId = this._state.pageId;
+    }
+    const parent = this.doc.nodes[parentId]!;
+    const local = this.toLocal(parentId, p);
+    let at: { x?: number; y?: number; index?: number };
+    if (parent.type === "frame" && parent.layout) {
+      const down = parent.layout.direction === "vertical";
+      const before = parent.children.findIndex((c) => {
+        const n = this.doc.nodes[c]!;
+        return down ? local.y < n.y + n.height / 2 : local.x < n.x + n.width / 2;
+      });
+      at = { index: before < 0 ? parent.children.length : before };
+    } else at = { x: Math.round(local.x - (spec.props.width ?? 120) / 2), y: Math.round(local.y - (spec.props.height ?? 40) / 2) };
+    // Dark text would vanish on the dark canvas, so loose text outside any page is light.
+    if (parentId === this._state.pageId && spec.type === "text") spec.props.fills = [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }];
+    const { id, ops } = buildOps(spec, parentId, at);
+    this.transact(`Add ${item.label.toLowerCase()}`, ops);
+    this.set({ selection: [id], tool: "move", mode: "design", editingTextId: null });
+    return id;
+  }
+
+  /** Add an image file at a page point, no wider than 600px. */
+  async insertImage(file: File, p: { x: number; y: number }) {
+    if (!file.type.startsWith("image/")) throw new Error(`${file.name} is not an image.`);
+    if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name} is larger than 10 MB. Use a smaller copy.`);
+    const bitmap = await createImageBitmap(file);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const asset = { id: newId("a_"), name: file.name, mime: file.type, width: bitmap.width, height: bitmap.height, data: btoa(binary) };
+    const scale = Math.min(1, 600 / bitmap.width);
+    const width = Math.round(bitmap.width * scale);
+    const height = Math.round(bitmap.height * scale);
+    bitmap.close();
+    const parentId = this.containerAt(p);
+    const local = this.toLocal(parentId, p);
+    const node = createNode("image", { parentId, name: file.name.replace(/\.[^.]+$/, ""), assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });
+    this.transact("Add image", [
+      { op: "putAsset", asset },
+      { op: "create", node },
+    ]);
+    this.set({ selection: [node.id], tool: "move" });
   }
 
   deleteSelection() {
