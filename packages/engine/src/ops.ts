@@ -14,7 +14,8 @@ export type Op =
   | { op: "setTokens"; tokens: TokenGroup }
   | { op: "putAsset"; asset: Asset }
   | { op: "removeAsset"; id: string }
-  | { op: "renameDocument"; name: string };
+  | { op: "renameDocument"; name: string }
+  | { op: "setDarkColours"; colours: Record<string, string> };
 
 /** Fields an update may change. Structure (id, type, parent, children) changes only via create/move/delete. */
 export type NodePatch = Partial<Omit<ViewportNode, "id" | "type" | "parentId" | "children">>;
@@ -158,6 +159,12 @@ export function applyOp(doc: ViewportDocument, op: Op): Op[] {
       if (users.length) throw new OpError(`Asset ${op.id} is still used by ${users.length} node(s)`);
       delete doc.assets[op.id];
       return [{ op: "putAsset", asset: before }];
+    }
+
+    case "setDarkColours": {
+      const before = { ...doc.darkColours };
+      doc.darkColours = { ...op.colours };
+      return [{ op: "setDarkColours", colours: before }];
     }
 
     case "renameDocument": {

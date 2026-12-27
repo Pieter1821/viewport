@@ -1,5 +1,6 @@
 import { worldBounds, worldMatrix, type Matrix } from "./geometry";
 import { colorToHex, type Color, type NodeId, type Paint, type ViewportDocument, type ViewportNode } from "./model";
+import { darkHex, darkImage, MOON, roleOf, SUN, SWITCH } from "./theme";
 import { estimateMeasurer, layoutText, underlineMetrics, type TextMeasurer } from "./text";
 
 /**
@@ -15,6 +16,8 @@ class SvgWriter {
   private seq = 0;
   /** Keeps ids unique when several SVGs are inlined into one HTML page. */
   idPrefix = "";
+  /** Carry each colour's dark partner along, so a page can switch without being drawn twice. */
+  dark = false;
   private doc: ViewportDocument;
   private measurer: TextMeasurer;
   constructor(doc: ViewportDocument, measurer: TextMeasurer) {
@@ -26,14 +29,21 @@ class SvgWriter {
     return `${this.idPrefix}${prefix}${++this.seq}`;
   }
 
-  colorAttr(c: Color, attr: "fill" | "stroke"): string {
+  private partner(c: Color, n: ViewportNode, attr: "fill" | "stroke", variable: string): string {
+    const role = this.dark ? roleOf(n, attr) : null;
+    if (!role) return "";
+    const hex = darkHex(this.doc, colorToHex(c, false), role);
+    return hex.toLowerCase() === colorToHex(c, false).toLowerCase() ? "" : ` style="${variable}:${hex}"`;
+  }
+
+  colorAttr(c: Color, attr: "fill" | "stroke", n: ViewportNode): string {
     const a = c.a < 1 ? ` ${attr}-opacity="${num(c.a)}"` : "";
-    return `${attr}="${colorToHex(c, false)}"${a}`;
+    return `${attr}="${colorToHex(c, false)}"${a}${this.partner(c, n, attr, attr === "fill" ? "--df" : "--ds")}`;
   }
 
   paintAttr(p: Paint | undefined, attr: "fill" | "stroke", n: ViewportNode): string {
     if (!p || p.visible === false) return `${attr}="none"`;
-    if (p.type === "solid") return this.colorAttr(p.color, attr);
+    if (p.type === "solid") return this.colorAttr(p.color, attr, n);
     if (p.type === "linear-gradient") {
       const gid = this.id("g");
       // CSS angle convention: 0deg points up, 90deg points right.
@@ -46,7 +56,7 @@ class SvgWriter {
         x2 = cx + Math.cos(rad) * len,
         y2 = cy + Math.sin(rad) * len;
       const stops = p.stops
-        .map((s) => `<stop offset="${num(s.offset)}" stop-color="${colorToHex(s.color, false)}"${s.color.a < 1 ? ` stop-opacity="${num(s.color.a)}"` : ""}/>`)
+        .map((s) => `<stop offset="${num(s.offset)}" stop-color="${colorToHex(s.color, false)}"${s.color.a < 1 ? ` stop-opacity="${num(s.color.a)}"` : ""}${this.partner(s.color, n, attr, "--dc")}/>`)
         .join("");
       this.defs.push(
         `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${num(x1)}" y1="${num(y1)}" x2="${num(x2)}" y2="${num(y2)}">${stops}</linearGradient>`,
@@ -110,7 +120,8 @@ class SvgWriter {
 
   node(id: NodeId): string {
     const n = this.doc.nodes[id]!;
-    if (!n.visible) return "";
+    // The sun is hidden in light mode, but a page that can switch needs it drawn.
+    if (!n.visible && !(this.dark && n.name === SUN)) return "";
     const tf = n.rotation ? `translate(${num(n.x)} ${num(n.y)}) rotate(${num(n.rotation)})` : `translate(${num(n.x)} ${num(n.y)})`;
     const attrs = [`transform="${tf}"`, `data-name="${esc(n.name)}"`];
     if (n.opacity < 1) attrs.push(`opacity="${num(n.opacity)}"`);
@@ -145,7 +156,12 @@ class SvgWriter {
       }
     } else if (n.type === "image") {
       const asset = n.assetId ? this.doc.assets[n.assetId] : undefined;
-      if (asset) body.push(`<image href="data:${esc(asset.mime)};base64,${esc(asset.data)}" width="${num(n.width)}" height="${num(n.height)}" preserveAspectRatio="xMidYMid slice"${filter}/>`);
+      if (asset) {
+        const picture = (href: string, mode: string) => `<image${mode} href="${href}" width="${num(n.width)}" height="${num(n.height)}" preserveAspectRatio="xMidYMid slice"${filter}/>`;
+        const other = this.dark ? darkImage(this.doc, n) : null;
+        body.push(picture(`data:${esc(asset.mime)};base64,${esc(asset.data)}`, other ? ' class="vp-light"' : ""));
+        if (other) body.push(picture(esc(other), ' class="vp-dark"'));
+      }
     } else if (n.type !== "group") {
       // Paint each fill as its own layer, bottom first.
       const fills = n.fills.filter((p) => p.visible !== false);
@@ -169,6 +185,11 @@ class SvgWriter {
       }
       body.push(kids);
     }
+    if (this.dark) {
+      if (n.name === SUN) attrs.push('class="vp-dark"');
+      if (n.name === MOON) attrs.push('class="vp-light"');
+      if (n.component?.key === SWITCH) attrs.push('class="vp-switch" role="button" tabindex="0" aria-label="Dark mode"');
+    }
     return `<g ${attrs.join(" ")}>${body.join("")}</g>`;
   }
 }
@@ -179,6 +200,8 @@ export interface SvgExportOptions {
   padding?: number;
   /** Prefix for gradient, clip and filter ids. */
   idPrefix?: string;
+  /** For web pages with a dark mode switch. */
+  dark?: boolean;
 }
 
 export function exportSvg(doc: ViewportDocument, id: NodeId, opts: SvgExportOptions = {}): string {
@@ -186,6 +209,7 @@ export function exportSvg(doc: ViewportDocument, id: NodeId, opts: SvgExportOpti
   if (!n) throw new Error(`Node ${id} does not exist`);
   const w = new SvgWriter(doc, opts.measurer ?? estimateMeasurer);
   w.idPrefix = opts.idPrefix ?? "";
+  w.dark = !!opts.dark;
   const pad = opts.padding ?? 0;
   if (n.type === "page") {
     const kids = n.children.map((c) => w.node(c)).join("");

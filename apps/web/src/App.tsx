@@ -1,6 +1,6 @@
 import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildPrototype, exportSvg, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
 import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, autosaveToHandle, saveDocumentFile, saveWorkingCopy } from "./editor/files";
@@ -497,6 +497,16 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
         <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
         <QuickBar editor={editor} onError={setError} />
+        {hasDarkMode(editor.store.doc) && (
+          <div className="theme-preview" role="group" aria-label="Preview colours">
+            <button className={st.dark ? "" : "on"} aria-pressed={!st.dark} onClick={() => editor.set({ dark: false })}>
+              Light
+            </button>
+            <button className={st.dark ? "on" : ""} aria-pressed={st.dark} onClick={() => editor.set({ dark: true })}>
+              Dark
+            </button>
+          </div>
+        )}
         {st.editingState && (
           <div className="state-banner" role="status">
             Editing the <strong>{st.editingState.name}</strong> state. Changes apply to this state only.

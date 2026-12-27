@@ -120,6 +120,14 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
       addMenu(doc, n, links, width);
       kids = flow(doc, n);
       n.height = Math.min(n.height, 64);
+      // With no room to breathe, the bar's button goes into the menu too.
+      const button = kids.find((c) => c.name === "Button");
+      const panel = n.children.map((c) => doc.nodes[c]!).find((c) => c.name === "Menu panel");
+      if (button && panel && need() + (kids.length - 1) * Math.max(0, 12 - l.gap) > inner) {
+        applyOps(doc, [{ op: "move", id: button.id, parentId: panel.id }]);
+        panel.height += button.height + 20;
+        kids = flow(doc, n);
+      }
     }
     if (need() > inner) {
       const share = Math.floor((inner - (kids.length - 1) * l.gap) / kids.length);
@@ -208,8 +216,9 @@ export function fitOps(doc: Readonly<Doc>, id: NodeId, width: number, measurer?:
       ops.push({ op: "create", node: { ...after, children: [] }, index: next.nodes[after.parentId!]!.children.indexOf(nid) });
       continue;
     }
+    if (before.parentId !== after.parentId) ops.push({ op: "move", id: nid, parentId: after.parentId!, index: next.nodes[after.parentId!]!.children.indexOf(nid) });
     const set: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(after)) if (k !== "children" && JSON.stringify(v) !== JSON.stringify(before[k])) set[k] = v;
+    for (const [k, v] of Object.entries(after)) if (k !== "children" && k !== "parentId" && JSON.stringify(v) !== JSON.stringify(before[k])) set[k] = v;
     if (Object.keys(set).length) ops.push({ op: "update", id: nid, set: set as NodePatch });
   }
   return ops;

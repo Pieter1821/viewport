@@ -76,6 +76,8 @@ export interface EditorState {
   playing: { ids: NodeId[]; start: number } | null;
   camera: Camera;
   editingTextId: NodeId | null;
+  /** Show the canvas as visitors see it in dark mode. */
+  dark: boolean;
   /** The element whose state is being looked at and edited, instead of the default. */
   editingState: { id: NodeId; name: string } | null;
   marquee: Rect | null;
@@ -126,6 +128,7 @@ export class Editor {
       playing: null,
       camera: { x: -80, y: -80, zoom: 1 },
       editingTextId: null,
+      dark: false,
       editingState: null,
       marquee: null,
     };
@@ -154,6 +157,24 @@ export class Editor {
     return this.view.doc;
   }
   private view: { key: string; doc: ViewportDocument } | null = null;
+
+  // ---------- dark mode
+
+  /** Choose the dark partner of a colour; null goes back to the automatic one. */
+  setDarkColour(key: string, hex: string | null) {
+    const colours = { ...this.store.doc.darkColours };
+    if (hex) colours[key] = hex;
+    else delete colours[key];
+    this.store.transact("Dark colour", [{ op: "setDarkColours", colours }], { mergeKey: `dark-${key}` });
+  }
+
+  /** A different picture for dark mode, such as a light version of a logo; null removes it. */
+  async setDarkPicture(id: NodeId, file: File | null) {
+    const asset = file ? await readPicture(file, { trim: true }) : null;
+    // A logo is the same everywhere, so every copy of it gets the dark one.
+    const same = Object.values(this.store.doc.nodes).filter((n) => n.assetId === this.store.doc.nodes[id]!.assetId);
+    this.store.transact("Dark mode picture", [...(asset ? [{ op: "putAsset" as const, asset }] : []), ...same.map((n) => ({ op: "update" as const, id: n.id, set: { darkAssetId: asset?.id } }))]);
+  }
 
   // ---------- states
 

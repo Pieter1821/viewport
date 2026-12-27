@@ -15,6 +15,7 @@ import {
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
 import { PRESETS as SCREENS } from "../editor/editor";
+import { DarkColours, DarkPicture } from "./DarkMode";
 import { StatesSection } from "./States";
 import { DEVICES } from "./devices";
 import { copiesOf, copyOf } from "@viewport/engine";
@@ -83,6 +84,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
           </div>
         </Section>
       )}
+      {single?.type === "image" && <DarkPicture editor={editor} id={single.id} />}
       {single && <ComponentSection editor={editor} id={single.id} />}
       {(() => {
         const id = editor.state.editingState?.id ?? (single && editor.doc.nodes[single.parentId!]?.type !== "page" ? single.id : null);
@@ -669,6 +671,7 @@ function DocumentPanel({ editor }: { editor: Editor }) {
   return (
     <div className="panel-scroll">
       <NewScreenSection editor={editor} />
+      <DarkColours editor={editor} />
       <Section title="Document">
         <label className="select">
           <span className="field-label static">Name</span>

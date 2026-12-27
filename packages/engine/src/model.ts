@@ -214,6 +214,8 @@ export interface ViewportNode {
 
   /** Image nodes. */
   assetId?: string;
+  /** A different picture for dark mode, such as a light logo. */
+  darkAssetId?: string;
 
   /** Set on the outer layer of a ready-made component, so its variant and style can be changed later. */
   component?: { key: string; variant: Record<string, string>; style: string };
@@ -269,6 +271,8 @@ export interface ViewportDocument {
   nodes: Record<NodeId, ViewportNode>;
   assets: Record<string, Asset>;
   tokens: TokenGroup;
+  /** Dark partners chosen by hand, by role and light colour. The rest are worked out. */
+  darkColours?: Record<string, string>;
 }
 
 export const DEFAULT_TEXT_STYLE: TextStyle = {

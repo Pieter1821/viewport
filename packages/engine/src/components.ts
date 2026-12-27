@@ -121,6 +121,11 @@ const navigation = [
   part("Navigation", "navbar", "Navbar", navbar, { props: { Type: ["Simple", "Centred logo", "Split", "Transparent", "Dark"] }, section: true, place: "top" }),
   part("Navigation", "sidebar", "Sidebar", (v) => sidebar(v.Selected), { props: { Selected: ["Home", "Projects", "Messages", "Settings"] }, place: "left" }),
   part("Navigation", "breadcrumbs", "Breadcrumbs", () => p.row("Breadcrumbs", 12, [p.link("Home"), p.link("/", p.FAINT), p.link("Projects"), p.link("/", p.FAINT), text("Current", "This page", 16, INK, 600)])),
+  part("Navigation", "theme-switch", "Dark mode switch", () => {
+    const sun = p.glyph("Sun", 20, INK, 10, 10);
+    sun.props.visible = false;
+    return box("Dark mode switch", { width: 40, height: 40, radius: 20, fill: SOFT }, [p.glyph("Moon", 20, INK, 10, 10), sun]);
+  }),
   part("Navigation", "tabs", "Tabs", tabs, { props: { Type: ["Pill", "Underline"] } }),
   part("Navigation", "pagination", "Pagination", (v) => p.row("Pagination", 8, [p.makeButton("Previous", "Outline", "Small"), ...["1", "2", "3"].map((n) => pageNumber(n, n === v.Page)), p.makeButton("Next", "Outline", "Small")]), { props: { Page: ["1", "2", "3"] } }),
 ];

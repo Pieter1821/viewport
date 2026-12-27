@@ -1,6 +1,7 @@
 import { worldBounds, type Rect } from "./geometry";
 import type { NodeId, ViewportDocument, ViewportNode } from "./model";
 import { motionCss } from "./motion";
+import { THEME_JS } from "./theme";
 import { STATE_JS } from "./states-web";
 import { BASE_CSS, GROUP_CSS, esc, frameArt, num, publishableFrames, shell, type PublishOptions } from "./publish";
 import { isTilted, project } from "./tilt";
@@ -126,5 +127,5 @@ export function buildPrototype(doc: ViewportDocument, opts: PublishOptions = {})
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
   const body = `<nav><button id="back">Back</button><button id="restart">Start again</button></nav>
 <main>${sections.join("\n")}</main>`;
-  return shell(`${doc.name}: prototype`, csp, CSS, body, JS + STATE_JS, doc).replace("<body>", `<body data-start="${esc(anchor(startScreen(doc, opts.pageId)!.id))}">`);
+  return shell(`${doc.name}: prototype`, csp, CSS, body, JS + STATE_JS + THEME_JS, doc).replace("<body>", `<body data-start="${esc(anchor(startScreen(doc, opts.pageId)!.id))}">`);
 }

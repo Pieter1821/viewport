@@ -2,6 +2,7 @@ import { worldBounds } from "./geometry";
 import { creditsComment } from "./icons";
 import { adapted, BREAKPOINTS, type Breakpoint } from "./responsive";
 import { isInteractive, pressable, resolveTarget, withState } from "./states";
+import { darkHex, hasDarkMode, THEME_CSS, THEME_JS } from "./theme";
 import { STATE_CSS, STATE_JS } from "./states-web";
 import { animated, isAnimated, motionCss } from "./motion";
 import { isTilted, tiltTransform } from "./tilt";
@@ -50,7 +51,7 @@ export function publishableFrames(doc: ViewportDocument, pageId: NodeId = doc.pa
 }
 
 function render(doc: ViewportDocument, id: NodeId, prefix: string, measurer: TextMeasurer | undefined, padding = 0): string {
-  return exportSvg(doc, id, { measurer, padding, idPrefix: prefix })
+  return exportSvg(doc, id, { measurer, padding, idPrefix: prefix, dark: hasDarkMode(doc) })
     .replace(/ data-name="[^"]*"/g, "")
     .replace(/font-family="([^",]+)"/g, 'font-family="$1, system-ui, sans-serif"')
     .trim();
@@ -156,6 +157,10 @@ function frameColor(n: ViewportNode): string | null {
   return p?.type === "solid" ? colorToHex(p.color, false) : null;
 }
 
+function tintStyle(doc: ViewportDocument, tint: string): string {
+  return ` style="background:${tint}${hasDarkMode(doc) ? `;--db:${darkHex(doc, tint, "surface")}` : ""}"`;
+}
+
 export function shell(title: string, csp: string, css: string, body: string, script: string, doc?: ViewportDocument): string {
   return `<!doctype html>
 <html lang="en">
@@ -178,7 +183,8 @@ ${body}
 export const BASE_CSS = `*{box-sizing:border-box}html,body{margin:0;background:#050506;color:#fff;font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}svg{display:block;overflow:visible}`;
 
 export const GROUP_CSS = `.group{position:relative;width:100%;height:100%;container-type:inline-size}.group>svg{width:100%;height:100%}
-${STATE_CSS}`;
+${STATE_CSS}
+${THEME_CSS}`;
 
 // ---------- 3D website
 
@@ -251,7 +257,7 @@ function narrowLayouts(doc: ViewportDocument, frames: ViewportNode[], opts: Publ
         const source = made || frame.width <= width ? doc : adapted(doc, frame.id, width, opts.measurer);
         const node = source.nodes[(made ?? frame).id]!;
         const tint = frameColor(node);
-        return `<section${tint ? ` style="background:${tint}"` : ""}><div class="group" style="max-width:${num(node.width)}px">${frameArt(source, node, `${key[0]}${i}`, opts.measurer)}</div></section>`;
+        return `<section${tint ? tintStyle(doc, tint) : ""}><div class="group" style="max-width:${num(node.width)}px">${frameArt(source, node, `${key[0]}${i}`, opts.measurer)}</div></section>`;
       });
       return `<div class="flow bp-${key}">${sections.join("\n")}</div>`;
     })
@@ -288,7 +294,7 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
   });
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
   return shell(doc.name, csp, SITE_CSS, `<main class="bp-desktop">${scenes.join("\n")}</main>
-${narrowLayouts(doc, frames, opts)}`, SITE_JS + STATE_JS, doc);
+${narrowLayouts(doc, frames, opts)}`, SITE_JS + STATE_JS + THEME_JS, doc);
 }
 
 // ---------- client review

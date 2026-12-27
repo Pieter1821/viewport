@@ -19,8 +19,7 @@ import {
   type NodeId,
   type Rect,
   type TextMeasurer,
-  type ViewportNode,
-} from "@viewport/engine";
+  type ViewportNode, darkened, hasDarkMode, type ViewportDocument } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useEditorState } from "../editor/hooks";
 import { fontString, invalidateFrames, renderPage, setImageLoadCallback } from "./renderer";
@@ -104,9 +103,11 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   // ---------- drawing
 
   const drawnState = useRef("");
+  const darkView = useRef<{ key: string; doc?: ViewportDocument }>({ key: "" });
   const draw = () => {
     // Switching state changes the drawing without changing the document.
-    const shown = editor.state.editingState ? `${editor.state.editingState.id}|${editor.state.editingState.name}` : "";
+    const dark = editor.state.dark && hasDarkMode(editor.doc);
+    const shown = `${editor.state.editingState ? `${editor.state.editingState.id}|${editor.state.editingState.name}` : ""}|${dark}`;
     if (shown !== drawnState.current) {
       drawnState.current = shown;
       invalidateFrames(editor.doc, "all");
@@ -135,7 +136,9 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         requestDraw();
       }
     }
-    const stats = renderPage(ctx, editor.doc, st.pageId, base, { viewport, measurer, hiddenId: st.editingTextId, cache: !poses, poses });
+    // Only the drawing changes: selecting and editing still work on the design itself.
+    if (dark && darkView.current.key !== `${shown}|${editor.store.version}`) darkView.current = { key: `${shown}|${editor.store.version}`, doc: darkened(editor.doc) };
+    const stats = renderPage(ctx, dark ? darkView.current.doc! : editor.doc, st.pageId, base, { viewport, measurer, hiddenId: st.editingTextId, cache: !poses, poses });
 
     // ---------- overlays in screen space (crisp at any zoom)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
