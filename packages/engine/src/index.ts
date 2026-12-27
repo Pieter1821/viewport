@@ -14,6 +14,7 @@ export * from "./publish";
 export * from "./library";
 export { restyle, STYLES, type ComponentStyle } from "./styles";
 export * from "./snap";
+export * from "./tilt";
 export * from "./ungroup";
 export * from "./query";
 export * from "./designmd";

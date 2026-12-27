@@ -1,4 +1,5 @@
 import { worldBounds } from "./geometry";
+import { isTilted, tiltTransform } from "./tilt";
 import { colorToHex, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
 import { exportSvg } from "./svg";
 import type { TextMeasurer } from "./text";
@@ -57,13 +58,46 @@ interface Layer {
   shell: boolean;
 }
 
+const hasTiltInside = (doc: ViewportDocument, n: ViewportNode): boolean => n.children.some((id) => isTilted(doc.nodes[id]!) || hasTiltInside(doc, doc.nodes[id]!));
+
+/** A drawn layer, tilted in 3D when the design says so. The layer box must be a size container. */
+function tilted(n: ViewportNode, outerWidth: number, svg: string): string {
+  if (!isTilted(n)) return svg;
+  // The viewer's distance shrinks and grows with the page.
+  return `<div class="tilt" style="transform:${tiltTransform(n.tilt!, `${num((n.tilt!.perspective / outerWidth) * 100)}cqw`)}">${svg}</div>`;
+}
+
+/** Every tilted layer of a frame that is not inside another tilted one. */
+function tiltedIn(doc: ViewportDocument, id: NodeId): NodeId[] {
+  const n = doc.nodes[id]!;
+  if (!n.visible) return [];
+  return isTilted(n) ? [id] : n.children.flatMap((c) => tiltedIn(doc, c));
+}
+
+/** A frame as a flat drawing, with its tilted layers laid back over it in 3D. */
+function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: string, measurer?: TextMeasurer): string {
+  const ids = tiltedIn(doc, frame.id);
+  if (!ids.length) return render(doc, frame.id, prefix, measurer);
+  const nodes = { ...doc.nodes };
+  for (const id of ids) nodes[id] = { ...nodes[id]!, visible: false };
+  const origin = worldBounds(doc, frame.id);
+  const over = ids.map((id, i) => {
+    const b = worldBounds(doc, id);
+    const width = b.width + BLEED * 2;
+    const style = `left:${num(((b.x - origin.x - BLEED) / origin.width) * 100)}%;top:${num(((b.y - origin.y - BLEED) / origin.height) * 100)}%;width:${num((width / origin.width) * 100)}%;height:${num(((b.height + BLEED * 2) / origin.height) * 100)}%`;
+    return `<div class="over" style="${style}">${tilted(doc.nodes[id]!, width, render(doc, id, `${prefix}t${i}`, measurer, BLEED))}</div>`;
+  });
+  return render({ ...doc, nodes }, frame.id, prefix, measurer) + over.join("");
+}
+
 function splitLayers(doc: ViewportDocument, frame: ViewportNode): Layer[] {
   const out: Layer[] = [];
   const walk = (n: ViewportNode, depth: number) => {
     for (const id of n.children) {
       const child = doc.nodes[id]!;
       if (!child.visible) continue;
-      const split = child.type === "frame" && child.children.length > 0 && depth < SPLIT_DEPTH && !child.rotation && child.opacity === 1;
+      // A tilted layer stays whole; a parent of one is split however deep it is.
+      const split = child.type === "frame" && child.children.length > 0 && (depth < SPLIT_DEPTH || hasTiltInside(doc, child)) && !child.rotation && child.opacity === 1 && !isTilted(child);
       out.push({ id, depth, shell: split });
       if (split) walk(child, depth + 1);
     }
@@ -108,8 +142,9 @@ const SITE_CSS = `${BASE_CSS}
 .scene{min-height:100svh;display:grid;place-items:center;padding:6vh 4vw;perspective:1400px;overflow:clip}
 .stage{position:relative;width:min(100%,calc(88svh * var(--ratio)),var(--w));aspect-ratio:var(--ratio);transform-style:preserve-3d;transform:rotateX(calc(var(--p,0) * 14deg + var(--my,0) * -4deg)) rotateY(calc(var(--mx,0) * 7deg))}
 .base,.layer{position:absolute;pointer-events:none}
+.layer{container-type:inline-size}.tilt{width:100%;height:100%}
 .base{inset:0}
-.base svg,.layer svg{width:100%;height:100%}
+.base svg,.layer svg,.tilt svg{width:100%;height:100%}
 .layer{transform:translate3d(0,calc(var(--p,0) * var(--z) * 1.4px),calc((1 - var(--p,0) * var(--p,0)) * var(--z) * 1px + var(--p,0) * var(--p,0) * var(--z) * 3px))}
 @media (prefers-reduced-motion:reduce){.stage,.layer{transform:none}}`;
 
@@ -175,7 +210,7 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
       const height = ((b.height + BLEED * 2) / origin.height) * 100;
       // Depth in px: deeper nesting and later siblings sit closer to the viewer.
       const z = layer.depth * 34 + i * 3;
-      return `<div class="layer" style="left:${num(left)}%;top:${num(top)}%;width:${num(width)}%;height:${num(height)}%;--z:${z}">${render(src, layer.id, `s${f}l${i}`, opts.measurer, BLEED)}</div>`;
+      return `<div class="layer" style="left:${num(left)}%;top:${num(top)}%;width:${num(width)}%;height:${num(height)}%;--z:${z}">${tilted(src.nodes[layer.id]!, b.width + BLEED * 2, render(src, layer.id, `s${f}l${i}`, opts.measurer, BLEED))}</div>`;
     });
     const tint = frameColor(frame);
     return `<section class="scene"${tint ? ` style="background:color-mix(in srgb,${tint} 12%,#050506)"` : ""}><div class="stage" style="--w:${num(origin.width)}px;--ratio:${num(origin.width / origin.height)}"><div class="base">${base}</div>${layers.join("")}</div></section>`;
@@ -193,6 +228,7 @@ h1{font-size:22px;margin:0;letter-spacing:-.02em}h2{font-size:14px;margin:0 0 10
 .frame{width:100%;max-width:var(--w);margin:0 auto}
 .art{position:relative;cursor:crosshair}
 .art>svg{width:100%;height:auto;overflow:hidden}
+.over{position:absolute;pointer-events:none;container-type:inline-size}.over svg,.tilt{width:100%;height:100%}
 .pin{position:absolute;width:26px;height:26px;margin:-26px 0 0 0;border:0;border-radius:13px 13px 13px 2px;background:#0066ff;color:#fff;padding:0;font-size:12px;font-weight:600;line-height:26px;cursor:pointer}
 aside{position:sticky;top:0;height:100svh;background:#0f1011;padding:24px;display:flex;flex-direction:column;gap:16px;overflow:auto}
 input,textarea,button{font:inherit;color:inherit}
@@ -247,7 +283,7 @@ export function buildReviewPage(doc: ViewportDocument, opts: ReviewOptions = {})
   const figures = frames
     .map(
       (frame, i) =>
-        `<section class="frame" style="--w:${num(frame.width)}px"><h2>${esc(frame.name)}</h2><div class="art" data-frame="${esc(frame.id)}">${render(doc, frame.id, `f${i}`, opts.measurer)}</div></section>`,
+        `<section class="frame" style="--w:${num(frame.width)}px"><h2>${esc(frame.name)}</h2><div class="art" data-frame="${esc(frame.id)}">${frameArt(doc, frame, `f${i}`, opts.measurer)}</div></section>`,
     )
     .join("\n");
   // "<" is escaped so the JSON cannot close its own script element.

@@ -102,6 +102,13 @@ export interface TextStyle {
 
 export type TextAutoResize = "none" | "height" | "width-and-height";
 
+/** A 3D turn of a layer about its centre: degrees around each axis, and how far away the viewer is. */
+export interface Tilt {
+  x: number;
+  y: number;
+  perspective: number;
+}
+
 export interface ViewportNode {
   id: NodeId;
   type: NodeType;
@@ -116,6 +123,8 @@ export interface ViewportNode {
   width: number;
   height: number;
   rotation: number;
+  /** 3D tilt. Children tilt with their parent, as one flat plane. */
+  tilt?: Tilt;
 
   opacity: number;
   visible: boolean;

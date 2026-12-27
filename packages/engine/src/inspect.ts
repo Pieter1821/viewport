@@ -1,4 +1,5 @@
 import { worldBounds } from "./geometry";
+import { isTilted, tiltTransform } from "./tilt";
 import {
   colorToCss,
   colorToHex,
@@ -145,6 +146,7 @@ export function nodeCss(doc: ViewportDocument, id: NodeId): Record<string, strin
     css.position = css.position ?? "relative";
   }
   if (n.clipContent && n.children.length) css.overflow = "hidden";
+  if (isTilted(n)) css.transform = [css.transform, tiltTransform(n.tilt!)].filter(Boolean).join(" ");
 
   const fills = n.fills.map(paintCss).filter((v): v is string => !!v);
   if (n.type === "text") {

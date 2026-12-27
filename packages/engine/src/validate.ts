@@ -80,6 +80,8 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
     if (n.textStyle?.underline !== undefined && !["solid", "dotted", "dashed"].includes(n.textStyle.underline))
       out.push({ path: `${path}.textStyle.underline`, message: "must be solid, dotted or dashed" });
   }
+  if (n.tilt && !(finite(n.tilt.x) && finite(n.tilt.y) && finite(n.tilt.perspective) && n.tilt.perspective > 0))
+    out.push({ path: `${path}.tilt`, message: "needs numbers for x, y and a positive perspective" });
   if (n.component) {
     const c = n.component;
     if (typeof c.key !== "string" || typeof c.style !== "string" || !c.variant || Object.values(c.variant).some((v) => typeof v !== "string"))
