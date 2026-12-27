@@ -6,7 +6,8 @@ const store: ShareStore = {
   async read(path) {
     const file = await get(path, { access: "private", useCache: false });
     if (file?.statusCode !== 200) return null;
-    return { text: await new Response(file.stream).text(), etag: file.blob.etag };
+    // A compressed download marks the version as weak (W/"..."), which a write does not match.
+    return { text: await new Response(file.stream).text(), etag: file.blob.etag.replace(/^W\//, "") };
   },
   async write(path, text, ifMatch) {
     try {
