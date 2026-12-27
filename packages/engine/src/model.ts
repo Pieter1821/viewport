@@ -109,6 +109,13 @@ export interface Tilt {
   perspective: number;
 }
 
+/** What tapping a layer does in the prototype. */
+export interface Link {
+  /** A top-level frame, or back to wherever you came from. */
+  to: NodeId | "back";
+  transition: "instant" | "fade" | "slide";
+}
+
 export interface ViewportNode {
   id: NodeId;
   type: NodeType;
@@ -123,6 +130,9 @@ export interface ViewportNode {
   width: number;
   height: number;
   rotation: number;
+  link?: Link;
+  /** The screen a prototype opens on. */
+  startScreen?: boolean;
   /** 3D tilt. Children tilt with their parent, as one flat plane. */
   tilt?: Tilt;
 

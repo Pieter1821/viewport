@@ -27,8 +27,8 @@ export interface ReviewOptions extends PublishOptions {
   feedbackUrl?: string;
 }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const num = (v: number) => String(+v.toFixed(3));
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const num = (v: number) => String(+v.toFixed(3));
 /** Padding around a layer's SVG so shadows and blurs are not cut off. */
 const BLEED = 48;
 /** How deep nested frames are split into separate 3D layers. */
@@ -75,7 +75,7 @@ function tiltedIn(doc: ViewportDocument, id: NodeId): NodeId[] {
 }
 
 /** A frame as a flat drawing, with its tilted layers laid back over it in 3D. */
-function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: string, measurer?: TextMeasurer): string {
+export function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: string, measurer?: TextMeasurer): string {
   const ids = tiltedIn(doc, frame.id);
   if (!ids.length) return render(doc, frame.id, prefix, measurer);
   const nodes = { ...doc.nodes };
@@ -116,7 +116,7 @@ function frameColor(n: ViewportNode): string | null {
   return p?.type === "solid" ? colorToHex(p.color, false) : null;
 }
 
-function shell(title: string, csp: string, css: string, body: string, script: string): string {
+export function shell(title: string, csp: string, css: string, body: string, script: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -134,7 +134,7 @@ ${body}
 `;
 }
 
-const BASE_CSS = `*{box-sizing:border-box}html,body{margin:0;background:#050506;color:#fff;font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}svg{display:block;overflow:visible}`;
+export const BASE_CSS = `*{box-sizing:border-box}html,body{margin:0;background:#050506;color:#fff;font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}svg{display:block;overflow:visible}`;
 
 // ---------- 3D website
 

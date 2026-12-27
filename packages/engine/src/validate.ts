@@ -80,6 +80,8 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
     if (n.textStyle?.underline !== undefined && !["solid", "dotted", "dashed"].includes(n.textStyle.underline))
       out.push({ path: `${path}.textStyle.underline`, message: "must be solid, dotted or dashed" });
   }
+  if (n.link && !(typeof n.link.to === "string" && ["instant", "fade", "slide"].includes(n.link.transition)))
+    out.push({ path: `${path}.link`, message: "needs a screen to go to and a known transition" });
   if (n.tilt && !(finite(n.tilt.x) && finite(n.tilt.y) && finite(n.tilt.perspective) && n.tilt.perspective > 0))
     out.push({ path: `${path}.tilt`, message: "needs numbers for x, y and a positive perspective" });
   if (n.component) {
