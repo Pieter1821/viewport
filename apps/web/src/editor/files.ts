@@ -84,6 +84,15 @@ export async function saveDocumentFile(doc: ViewportDocument, handle: FsHandle |
   return null;
 }
 
+/** Write to a file the person already chose. False when the browser needs them to allow it again. */
+export async function autosaveToHandle(doc: ViewportDocument, handle: FsHandle): Promise<boolean> {
+  if (handle.queryPermission && (await handle.queryPermission({ mode: "readwrite" })) !== "granted") return false;
+  const writable = await handle.createWritable();
+  await writable.write(serializeDocument(doc));
+  await writable.close();
+  return true;
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

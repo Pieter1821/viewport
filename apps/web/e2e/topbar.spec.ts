@@ -1,13 +1,72 @@
 import { expect, test } from "@playwright/test";
 
-for (const width of [960, 1200, 1440])
-  test(`the file and publish actions stay on screen at ${width}px`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
-    await page.getByRole("button", { name: "Just look around" }).click();
-    for (const name of ["New", "Open", "Save", "Client review", "Publish", "Keys", "Design"]) {
-      const control = page.locator(".topbar").getByRole(name === "Design" ? "tab" : "button", { name, exact: true });
-      await expect(control).toBeInViewport({ ratio: 1 });
-    }
-    await page.locator(".topbar").screenshot({ path: info.outputPath("bar.png") });
+test("the top bar keeps only what is used all the time", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /A website/ }).click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  const bar = page.locator(".topbar");
+  await expect(bar.getByRole("button")).toHaveText(["", "", "Preview", "Publish", ""]);
+  await expect(bar.getByRole("status")).toHaveText("Saved");
+
+  await bar.getByRole("textbox", { name: "Project name" }).fill("Coffee shop");
+  await page.keyboard.press("Enter");
+  expect(await page.evaluate(() => (window as any).__viewport.doc.name)).toBe("Coffee shop");
+  await bar.getByRole("button", { name: "Undo" }).click();
+  expect(await page.evaluate(() => (window as any).__viewport.doc.name)).toBe("My website");
+
+  await bar.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  await page.screenshot({ path: info.outputPath("menu.png") });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await bar.getByRole("button", { name: "More" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export as PNG" }).click();
+  expect((await download).suggestedFilename()).toBe("Website.png");
+
+  await page.setViewportSize({ width: 1024, height: 700 });
+  expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("after saving a copy, later changes are written to that file by themselves", async ({ page }) => {
+  // A stand-in for the file the person picks, which remembers what was written to it.
+  await page.addInitScript(() => {
+    const written: string[] = ((window as any).__written = []);
+    (window as any).showSaveFilePicker = async () => ({
+      name: "shop.viewport",
+      createWritable: async () => {
+        let text = "";
+        return { write: async (t: string) => (text = t), close: async () => written.push(text) };
+      },
+    });
   });
+  await page.goto("/");
+  await page.getByRole("button", { name: /A website/ }).click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  const written = () => page.evaluate(() => ((window as any).__written as string[]).map((t) => JSON.parse(t).name));
+  const rename = async (to: string) => {
+    await page.getByRole("textbox", { name: "Project name" }).fill(to);
+    await page.keyboard.press("Enter");
+  };
+
+  await rename("Before any file");
+  await page.waitForTimeout(1600);
+  expect(await written()).toEqual([]);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: /^Save a copy/ }).click();
+  await rename("Coffee shop");
+  await expect.poll(written).toEqual(["Before any file", "Coffee shop"]);
+  await expect(page.locator(".topbar").getByRole("status")).toHaveText("Saved");
+
+  // A new project must not write over the old file.
+  await page.getByRole("button", { name: "More" }).click();
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("menuitem", { name: "New project" }).click();
+  await page.getByRole("button", { name: /A blank page/ }).click();
+  await rename("Something else");
+  await page.waitForTimeout(1600);
+  expect(await written()).toEqual(["Before any file", "Coffee shop"]);
+});

@@ -5,7 +5,10 @@ import { pathToFileURL } from "node:url";
 /** The downloaded pages are opened from disk, as a client or a visitor would. */
 async function download(page: import("@playwright/test").Page, button: string, path: string) {
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: button, exact: true }).click();
+  if (button === "Client review") {
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: button }).click();
+  } else await page.getByRole("button", { name: button, exact: true }).click();
   await (await saving).saveAs(path);
   return pathToFileURL(path).href;
 }

@@ -122,7 +122,8 @@ test("vertical slice: create, edit, save, reopen, inspect, export, MCP", async (
 
   // 6. Save (download fallback).
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: /^Save a copy/ }).click();
   const saved = await saving;
   const file = info.outputPath("slice.viewport");
   await saved.saveAs(file);
@@ -130,11 +131,13 @@ test("vertical slice: create, edit, save, reopen, inspect, export, MCP", async (
   expect(json.format).toBe("viewport-document");
 
   // 7. Reopen: new empty document, then open the saved file.
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "New project" }).click();
   await page.getByRole("button", { name: /A blank page/ }).click();
   await expect(page.locator(".layer-row")).toHaveCount(1);
   const choosing = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: /^Open project/ }).click();
   await (await choosing).setFiles(file);
   await expect(page.locator(".layer-row")).toHaveCount(4);
   const reopenedX = await page.evaluate((id) => (window as unknown as Win).__viewport.doc.nodes[id]?.x, rectId);

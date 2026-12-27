@@ -11,7 +11,8 @@ const press = (page: Page, init: KeyboardEventInit) => page.evaluate((init) => w
 
 test("a shortcut can be changed and survives a reload", async ({ page }) => {
   await blank(page);
-  await page.getByRole("button", { name: "Keys" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Keyboard shortcuts" }).click();
   const change = page.getByRole("button", { name: "Change shortcut for Rectangle tool" });
   await change.click();
   await page.keyboard.press("k");

@@ -43,6 +43,7 @@ test("icons are searched, filtered by licence, added and recoloured", async ({ p
   await page.getByLabel("Colour", { exact: true }).fill("#dc2626");
   expect((await icon())!.color).toBe("#dc2626");
   await page.screenshot({ path: info.outputPath("icons.png") });
-  await page.getByRole("button", { name: "Licences" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Third-party licences" }).click();
   await expect(page.getByRole("dialog", { name: "Third-party licences" })).toContainText("Lucide by Lucide Contributors, ISC");
 });

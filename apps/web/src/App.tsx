@@ -1,9 +1,9 @@
 import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildPrototype, buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildPrototype, exportSvg, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
-import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, saveDocumentFile, saveWorkingCopy, supportsFileSystem } from "./editor/files";
+import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, autosaveToHandle, saveDocumentFile, saveWorkingCopy } from "./editor/files";
 import { Canvas, isTyping } from "./canvas/Canvas";
 import { createCanvasMeasurer } from "./canvas/renderer";
 import { LayersPanel } from "./panels/Layers";
@@ -12,6 +12,8 @@ import { DevPanel } from "./panels/DevPanel";
 import { Licences } from "./panels/Licences";
 import { Player } from "./panels/Player";
 import { ProtoPanel } from "./panels/ProtoPanel";
+import { TopMenu } from "./panels/TopMenu";
+import { renderNodeToPng } from "./canvas/renderer";
 import { Logo } from "./brand/Logo";
 import { AddPanel, DRAG_TYPE } from "./panels/AddPanel";
 import { QuickBar } from "./panels/QuickBar";
@@ -87,6 +89,32 @@ function StatsLabel({ store }: { store: ReturnType<typeof createStatsStore> }) {
   );
 }
 
+/** The project's name, renamed where it stands. */
+function ProjectName({ editor }: { editor: Editor }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const name = draft ?? editor.doc.name;
+  const commit = () => {
+    const next = draft?.trim();
+    setDraft(null);
+    if (next && next !== editor.doc.name) editor.transact("Rename project", [{ op: "renameDocument", name: next }]);
+  };
+  return (
+    <input
+      className="project-name"
+      aria-label="Project name"
+      title="Click to rename"
+      value={name}
+      size={Math.max(4, Math.min(28, name.length))}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") setDraft(null);
+      }}
+    />
+  );
+}
+
 function ZoomLabel({ editor }: { editor: Editor }) {
   const st = useEditorState(editor);
   return <>{Math.round(st.camera.zoom * 100)}%</>;
@@ -123,6 +151,43 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     if (editor.store.version !== savedVersion.current) setSaveState(handle.current ? "unsaved" : "local");
     return () => clearTimeout(t);
   }, [editor, editor.store.version, starting]);
+
+  // Once a design lives in a file, changes are written to it too.
+  const writing = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {
+    const file = handle.current;
+    const version = editor.store.version;
+    if (!file || version === savedVersion.current || !(editor.store.canUndo || editor.store.canRedo)) return;
+    const t = setTimeout(() => {
+      // One write at a time, in order.
+      writing.current = writing.current.then(async () => {
+        if (handle.current !== file) return;
+        setSaveState("saving");
+        try {
+          if (!(await autosaveToHandle(editor.doc as never, file as never))) return setSaveState("unsaved");
+          savedVersion.current = version;
+          setSaveState(editor.store.version === version ? "saved" : "saving");
+        } catch (e) {
+          setSaveState("unsaved");
+          setError(`Could not save: ${(e as Error).message}`);
+        }
+      });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [editor, editor.store.version]);
+
+  /** PNG or SVG of the selected layer, or of the first screen. */
+  const exportArt = async (kind: "png" | "svg") => {
+    const id = editor.state.selection.length === 1 ? editor.state.selection[0]! : startScreen(editor.doc, editor.state.pageId)?.id;
+    if (!id) return setError("Add a frame or select a layer to export.");
+    const name = safeName(editor.doc.nodes[id]!.name);
+    try {
+      const blob = kind === "svg" ? new Blob([exportSvg(editor.doc, id, { measurer })], { type: "image/svg+xml" }) : await renderNodeToPng(editor.doc as ViewportDocument, id, measurer, worldBounds(editor.doc, id), 2);
+      downloadBlob(blob, `${name}.${kind}`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
 
   const save = async (saveAs = false) => {
     try {
@@ -318,53 +383,54 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   }, [saveState]);
 
   const nodeCount = Object.keys(editor.doc.nodes).length;
-  const saveLabel = { saved: "Saved to file", unsaved: "Unsaved changes", saving: "Saving", local: "Kept in this browser" }[saveState];
+  const saveLabel = { saved: "Saved", unsaved: "Not saved to file", saving: "Saving", local: "Saved" }[saveState];
+  const saveHint = { saved: `Saved to ${fileName}`, unsaved: `${fileName} has not been updated. Click to save.`, saving: "Saving your changes", local: "Kept in this browser. Use More, Save a copy, to keep a file." }[saveState];
+
+  const menu = [
+    {
+      title: "File",
+      items: [
+        { label: "New project", run: () => setStarting("new") },
+        { label: "Open project…", run: open, hint: "Ctrl+O" },
+        { label: "Save a copy…", run: () => save(true), hint: "Ctrl+Shift+S" },
+        { label: "Export as PNG", run: () => void exportArt("png") },
+        { label: "Export as SVG", run: () => void exportArt("svg") },
+        { label: "Project settings", run: () => editor.set({ mode: "design", selection: [] }) },
+      ],
+    },
+    { title: "Share", items: [{ label: "Client review", run: () => publish("review") }] },
+    {
+      title: "View and help",
+      items: [
+        { label: theme === "light" ? "Dark appearance" : "Light appearance", run: () => setTheme(theme === "light" ? "dark" : "light") },
+        { label: "Keyboard shortcuts", run: () => setShowShortcuts(true) },
+        { label: "Third-party licences", run: () => setShowLicences(true) },
+      ],
+    },
+  ];
 
   return (
     <div className={`app mode-${st.mode}`}>
       <header className="topbar">
-        <div className="top-left">
         <div className="brand">
           <Logo />
         </div>
-        <nav className="file-actions" aria-label="File">
-          <button className="text-btn" onClick={() => setStarting("new")} title="Start something new">
-            New
+        <ProjectName editor={editor} />
+        {saveState === "unsaved" ? (
+          <button className="save-state unsaved" onClick={() => save(false)} title={saveHint}>
+            {saveLabel}
           </button>
-          <button className="text-btn" onClick={open} title="Open (Ctrl+O)">
-            Open
-          </button>
-          <button className="text-btn" onClick={() => save(false)} title="Save (Ctrl+S)">
-            Save
-          </button>
-          {supportsFileSystem && (
-            <button className="text-btn" onClick={() => save(true)} title="Save as (Ctrl+Shift+S)">
-              Save as
-            </button>
-          )}
-        </nav>
-        </div>
-        <div className="doc-title" title={fileName ?? "Not saved to a file yet"}>
-          <h1 className="doc-name">{editor.doc.name}</h1>
-          <span className={`save-state ${saveState}`}>{saveLabel}</span>
-        </div>
-        <div className="top-right">
-        <div className="publish-actions" role="group" aria-label="Publish">
-          <button className="text-btn" onClick={() => publish("review")} title="Download a page your client can comment on and approve">
-            Client review
-          </button>
-          <button className="text-btn" onClick={() => publish("preview")} title="Open these frames as an animated 3D web page">
-            Preview
-          </button>
-          <button className="primary-btn" onClick={() => publish("site")} title="Download the web page, ready to host">
-            Publish
-          </button>
-        </div>
-        <button className="text-btn" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts">
-          Keys
+        ) : (
+          <span className={`save-state ${saveState}`} title={saveHint} role="status">
+            {saveLabel}
+          </span>
+        )}
+        <span className="grow" />
+        <button className="icon-btn" onClick={() => editor.store.undo()} disabled={!editor.store.canUndo} title={`Undo ${editor.store.undoLabel ?? ""} (Ctrl+Z)`} aria-label="Undo">
+          <Undo2 size={17} strokeWidth={1.8} aria-hidden />
         </button>
-        <button className="text-btn" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-pressed={theme === "light"} title="Switch between light and dark">
-          {theme === "light" ? "Dark" : "Light"}
+        <button className="icon-btn" onClick={() => editor.store.redo()} disabled={!editor.store.canRedo} title={`Redo ${editor.store.redoLabel ?? ""} (Ctrl+Shift+Z)`} aria-label="Redo">
+          <Redo2 size={17} strokeWidth={1.8} aria-hidden />
         </button>
         <div className="mode-switch" role="tablist" aria-label="Workspace">
           <button role="tab" aria-selected={st.mode === "design"} className={st.mode === "design" ? "on" : ""} onClick={() => editor.set({ mode: "design" })}>
@@ -377,7 +443,13 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
             Prototype
           </button>
         </div>
-        </div>
+        <button className="text-btn" onClick={() => publish("preview")} title="Open these frames as an animated 3D web page">
+          Preview
+        </button>
+        <button className="primary-btn" onClick={() => publish("site")} title="Download the web page, ready to host">
+          Publish
+        </button>
+        <TopMenu groups={menu} />
       </header>
 
       {error && (
@@ -403,13 +475,6 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
                 <t.icon size={18} strokeWidth={1.7} aria-hidden />
               </button>
             ))}
-            <span className="divider" />
-            <button className="tool" onClick={() => editor.store.undo()} disabled={!editor.store.canUndo} title={`Undo ${editor.store.undoLabel ?? ""} (Ctrl+Z)`} aria-label="Undo">
-              <Undo2 size={18} strokeWidth={1.7} aria-hidden />
-            </button>
-            <button className="tool" onClick={() => editor.store.redo()} disabled={!editor.store.canRedo} title={`Redo ${editor.store.redoLabel ?? ""} (Ctrl+Shift+Z)`} aria-label="Redo">
-              <Redo2 size={18} strokeWidth={1.7} aria-hidden />
-            </button>
           </div>
         )}
       </main>
@@ -429,9 +494,6 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       <footer className="statusbar">
         <span>{st.selection.length ? `${st.selection.length} selected` : `${nodeCount} layers`}</span>
         <span className="grow" />
-        <button className="text-btn" onClick={() => setShowLicences(true)}>
-          Licences
-        </button>
         <StatsLabel store={statsStore} />
         <button className="text-btn" onClick={() => editor.zoomToFit(canvasSize.current.w, canvasSize.current.h)} title="Zoom to fit (Shift+1)">
           <ZoomLabel editor={editor} />

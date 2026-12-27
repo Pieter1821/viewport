@@ -145,7 +145,7 @@ test("work survives a reload (browser working copy)", async ({ page }) => {
   });
   await page.waitForTimeout(700); // autosave debounce
   await boot(page, false);
-  await expect(page.locator(".doc-name")).toHaveText("Survives reload");
+  await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("Survives reload");
 });
 
 test("large document stays interactive", async ({ page }) => {
