@@ -56,6 +56,11 @@ export function QuickBar({ editor }: { editor: Editor }) {
           )}
         </>
       )}
+      {nodes.some((n) => (n.type === "group" || n.type === "frame") && n.children.length) && (
+        <button className="quick" onClick={() => editor.ungroupSelection()} title="Ungroup (Ctrl+Shift+G). Keeps how it looks.">
+          Ungroup
+        </button>
+      )}
       <button className="quick" onClick={() => editor.duplicateSelection()} title="Make a copy (Ctrl+D)">
         Copy
       </button>

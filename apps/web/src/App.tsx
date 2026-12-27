@@ -228,7 +228,8 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         editor.duplicateSelection();
       } else if (mod && k === "g") {
         e.preventDefault();
-        editor.groupSelection();
+        if (e.shiftKey) editor.ungroupSelection();
+        else editor.groupSelection();
       } else if (mod && k === "a") {
         e.preventDefault();
         editor.select([...(editor.doc.nodes[st.pageId]?.children ?? [])]);

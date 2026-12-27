@@ -4,6 +4,7 @@ import {
   newId,
   subtreeIds,
   buildOps,
+  ungroupOps,
   INSERTABLES,
   worldBounds,
   worldMatrix,
@@ -393,6 +394,21 @@ export class Editor {
     this.transact("Group", ops);
     this.select([group.id]);
   }
+
+  /** Take the selected groups and frames apart; what cannot be done faithfully is left alone. */
+  ungroupSelection() {
+    const freed: NodeId[] = [];
+    const key = `ungroup-${++this.ungroups}`;
+    for (const id of this.topLevelSelection()) {
+      const out = ungroupOps(this.doc, id);
+      if (!out) continue;
+      this.transact("Ungroup", out.ops, key);
+      freed.push(...out.freed);
+    }
+    this.store.breakMerge();
+    if (freed.length) this.select(freed);
+  }
+  private ungroups = 0;
 
   addPage() {
     const page = createNode("page", { parentId: null, name: `Page ${this.doc.pageIds.length + 1}` });
