@@ -1,4 +1,4 @@
-import { creditsComment, isSafeIcon } from "./icons";
+import { isSafeIcon } from "./icons";
 import { colorToCss, colorToHex, lineHeightPx, type Asset, type NodeId, type Paint, type ViewportDocument, type ViewportNode } from "./model";
 import { animationCss, motionKeyframes } from "./motion";
 import { subtreeIds } from "./ops";
@@ -372,7 +372,7 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
   }
   if (n.type === "text") {
     const level = page.headings.get(n.id);
-    const inline = parent && ["Button", "label"].includes(parent.name === "Button" ? "Button" : isField(doc, parent) ? "label" : "");
+    const inline = parent && (parent.name === "Button" || isField(doc, parent));
     tag = inline ? "span" : level ? `h${level}` : "p";
     if (n.component?.key === "link" || parent?.name === "Links") tag = "a";
   }
@@ -518,7 +518,7 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
       const scope = `s${f + 1}${v.name[0]}`;
       // Named for the device, so its dark and state rules apply there.
       const part = draw(node.id, [{ name: v.name, doc }], scope);
-      rules.media[v.name].push(`.${main.tree.root.cls.replace(/^/, `s${f + 1}-`)}{display:none}`);
+      rules.media[v.name].push(`.s${f + 1}-${main.tree.root.cls}{display:none}`);
       rules.base.push(`.${scope}-wrap{display:none}`);
       rules.media[v.name].push(`.${scope}-wrap{display:contents}`);
       return `<div class="${scope}-wrap">${part.html}</div>`;

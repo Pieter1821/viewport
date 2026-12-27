@@ -11,7 +11,7 @@ import { parseDocument, serializeDocument, type ViewportDocument } from "@viewpo
 
 const PICKER = { types: [{ description: "Viewport document", accept: { "application/json": [".viewport"] } }], excludeAcceptAllOption: false };
 
-interface FsHandle {
+export interface FsHandle {
   name: string;
   getFile(): Promise<File>;
   createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
@@ -156,6 +156,7 @@ export async function saveWorkingCopy(doc: ViewportDocument, fileName: string | 
 }
 
 export async function loadWorkingCopy(): Promise<{ doc: ViewportDocument; fileName: string | null } | null> {
+  let unreadable: unknown;
   try {
     const d = await db();
     const rec = await new Promise<{ text: string; fileName: string | null } | undefined>((resolve, reject) => {
@@ -165,11 +166,25 @@ export async function loadWorkingCopy(): Promise<{ doc: ViewportDocument; fileNa
     });
     d.close();
     if (!rec) return null;
+    unreadable = rec;
     return { doc: parseDocument(rec.text), fileName: rec.fileName };
   } catch {
-    // A corrupt working copy must never block the app from starting.
+    // A corrupt or newer working copy must never block the app from starting,
+    // but the next autosave would write over it, so it is set aside first.
+    if (unreadable) await keepAside(unreadable).catch(() => undefined);
     return null;
   }
+}
+
+async function keepAside(record: unknown) {
+  const d = await db();
+  await new Promise<void>((resolve, reject) => {
+    const tx = d.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(record, "unreadable");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  d.close();
 }
 
 /** Ask the browser not to evict local data under storage pressure. */

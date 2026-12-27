@@ -574,6 +574,7 @@ function StrokeSection({ editor, node }: { editor: Editor; node: ViewportNode })
           <div className="grid2">
             <NumberField label="Width" value={s.width} min={0} step={0.5} onChange={(v, live) => commit("Stroke width", [node.id], { strokes: [{ ...s, width: v }] }, live)} />
             <Select
+              label="Position"
               value={s.align}
               options={[
                 { value: "inside", label: "Inside" },
@@ -605,6 +606,7 @@ function EffectsSection({ editor, node }: { editor: Editor; node: ViewportNode }
         <div key={i} className="effect">
           <div className="row">
             <Select
+              label="Type"
               value={e.type}
               options={[
                 { value: "drop-shadow", label: "Drop shadow" },
@@ -661,7 +663,8 @@ function DocumentPanel({ editor }: { editor: Editor }) {
     for (const n of Object.values(editor.doc.nodes)) {
       if (n.fills.some((p) => p.type === "solid" && p.token === path)) ops.push({ op: "update", id: n.id, set: { fills: n.fills.map((p) => (p.type === "solid" && p.token === path ? { ...p, color } : p)) } });
     }
-    editor.transact("Edit token", ops);
+    // Dragging in the colour picker is one change, not hundreds.
+    editor.transact("Edit token", ops, `token-${path}`);
   };
   const addToken = () => {
     const name = prompt("Token name, for example color.brand.primary");
@@ -690,7 +693,7 @@ function DocumentPanel({ editor }: { editor: Editor }) {
         {tokens.map((t) => (
           <div key={t.path} className="token-row">
             <label className="swatch small" style={{ background: t.resolved as string }}>
-              <input type="color" value={(t.resolved as string).slice(0, 7).toLowerCase()} onChange={(e) => updateToken(t.path, e.target.value.toUpperCase())} disabled={!!t.aliasOf} />
+              <input type="color" value={(t.resolved as string).slice(0, 7).toLowerCase()} aria-label={t.path} onChange={(e) => updateToken(t.path, e.target.value.toUpperCase())} onBlur={() => editor.store.breakMerge()} disabled={!!t.aliasOf} />
             </label>
             <span className="token-path">{t.path}</span>
             <span className="token-value">{t.aliasOf ? `→ ${t.aliasOf}` : (t.resolved as string)}</span>

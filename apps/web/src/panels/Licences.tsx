@@ -1,13 +1,17 @@
+import { useEffect, useRef } from "react";
 import licences from "../licences.json";
 import { assetCredits, type ViewportDocument } from "@viewport/engine";
 
 /** What Viewport and the current design are built from, and on what terms. */
 export function Licences({ doc, onClose }: { doc: Readonly<ViewportDocument>; onClose: () => void }) {
   const art = assetCredits(doc);
+  const dialog = useRef<HTMLDialogElement>(null);
+  // A modal dialog keeps focus inside, closes on Escape and leaves the page behind it alone.
+  useEffect(() => dialog.current!.showModal(), []);
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="Third-party licences" onClick={onClose}>
+    <dialog ref={dialog} className="modal" aria-label="Third-party licences" onClose={onClose} onClick={onClose}>
       <div className="modal-card licences" onClick={(e) => e.stopPropagation()}>
-        <button className="text-btn" onClick={onClose} autoFocus>
+        <button className="text-btn" onClick={onClose}>
           Close
         </button>
         <h2>Third-party licences</h2>
@@ -32,6 +36,6 @@ export function Licences({ doc, onClose }: { doc: Readonly<ViewportDocument>; on
           ))}
         </ul>
       </div>
-    </div>
+    </dialog>
   );
 }

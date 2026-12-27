@@ -1,10 +1,12 @@
 import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, publishDocument, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
-import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, autosaveToHandle, saveDocumentFile, saveWorkingCopy } from "./editor/files";
-import { Canvas, isTyping } from "./canvas/Canvas";
+import { downloadBlob, loadWorkingCopy, safeName, requestPersistentStorage } from "./editor/files";
+import { useDocumentSession } from "./editor/useDocumentSession";
+import { useShortcuts } from "./editor/useShortcuts";
+import { Canvas } from "./canvas/Canvas";
 import { createCanvasMeasurer } from "./canvas/renderer";
 import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
@@ -19,7 +21,7 @@ import { AddPanel, DRAG_TYPE } from "./panels/AddPanel";
 import { QuickBar } from "./panels/QuickBar";
 import { StartScreen } from "./panels/StartScreen";
 import { slotAt } from "./editor/parts";
-import { actionFor, comboOf, keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
+import { keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
 import { Shortcuts } from "./panels/Shortcuts";
 
 const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
@@ -30,9 +32,6 @@ const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "text", label: "Text", icon: Type },
   { tool: "hand", label: "Hand", icon: Hand },
 ];
-
-type FsHandle = Awaited<ReturnType<typeof saveDocumentFile>>;
-type SaveState = "saved" | "unsaved" | "saving" | "local";
 
 export function App() {
   const measurer = useMemo<TextMeasurer>(() => createCanvasMeasurer(), []);
@@ -115,6 +114,15 @@ function ProjectName({ editor }: { editor: Editor }) {
   );
 }
 
+/** What the Publish button downloads, for each kind of document. */
+const PUBLISHES = {
+  site: "Download the website, ready to host",
+  post: "Download the post as a picture",
+  slides: "Download the slideshow as one web page",
+  document: "Download the document, ready to print or save as PDF",
+  story: "Download the 3D story, ready to host",
+};
+
 function ZoomLabel({ editor }: { editor: Editor }) {
   const st = useEditorState(editor);
   return <>{Math.round(st.camera.zoom * 100)}%</>;
@@ -125,15 +133,18 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   // Panels re-render on edits, selection, tool and mode; never on pan or zoom.
   useRevision(editor);
   const st = editor.state;
-  const handle = useRef<FsHandle | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<SaveState>("local");
   const statsStore = useMemo(createStatsStore, []);
   const [error, setError] = useState<string | null>(null);
-  /** The document version last written to a file; -1 when it never was. */
-  const savedVersion = useRef(-1);
   const centerRef = useRef<HTMLElement>(null);
-  const canvasSize = { get current() { const el = centerRef.current; return { w: el?.clientWidth ?? 1200, h: el?.clientHeight ?? 800 }; } };
+  const viewport = () => ({ w: centerRef.current?.clientWidth ?? 1200, h: centerRef.current?.clientHeight ?? 800 });
+  const { saveState, fileName, save, open, mayReplace, replaceWith } = useDocumentSession({ editor, measurer, replaceEditor, keep: starting !== "first", onError: setError });
+
+  // Anything that fails on its way (clipboard, a picture, an export) is said out loud.
+  useEffect(() => {
+    const report = (e: PromiseRejectionEvent) => setError((e.reason as Error)?.message ?? String(e.reason));
+    addEventListener("unhandledrejection", report);
+    return () => removeEventListener("unhandledrejection", report);
+  }, []);
 
   // Development builds expose the editor for end-to-end tests and debugging.
   useEffect(() => {
@@ -143,42 +154,8 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     }
   }, [editor]);
 
-  // Autosave a working copy to IndexedDB shortly after each change.
-  useEffect(() => {
-    // Nothing is kept until a first-time visitor has chosen what to make.
-    if (starting === "first") return;
-    const t = setTimeout(() => saveWorkingCopy(editor.store.doc as never, fileName).catch(() => undefined), 400);
-    if (editor.store.version !== savedVersion.current) setSaveState(handle.current ? "unsaved" : "local");
-    return () => clearTimeout(t);
-  }, [editor, editor.store.version, starting]);
-
-  // Once a design lives in a file, changes are written to it too.
-  const writing = useRef<Promise<unknown>>(Promise.resolve());
-  useEffect(() => {
-    const file = handle.current;
-    const version = editor.store.version;
-    if (!file || version === savedVersion.current || !(editor.store.canUndo || editor.store.canRedo)) return;
-    const t = setTimeout(() => {
-      // One write at a time, in order.
-      writing.current = writing.current.then(async () => {
-        if (handle.current !== file) return;
-        setSaveState("saving");
-        try {
-          if (!(await autosaveToHandle(editor.store.doc as never, file as never))) return setSaveState("unsaved");
-          savedVersion.current = version;
-          setSaveState(editor.store.version === version ? "saved" : "saving");
-        } catch (e) {
-          setSaveState("unsaved");
-          setError(`Could not save: ${(e as Error).message}`);
-        }
-      });
-    }, 1200);
-    return () => clearTimeout(t);
-  }, [editor, editor.store.version]);
-
   /** PNG or SVG of the selected layer, or of the first screen. */
-  const exportArt = async (kind: "png" | "svg") => {
-    const id = editor.state.selection.length === 1 ? editor.state.selection[0]! : startScreen(editor.doc, editor.state.pageId)?.id;
+  const exportArt = async (kind: "png" | "svg", id = editor.state.selection.length === 1 ? editor.state.selection[0] : startScreen(editor.doc, editor.state.pageId)?.id) => {
     if (!id) return setError("Add a frame or select a layer to export.");
     const name = safeName(editor.doc.nodes[id]!.name);
     try {
@@ -189,44 +166,10 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     }
   };
 
-  const save = async (saveAs = false) => {
-    try {
-      setSaveState("saving");
-      const h = await saveDocumentFile(editor.store.doc as never, handle.current && typeof handle.current === "object" ? (handle.current as never) : null, saveAs);
-      if (h === "cancelled") return setSaveState(handle.current ? "unsaved" : "local");
-      handle.current = h;
-      if (h && typeof h === "object") setFileName((h as { name: string }).name);
-      savedVersion.current = editor.store.version;
-      setSaveState(h ? "saved" : "local");
-    } catch (e) {
-      setError(`Could not save: ${(e as Error).message}`);
-      setSaveState("unsaved");
-    }
-  };
-
-  const open = async () => {
-    try {
-      const r = await openDocumentFile();
-      if (!r) return;
-      const next = new Editor(new DocumentStore(r.doc, measurer));
-      handle.current = r.handle as FsHandle;
-      savedVersion.current = next.store.version;
-      setFileName(r.name);
-      replaceEditor(next);
-    } catch (e) {
-      setError(`Could not open that file. ${(e as Error).message}`);
-    }
-  };
-
   const startFrom = (key: string) => {
-    // Work that is not in a file exists only here, so ask before replacing it.
-    const unsaved = editor.store.version !== savedVersion.current && Object.keys(editor.doc.nodes).length > editor.doc.pageIds.length;
-    if (starting === "new" && unsaved && !confirm("Start something new? Your current design has not been saved to a file and will be replaced.")) return;
-    handle.current = null;
-    savedVersion.current = -1;
-    setFileName(null);
+    if (starting === "new" && !mayReplace()) return;
     setStarting(false);
-    replaceEditor(new Editor(new DocumentStore(buildTemplate(key, measurer), measurer)));
+    replaceWith(buildTemplate(key, measurer));
   };
 
   /** The page point in the middle of the canvas, or under the pointer. */
@@ -271,10 +214,12 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     }
   };
 
-  /** Build a web page from the frames on the current page: preview it, or download it. */
+  /** Build from the frames on the current page: preview it, or download it. */
   const publish = (kind: "preview" | "site" | "showcase" | "review") => {
+    // A social post is published as the picture it is.
+    if (kind === "site" && editor.doc.purpose === "post") return void exportArt("png", startScreen(editor.doc, st.pageId)?.id);
     try {
-      const build = kind === "review" ? buildReviewPage : kind === "showcase" ? buildShowcase : buildSite;
+      const build = kind === "review" ? buildReviewPage : kind === "showcase" ? buildShowcase : publishDocument;
       const blob = new Blob([build(editor.store.doc, { measurer, pageId: st.pageId })], { type: "text/html" });
       if (kind !== "preview") return downloadBlob(blob, `${safeName(editor.doc.name)}${kind === "review" ? " review" : kind === "showcase" ? " 3D" : ""}.html`);
       const url = URL.createObjectURL(blob);
@@ -311,109 +256,12 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     editor.set({});
   }, [theme, editor]);
 
-  // Keyboard shortcuts.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e) || showShortcuts) return;
-      const { w, h } = canvasSize.current;
-      const k = e.key.toLowerCase();
-      const combo = comboOf(e);
-      const action = combo ? actionFor(combo, overrides) : undefined;
-      // Text picked out on the page is copied as usual.
-      if (action === "copy" && (window.getSelection()?.toString() || !editor.state.selection.length)) return;
-      if (action) {
-        e.preventDefault();
-        const zoom = (by: number) => editor.zoomAt(w / 2, h / 2, by);
-        const tool = (t: Tool) => editor.state.mode === "design" && editor.set({ tool: t });
-        const run: Record<ActionId, () => unknown> = {
-          undo: () => editor.store.undo(),
-          redo: () => editor.store.redo(),
-          open,
-          save: () => save(false),
-          saveAs: () => save(true),
-          copy: () => editor.copy(),
-          cut: () => editor.cut(),
-          paste: () => editor.paste(),
-          pasteOver: () => editor.paste(true),
-          copyProps: () => editor.copyLook(),
-          pasteProps: () => editor.pasteLook(),
-          duplicate: () => editor.duplicateSelection(),
-          frameSelection: () => editor.frameSelection(),
-          removeAutoLayout: () => editor.removeAutoLayout(),
-          component: () => editor.makeReusable(),
-          detach: () => editor.state.selection[0] && editor.detachCopy(editor.state.selection[0]),
-          hide: () => editor.toggle("visible"),
-          lock: () => editor.toggle("locked"),
-          selectParent: () => editor.selectParent(),
-          alignLeft: () => editor.align("left"),
-          alignRight: () => editor.align("right"),
-          alignTop: () => editor.align("top"),
-          alignBottom: () => editor.align("bottom"),
-          alignCentre: () => editor.align("centre"),
-          alignMiddle: () => editor.align("middle"),
-          spaceAcross: () => editor.distribute("x"),
-          spaceDown: () => editor.distribute("y"),
-          keys: () => setShowShortcuts(true),
-          group: () => editor.groupSelection(),
-          ungroup: () => editor.ungroupSelection(),
-          selectAll: () => editor.select([...(editor.doc.nodes[st.pageId]?.children ?? [])]),
-          autoLayout: () => editor.addAutoLayout(),
-          devMode: () => editor.set({ mode: editor.state.mode === "dev" ? "design" : "dev", tool: "move" }),
-          forward: () => editor.reorder(1),
-          backward: () => editor.reorder(-1),
-          front: () => editor.reorder(Infinity),
-          back: () => editor.reorder(-Infinity),
-          zoomIn: () => zoom(1.25),
-          zoomOut: () => zoom(0.8),
-          zoomReset: () => zoom(1 / editor.state.camera.zoom),
-          zoomFit: () => editor.zoomToFit(w, h),
-          zoomSelection: () => editor.zoomToFit(w, h, editor.state.selection),
-          move: () => tool("move"),
-          frame: () => tool("frame"),
-          rectangle: () => tool("rectangle"),
-          ellipse: () => tool("ellipse"),
-          text: () => tool("text"),
-          hand: () => tool("hand"),
-        };
-        run[action]();
-      } else if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // Number keys set how see-through the selection is: 5 is 50%, 0 is solid.
-      else if (/^[0-9]$/.test(k) && editor.state.mode === "design") editor.setOpacity(k === "0" ? 1 : Number(k) / 10);
-      else if (k === "tab" && (e.target === document.body || e.target instanceof HTMLCanvasElement) && editor.state.selection.length) {
-        e.preventDefault();
-        editor.selectSibling(e.shiftKey ? -1 : 1);
-      } else if (k === "delete" || k === "backspace") editor.deleteSelection();
-      else if (k === "escape") {
-        const first = editor.selectedNodes()[0];
-        if (editor.state.tool !== "move") editor.set({ tool: "move" });
-        else if (first?.parentId && editor.doc.nodes[first.parentId]?.type !== "page") editor.select([first.parentId]);
-        else editor.select([]);
-      } else if (k === "enter") {
-        const first = editor.selectedNodes()[0];
-        if (first?.children.length) editor.select([...first.children]);
-        else if (first?.type === "text") editor.set({ editingTextId: first.id });
-      } else if (k.startsWith("arrow")) {
-        e.preventDefault();
-        const d = e.shiftKey ? 10 : 1;
-        editor.nudge(k === "arrowleft" ? -d : k === "arrowright" ? d : 0, k === "arrowup" ? -d : k === "arrowdown" ? d : 0);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editor, st.pageId, overrides, showShortcuts]);
-
-  // Warn before closing with unsaved file changes.
-  useEffect(() => {
-    const fn = (e: BeforeUnloadEvent) => {
-      if (saveState === "unsaved") e.preventDefault();
-    };
-    window.addEventListener("beforeunload", fn);
-    return () => window.removeEventListener("beforeunload", fn);
-  }, [saveState]);
+  const showKeys = useCallback(() => setShowShortcuts(true), []);
+  useShortcuts({ editor, overrides, blocked: showShortcuts || showLicences || !!starting || !!playing, viewport, open, save, showKeys });
 
   const nodeCount = Object.keys(editor.doc.nodes).length;
   const saveLabel = { saved: "Saved", unsaved: "Not saved to file", saving: "Saving", local: "Saved" }[saveState];
-  const saveHint = { saved: `Saved to ${fileName}`, unsaved: `${fileName} has not been updated. Click to save.`, saving: "Saving your changes", local: "Kept in this browser. Use More, Save a copy, to keep a file." }[saveState];
+  const saveHint = { saved: `Saved to ${fileName}`, unsaved: `${fileName ?? "Your work"} has not been saved. Click to save.`, saving: "Saving your changes", local: "Kept in this browser. Use More, Save a copy, to keep a file." }[saveState];
 
   const menu = [
     {
@@ -472,10 +320,10 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
             Prototype
           </button>
         </div>
-        <button className="text-btn" onClick={() => publish("preview")} title="Open the website in a new tab">
+        <button className="text-btn" onClick={() => publish("preview")} title="Open it in a new tab, as others will see it">
           Preview
         </button>
-        <button className="primary-btn" onClick={() => publish("site")} title="Download the website, ready to host">
+        <button className="primary-btn" onClick={() => publish("site")} title={PUBLISHES[editor.doc.purpose ?? "site"]}>
           Publish
         </button>
         <TopMenu groups={menu} />
@@ -542,7 +390,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         <span>{st.selection.length ? `${st.selection.length} selected` : `${nodeCount} layers`}</span>
         <span className="grow" />
         <StatsLabel store={statsStore} />
-        <button className="text-btn" onClick={() => editor.zoomToFit(canvasSize.current.w, canvasSize.current.h)} title="Zoom to fit (Shift+1)">
+        <button className="text-btn" onClick={() => editor.zoomToFit(viewport().w, viewport().h)} title="Zoom to fit (Shift+1)">
           <ZoomLabel editor={editor} />
         </button>
       </footer>

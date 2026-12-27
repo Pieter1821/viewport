@@ -25,7 +25,8 @@ import { DocumentSource, EXTENSION, readDocumentFile, saveDocumentFile, writeFil
 
 /**
  * Tools that let an agent make and change designs. They are offered only when
- * the server is started with --write, and only reach files in its folder.
+ * the server is started with --write. New files stay in its folder; documents
+ * named with --doc can be changed wherever they are.
  */
 
 const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;

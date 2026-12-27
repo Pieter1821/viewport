@@ -15,7 +15,7 @@ ${GROUP_CSS}
 ${motionCss()}
 [hidden]{display:none!important}`;
 
-const DOCUMENT_CSS = `body{background:#e9eaee}main{display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px 12px}`;
+const DOCUMENT_CSS = `html,body{background:#e9eaee}main{min-height:100svh;justify-content:center}main{display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px 12px}`;
 
 const SLIDES_CSS = `main{min-height:100svh;display:grid;place-items:center}
 .sheet{width:min(100vw,calc(100svh * var(--ratio)))}
@@ -27,7 +27,7 @@ nav button:disabled{opacity:.4;cursor:default}
 /** One page of paper per frame, at the frame's own size, so "Save as PDF" gives the design. */
 const printCss = (width: number, height: number) => `@page{size:${num(width)}px ${num(height)}px;margin:0}
 @media print{html,body{background:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}nav{display:none}main{display:block;min-height:0;padding:0}
-.sheet,.sheet[hidden]{display:block!important;width:100%;break-after:page;overflow:hidden}}`;
+.sheet,.sheet[hidden]{display:block!important;width:100%;height:100vh;break-inside:avoid;break-after:page;overflow:hidden}.sheet:last-child{break-after:auto}}`;
 
 const SLIDES_JS = `(()=>{const slides=[...document.querySelectorAll(".sheet")];const prev=document.getElementById("prev"),next=document.getElementById("next"),at=document.getElementById("at");let i=0;
 function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,j)=>s.hidden=j!==i);prev.disabled=!i;next.disabled=i===slides.length-1;at.textContent=(i+1)+" of "+slides.length}
@@ -54,6 +54,8 @@ export function buildPages(doc: ViewportDocument, mode: "slides" | "document", o
 /** The web page that suits what this document is: a site, slides, a printable document or a 3D story. */
 export function publishDocument(doc: ViewportDocument, opts: PublishOptions = {}): string {
   if (doc.purpose === "story") return buildShowcase(doc, opts);
-  if (doc.purpose === "slides" || doc.purpose === "document") return buildPages(doc, doc.purpose, opts);
+  if (doc.purpose === "slides") return buildPages(doc, "slides", opts);
+  // A post is one picture, shown like a sheet on a table.
+  if (doc.purpose === "document" || doc.purpose === "post") return buildPages(doc, "document", opts);
   return buildSite(doc, opts);
 }

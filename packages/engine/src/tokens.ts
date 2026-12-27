@@ -50,10 +50,6 @@ export function flattenTokens(tokens: TokenGroup): FlatToken[] {
   });
 }
 
-export function findToken(tokens: TokenGroup, path: string): FlatToken | undefined {
-  return flattenTokens(tokens).find((t) => t.path === path);
-}
-
 /** "color.brand.primary" -> "--color-brand-primary" */
 export function cssVarName(path: string): string {
   return "--" + path.replace(/[.\s/]+/g, "-").replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase();

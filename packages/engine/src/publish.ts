@@ -82,7 +82,6 @@ function liftedIn(doc: ViewportDocument, id: NodeId): NodeId[] {
   });
 }
 
-/** A frame or layer as a flat drawing, with its tilted and animated layers laid back over it. */
 /** An element with states: one drawing for each, stacked, with the script choosing which shows. */
 function statedArt(doc: ViewportDocument, n: ViewportNode, prefix: string, measurer?: TextMeasurer): string {
   const box = worldBounds(doc, n.id);
@@ -112,6 +111,7 @@ function liftedArt(doc: ViewportDocument, n: ViewportNode, width: number, prefix
 /** Hidden to begin with, but shown by one of its states. */
 const appears = (n: ViewportNode) => !!n.states?.some((s) => s.changes[n.id]?.visible);
 
+/** A frame or layer as a flat drawing, with its tilted and animated layers laid back over it. */
 export function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: string, measurer?: TextMeasurer, padding = 0): string {
   const ids = liftedIn(doc, frame.id);
   if (!ids.length) return render(doc, frame.id, prefix, measurer, padding);
@@ -198,8 +198,8 @@ const SITE_CSS = `${BASE_CSS}
 ${GROUP_CSS}
 .scene:not(.seen) :is(.enter,.loop){animation-play-state:paused}
 .flow{display:none;overflow-x:clip}.flow .group{margin:0 auto;height:auto}.flow .group>svg{width:100%;height:auto}.flow section>.group>svg{overflow:hidden}
-@media (max-width:1100px){.bp-desktop{display:none}.bp-tablet{display:block}}
-@media (max-width:600px){.bp-tablet{display:none}.bp-phone{display:block}}
+@media (max-width:1100px){.bp-desktop{display:none}.bp-tablet{display:flex;flex-direction:column;justify-content:center;min-height:100svh}}
+@media (max-width:600px){.bp-tablet{display:none}.bp-phone{display:flex;flex-direction:column;justify-content:center;min-height:100svh}}
 ${motionCss()}
 .base{inset:0}
 .base svg,.layer svg,.tilt svg{width:100%;height:100%}

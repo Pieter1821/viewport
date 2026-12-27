@@ -415,6 +415,13 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       return;
     }
 
+    if (st.mode === "dev") {
+      // Inspecting only: pick the layer, move nothing.
+      const picked = pickSelection(editor.doc, hitTestPath(editor.doc, st.pageId, p), e.ctrlKey || e.metaKey);
+      editor.select(picked ? [picked] : []);
+      return;
+    }
+
     const handle = handleAt(s.x, s.y);
     if (handle) {
       const ids = editor.topLevelSelection();
@@ -474,6 +481,12 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       const path = hitTestPath(editor.doc, st.pageId, p);
       const hov = st.mode === "prototype" ? linkable(editor, path) : st.mode === "dev" ? (path.at(-1) ?? null) : pickSelection(editor.doc, path, e.ctrlKey || e.metaKey);
       if (hov !== st.hover) editor.set({ hover: hov });
+      return;
+    }
+    // Deleted or undone in the middle of a drag: there is nothing left to drag.
+    const dragged = g.kind === "move" || g.kind === "resize" ? g.items.map((i) => i.id) : g.kind === "reorder" ? [g.id] : [];
+    if (!dragged.every((id) => editor.doc.nodes[id])) {
+      gesture.current = null;
       return;
     }
     switch (g.kind) {
@@ -663,6 +676,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         onPointerLeave={() => editor.state.hover && !gesture.current && editor.set({ hover: null })}
         onDoubleClick={onDoubleClick}
         aria-label="Design canvas"
@@ -880,7 +894,8 @@ function TextEditor({ editor, id }: { editor: Editor; id: NodeId }) {
           e.preventDefault();
           editor.set({ editingTextId: null });
         }
-        e.stopPropagation();
+        // Saving and opening still belong to the app.
+        if (!((e.ctrlKey || e.metaKey) && /^[so]$/i.test(e.key))) e.stopPropagation();
       }}
       onBlur={() => editor.state.editingTextId === id && editor.set({ editingTextId: null })}
       style={{

@@ -84,8 +84,3 @@ export function createNode(type: NodeType, props: Partial<ViewportNode> & { pare
   const node = { ...base, ...props, children: props.children ?? [] };
   return node;
 }
-
-/** Deep copy via structuredClone; documents are plain data. */
-export function cloneDocument(doc: ViewportDocument): ViewportDocument {
-  return structuredClone(doc);
-}

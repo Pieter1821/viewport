@@ -109,7 +109,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
           </button>
         </div>
         {doc.pageIds.map((pid) => (
-          <button key={pid} className={`page-row${pid === st.pageId ? " active" : ""}`} onClick={() => editor.set({ pageId: pid, selection: [] })} onDoubleClick={() => setRenaming(pid)}>
+          <button key={pid} className={`page-row${pid === st.pageId ? " active" : ""}`} onClick={() => editor.set({ pageId: pid, selection: [] })} onDoubleClick={() => setRenaming(pid)} onKeyDown={(e) => e.key === "F2" && setRenaming(pid)}>
             {renaming === pid ? <RenameInput editor={editor} id={pid} done={() => setRenaming(null)} /> : doc.nodes[pid]!.name}
           </button>
         ))}
@@ -127,6 +127,16 @@ export function LayersPanel({ editor }: { editor: Editor }) {
               <div
                 key={r.id}
                 role="treeitem"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (renaming === r.id || e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") editor.select([r.id]);
+                  else if (e.key === "F2") setRenaming(r.id);
+                  else if (r.hasChildren && e.key === (collapsed.has(r.id) ? "ArrowRight" : "ArrowLeft")) toggle(r.id);
+                  else return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
                 aria-selected={selected}
                 aria-expanded={r.hasChildren ? !collapsed.has(r.id) : undefined}
                 className={`layer-row${selected ? " selected" : ""}${st.hover === r.id ? " hover" : ""}${n.visible ? "" : " hidden-layer"}`}
