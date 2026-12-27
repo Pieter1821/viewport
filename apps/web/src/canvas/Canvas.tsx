@@ -4,9 +4,11 @@ import {
   hitTestPath,
   nodesInRect,
   pickSelection,
+  snapRect,
   unionRects,
   worldBounds,
   worldMatrix,
+  type Guide,
   type NodeId,
   type Rect,
   type TextMeasurer,
@@ -22,14 +24,17 @@ const HANDLE_CURSOR: Record<Handle, string> = { nw: "nwse-resize", se: "nwse-res
 
 const ACCENT = "#0099FF";
 const DEV = "#3FC07A";
+const GUIDE = "#FF3D8A";
+/** How close, in screen pixels, before an edge snaps. */
+const SNAP_PX = 6;
 
 type Gesture =
   | { kind: "pan"; lastX: number; lastY: number }
   | { kind: "marquee"; start: { x: number; y: number }; additive: NodeId[] }
   | { kind: "create"; tool: "frame" | "rectangle" | "ellipse" | "text"; start: { x: number; y: number }; current: { x: number; y: number } }
-  | { kind: "move"; start: { x: number; y: number }; items: { id: NodeId; x: number; y: number }[]; key: string; moved: boolean }
+  | { kind: "move"; start: { x: number; y: number }; items: { id: NodeId; x: number; y: number }[]; bounds: Rect | null; key: string; moved: boolean; guides?: Guide[] }
   | { kind: "reorder"; id: NodeId; key: string }
-  | { kind: "resize"; handle: Handle; start: { x: number; y: number }; bounds: Rect; items: { id: NodeId; page: Rect; origin: { x: number; y: number }; node: ViewportNode }[]; key: string };
+  | { kind: "resize"; handle: Handle; start: { x: number; y: number }; bounds: Rect; items: { id: NodeId; page: Rect; origin: { x: number; y: number }; node: ViewportNode }[]; key: string; guides?: Guide[] };
 
 let gestureSeq = 0;
 
@@ -168,6 +173,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     }
 
     const g = gesture.current;
+    if ((g?.kind === "move" || g?.kind === "resize") && g.guides) drawGuides(ctx, g.guides, toScreen);
     if (st.marquee) {
       const a = toScreen(st.marquee);
       const b = toScreen({ x: st.marquee.x + st.marquee.width, y: st.marquee.y + st.marquee.height });
@@ -316,7 +322,8 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         return;
       }
     }
-    gesture.current = { kind: "move", start: p, key: `move-${++gestureSeq}`, moved: false, items: ids.filter((id) => !n_locked(editor, id)).map((id) => ({ id, x: editor.doc.nodes[id]!.x, y: editor.doc.nodes[id]!.y })) };
+    const free = ids.filter((id) => !n_locked(editor, id));
+    gesture.current = { kind: "move", start: p, bounds: selectionRect(editor, free), key: `move-${++gestureSeq}`, moved: false, items: free.map((id) => ({ id, x: editor.doc.nodes[id]!.x, y: editor.doc.nodes[id]!.y })) };
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -350,14 +357,26 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         requestDraw();
         break;
       case "move": {
-        const dx = Math.round(p.x - g.start.x);
-        const dy = Math.round(p.y - g.start.y);
+        let dx = Math.round(p.x - g.start.x);
+        let dy = Math.round(p.y - g.start.y);
         if (!g.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
         g.moved = true;
         const lockAxis = e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? "y" : "x") : null;
+        if (lockAxis === "x") dx = 0;
+        if (lockAxis === "y") dy = 0;
+        g.guides = undefined;
+        // Holding Ctrl places it freely.
+        if (g.bounds && !(e.ctrlKey || e.metaKey)) {
+          const ids = g.items.map((i) => i.id);
+          const into = editor.containerAt(p, ids);
+          const snap = snapRect({ ...g.bounds, x: g.bounds.x + dx, y: g.bounds.y + dy }, ...snapContext(editor, into, ids));
+          if (lockAxis !== "x") dx += snap.dx;
+          if (lockAxis !== "y") dy += snap.dy;
+          g.guides = snap.guides.filter((guide) => guide.axis !== lockAxis);
+        }
         editor.updateNodes("Move", g.items.map((i) => i.id), (n) => {
           const it = g.items.find((i) => i.id === n.id)!;
-          return { x: it.x + (lockAxis === "x" ? 0 : dx), y: it.y + (lockAxis === "y" ? 0 : dy) };
+          return { x: it.x + dx, y: it.y + dy };
         }, g.key);
         break;
       }
@@ -376,9 +395,33 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         if (target !== parent.children.indexOf(g.id)) editor.transact("Reorder", [{ op: "move", id: g.id, parentId: parent.id, index: target }], g.key);
         break;
       }
-      case "resize":
-        applyResize(editor, g, p, e.shiftKey);
+      case "resize": {
+        g.guides = undefined;
+        let to = p;
+        // Shift keeps the proportions, which an edge snap would break.
+        if (!e.shiftKey && !(e.ctrlKey || e.metaKey)) {
+          const b = g.bounds;
+          const edges = {
+            x: g.handle.includes("w") ? ("start" as const) : g.handle.includes("e") ? ("end" as const) : undefined,
+            y: g.handle.includes("n") ? ("start" as const) : g.handle.includes("s") ? ("end" as const) : undefined,
+          };
+          const dx = p.x - g.start.x;
+          const dy = p.y - g.start.y;
+          const dragged = {
+            x: edges.x === "start" ? b.x + dx : b.x,
+            y: edges.y === "start" ? b.y + dy : b.y,
+            width: b.width + (edges.x === "end" ? dx : edges.x === "start" ? -dx : 0),
+            height: b.height + (edges.y === "end" ? dy : edges.y === "start" ? -dy : 0),
+          };
+          const ids = g.items.map((i) => i.id);
+          const [targets, options] = snapContext(editor, editor.doc.nodes[ids[0]!]!.parentId!, ids);
+          const snap = snapRect(dragged, targets, { ...options, edges });
+          to = { x: p.x + snap.dx, y: p.y + snap.dy };
+          g.guides = snap.guides;
+        }
+        applyResize(editor, g, to, e.shiftKey);
         break;
+      }
     }
   };
 
@@ -407,6 +450,8 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       editor.store.breakMerge();
     }
     if (g.kind === "resize" || g.kind === "reorder") editor.store.breakMerge();
+    // Guides belong to the gesture that just ended.
+    requestDraw();
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -567,6 +612,52 @@ function tryReparent(editor: Editor, ids: NodeId[], pointer: { x: number; y: num
     { op: "move", id, parentId: target },
     { op: "update", id, set: { x: Math.round(local.x), y: Math.round(local.y) } },
   ], key);
+}
+
+/** What a moved or resized selection can snap to inside a container. */
+function snapContext(editor: Editor, containerId: NodeId, moving: NodeId[]) {
+  const container = editor.doc.nodes[containerId]!;
+  // Auto layout places its own children, so there is nothing to line up inside one.
+  const targets = container.layout ? [] : container.children.filter((id) => !moving.includes(id) && editor.doc.nodes[id]!.visible).map((id) => worldBounds(editor.doc, id));
+  const frame = container.type === "frame" && !container.layout ? worldBounds(editor.doc, containerId) : null;
+  return [targets, { threshold: SNAP_PX / editor.state.camera.zoom, container: frame }] as const;
+}
+
+function drawGuides(ctx: CanvasRenderingContext2D, guides: Guide[], toScreen: (p: { x: number; y: number }) => { x: number; y: number }) {
+  ctx.strokeStyle = GUIDE;
+  ctx.lineWidth = 1;
+  ctx.font = '600 11px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
+  for (const g of guides) {
+    const at = (along: number, cross: number) => toScreen(g.axis === "x" ? { x: along, y: cross } : { x: cross, y: along });
+    // A line guide runs across its axis; a gap runs along it.
+    const a = g.kind === "line" ? at(g.at, g.from) : at(g.from, g.cross);
+    const b = g.kind === "line" ? at(g.at, g.to) : at(g.to, g.cross);
+    ctx.beginPath();
+    ctx.moveTo(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5);
+    ctx.lineTo(Math.round(b.x) + 0.5, Math.round(b.y) + 0.5);
+    if (g.kind === "gap") {
+      const [tx, ty] = g.axis === "x" ? [0, 4] : [4, 0];
+      for (const p of [a, b]) {
+        ctx.moveTo(p.x - tx, p.y - ty);
+        ctx.lineTo(p.x + tx, p.y + ty);
+      }
+    }
+    ctx.stroke();
+    if (g.kind !== "gap") continue;
+    const text = String(Math.round(g.to - g.from));
+    const w = ctx.measureText(text).width + 8;
+    const x = (a.x + b.x) / 2 + (g.axis === "y" ? w / 2 + 6 : 0);
+    const y = (a.y + b.y) / 2 + (g.axis === "x" ? 13 : 0);
+    ctx.fillStyle = GUIDE;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 8, w, 16, 4);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y);
+    ctx.textAlign = "left";
+  }
 }
 
 function drawRedlines(ctx: CanvasRenderingContext2D, a: Rect, b: Rect, toScreen: (p: { x: number; y: number }) => { x: number; y: number }) {

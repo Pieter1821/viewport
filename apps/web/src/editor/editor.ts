@@ -181,14 +181,14 @@ export class Editor {
   }
 
   /** The container a new node should go into at a page point: the deepest frame under it, else the page. */
-  containerAt(p: { x: number; y: number }): NodeId {
+  containerAt(p: { x: number; y: number }, ignore: NodeId[] = []): NodeId {
     const doc = this.doc;
     let best: NodeId = this._state.pageId;
     const visit = (id: NodeId) => {
       for (let i = doc.nodes[id]!.children.length - 1; i >= 0; i--) {
         const c = doc.nodes[id]!.children[i]!;
         const n = doc.nodes[c]!;
-        if (n.type !== "frame" || !n.visible) continue;
+        if (n.type !== "frame" || !n.visible || ignore.includes(c)) continue;
         const local = apply(invert(worldMatrix(doc, c)), p);
         if (local.x >= 0 && local.y >= 0 && local.x <= n.width && local.y <= n.height) {
           best = c;

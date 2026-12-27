@@ -56,8 +56,11 @@ test("select, drag and undo a frame", async ({ page }) => {
   const zoom = await page.evaluate(() => (window as unknown as Win).__viewport.state.camera.zoom);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
+  // Ctrl places it freely: this checks the drag itself, not snapping.
+  await page.keyboard.down("Control");
   await page.mouse.move(p.x + 50, p.y + 20, { steps: 8 });
   await page.mouse.up();
+  await page.keyboard.up("Control");
   const after = await node(page, p.id);
   expect(after.x - before.x).toBeCloseTo(50 / zoom, -0.5);
   expect(after.y - before.y).toBeCloseTo(20 / zoom, -0.5);

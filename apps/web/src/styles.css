@@ -1138,3 +1138,6 @@ button:active:not(:disabled) {
     animation: none;
   }
 }
+
+/* Out of the way while something is dragged, so the alignment guides stay visible. */
+main:has(canvas:active) .quickbar { visibility: hidden; }

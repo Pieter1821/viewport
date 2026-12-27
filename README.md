@@ -10,6 +10,7 @@ Early software: the file format and features will change.
 
 - Start from a template: website, social post, presentation, client document, 3D scroll story or a blank page.
 - Drag text, buttons, cards, sections and pictures onto your design.
+- Line things up with snapping and alignment guides. Hold Ctrl to place freely.
 - Send a client a review page they can comment on and approve.
 - Publish your frames as a web page whose layers move in 3D as visitors scroll.
 - Hand off to developers with inspect, CSS, design tokens and a read-only MCP server.
