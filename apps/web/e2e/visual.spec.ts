@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 
 /** Visual checks: screenshots for review plus basic brand assertions. */
 test("brand and layout render in design and dev mode", async ({ page }, info) => {
-  await page.goto("/?new");
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__viewport);
 
