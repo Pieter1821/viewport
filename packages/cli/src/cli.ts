@@ -1,7 +1,10 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { networkInterfaces } from "node:os";
 import {
+  buildReviewPage,
   buildSampleDocument,
+  buildSite,
   createDocument,
   documentTree,
   exportCssVariables,
@@ -17,6 +20,7 @@ import {
 import { DocumentSource, readDocumentFile, saveDocumentFile, writeFileAtomic } from "./files";
 import { runMcp } from "./mcp";
 import { renderNodePng } from "./render";
+import { createShareServer, reviewPath } from "./share";
 import { VERSION } from "./version";
 
 const HELP = `Viewport ${VERSION}: design files for people, developers and agents.
@@ -29,6 +33,9 @@ Usage:
   viewport validate <file>                          Check a file for structural problems
   viewport export svg <file> <nodeId> [-o <out>]
   viewport export png <file> <nodeId> [-o <out>] [--scale <n>]
+  viewport publish <file> -o <site.html>            Animated 3D web page from the frames
+  viewport review <file> -o <page.html>             Client review page as one file
+  viewport share <file> [--port <n>] [--lan]        Client review link, saves feedback
   viewport tokens export <file> [--format css|dtcg] [-o <out>]
   viewport design-md generate <file> [-o <out>]
   viewport mcp [--doc <file>]... [--dir <folder>]   MCP server over stdio (read-only)
@@ -87,6 +94,8 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       sample: { type: "boolean" },
       name: { type: "string" },
       doc: { type: "string", multiple: true },
+      port: { type: "string" },
+      lan: { type: "boolean" },
       dir: { type: "string" },
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" },
@@ -183,6 +192,32 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
           return 0;
         }
         throw new CliError(`Unknown export type ${kind}. Use svg or png.`, 2);
+      }
+      case "publish":
+      case "review": {
+        const doc = readDocumentFile(need(rest[0], "file"));
+        const out = need(values.out, "-o <file.html>");
+        emit(io, cmd === "publish" ? buildSite(doc) : buildReviewPage(doc), out);
+        return 0;
+      }
+      case "share": {
+        const file = need(rest[0], "file");
+        readDocumentFile(file); // fail now if the document cannot be read
+        const port = values.port ? Number(values.port) : 4173;
+        if (!Number.isInteger(port) || port < 0 || port > 65535) throw new CliError("--port must be a number from 0 to 65535", 2);
+        const { server, path } = createShareServer(file);
+        const host = values.lan ? "0.0.0.0" : "127.0.0.1";
+        await new Promise<void>((resolve, reject) => {
+          server.once("error", reject);
+          server.listen(port, host, resolve);
+        });
+        const address = server.address();
+        const actual = typeof address === "object" && address ? address.port : port;
+        const lan = values.lan ? Object.values(networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => i!.address) : [];
+        for (const h of ["localhost", ...lan]) io.out(`http://${h}:${actual}${path}\n`);
+        io.err(`Feedback is saved to ${reviewPath(file)}. Press Ctrl+C to stop.`);
+        if (values.lan) io.err("Anyone on your network who has the link can open it. The connection is not encrypted.");
+        return -1; // keep running
       }
       case "tokens": {
         if (rest[0] !== "export") throw new CliError("Usage: viewport tokens export <file> [--format css|dtcg]", 2);
