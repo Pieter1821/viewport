@@ -4,8 +4,6 @@
 
 A free, open-source design tool that runs in your browser and keeps your work on your computer. No account.
 
-Early software: the file format and features will change.
-
 ## What you can do
 
 - Drop in ready-made navbars, sidebars, sections, footers and widgets, in four styles, with variants you switch from dropdowns.
