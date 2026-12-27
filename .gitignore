@@ -1,0 +1,14 @@
+# Project docs and research notes stay local (owner decision 2026-12-27)
+docs/
+
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+bench/results/
+*.log
+.DS_Store
+test-results/
+playwright-report/
+.taste-skill/

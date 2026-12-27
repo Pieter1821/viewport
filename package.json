@@ -1,0 +1,24 @@
+{
+  "name": "viewport",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @viewport/web dev",
+    "build": "pnpm -r build",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/cli && tsc -p apps/web",
+    "e2e": "pnpm --filter @viewport/web e2e",
+    "hooks": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "@types/node": "26.6.12"
+  },
+  "description": "Free, open-source, local-first design tool with developer inspect and an MCP server for AI agents.",
+  "license": "Apache-2.0"
+}
