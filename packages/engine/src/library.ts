@@ -35,7 +35,7 @@ const slide = (name: string, x: number, fill: string, ink: string, title: string
   box(name, { x, width: 1280, height: 720, stack: "vertical", gap: 24, pad: [200, 100], fill }, [text("Title", title, 80, ink, 700), text("Line", line, 26, ink)]);
 
 export const TEMPLATES: readonly Template[] = [
-  { key: "website", label: "A website", hint: "Intro, three cards and a footer", frames: () => [box("Website", { width: 1440, stack: "vertical", fill: "#FFFFFF" }, [websiteParts.hero(), websiteParts.features(), websiteParts.footer()])] },
+  { key: "website", label: "A website", hint: "A complete page, from navbar to footer", frames: () => [box("Website", { width: 1440, stack: "vertical", fill: "#FFFFFF" }, [websiteParts.navbar(), websiteParts.hero(), websiteParts.features(), websiteParts.testimonial(), websiteParts.callToAction(), websiteParts.footer()])] },
   {
     key: "social",
     label: "A social post",

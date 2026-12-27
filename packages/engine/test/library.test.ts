@@ -18,6 +18,6 @@ describe("templates and elements", () => {
   });
 
   it("publishes each section of a web page as its own screen", () => {
-    expect(buildSite(buildTemplate("website")).match(/class="scene"/g)).toHaveLength(3);
+    expect(buildSite(buildTemplate("website")).match(/class="scene"/g)).toHaveLength(5);
   });
 });

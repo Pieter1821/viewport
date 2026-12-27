@@ -31,7 +31,7 @@ describe("publishing a page with a navbar", () => {
     const navbar = INSERTABLES.find((i) => i.key === "navbar")!;
     store.transact("add", buildOps(navbar.spec(), website, { index: 0 }).ops);
     const html = buildSite(store.doc);
-    expect(html.match(/class="scene"/g)).toHaveLength(3);
+    expect(html.match(/class="scene"/g)).toHaveLength(5);
     expect(html).toContain("Get started");
   });
 });
