@@ -22,6 +22,7 @@ export * from "./icons";
 export * from "./responsive";
 export * from "./clipboard";
 export * from "./states";
+export * from "./behaviours";
 export * from "./ungroup";
 export * from "./query";
 export * from "./designmd";

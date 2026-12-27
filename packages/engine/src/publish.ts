@@ -100,7 +100,7 @@ function statedArt(doc: ViewportDocument, n: ViewportNode, prefix: string, measu
   });
   const click = acts.some((i) => i.trigger === "click") ? ' data-click tabindex="0" role="button"' : "";
   const press = pressable(n) && !n.states?.some((s) => s.name === "Hover") ? " press" : "";
-  return `<div class="el${press}" data-el="${esc(n.id)}"${click}${acts.length ? ` data-on="${esc(JSON.stringify(acts))}"` : ""} style="--ms:${n.transition ?? 200}ms">${layers.join("")}</div>`;
+  return `<div class="el${press}" data-el="${esc(n.id)}"${click}${acts.length ? ` data-on="${esc(JSON.stringify(acts))}"` : ""} style="--ms:${n.transition ?? 200}ms"><div class="hit" style="left:${num((BLEED / outer.width) * 100)}%;top:${num((BLEED / outer.height) * 100)}%;width:${num((box.width / outer.width) * 100)}%;height:${num((box.height / outer.height) * 100)}%"></div>${layers.join("")}</div>`;
 }
 
 /** A layer drawn above the rest of its screen: tilted, animated or interactive. */
@@ -190,7 +190,7 @@ const SITE_CSS = `${BASE_CSS}
 .over{position:absolute;pointer-events:none;container-type:inline-size}
 ${GROUP_CSS}
 .scene:not(.seen) :is(.enter,.loop){animation-play-state:paused}
-.flow{display:none;overflow-x:clip}.flow .group{margin:0 auto;height:auto}.flow .group>svg{width:100%;height:auto;overflow:hidden}
+.flow{display:none;overflow-x:clip}.flow .group{margin:0 auto;height:auto}.flow .group>svg{width:100%;height:auto}.flow section>.group>svg{overflow:hidden}
 @media (max-width:1100px){.bp-desktop{display:none}.bp-tablet{display:block}}
 @media (max-width:600px){.bp-tablet{display:none}.bp-phone{display:block}}
 ${motionCss()}

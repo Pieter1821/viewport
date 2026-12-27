@@ -68,7 +68,7 @@ test("states are edited on the element and work on the published page", async ({
   const shown = (id: string) => page.locator(`.bp-desktop .el[data-el="${id}"] > .state:not(.off)`);
   const button = page.locator(`.bp-desktop .el[data-el="${ids.button}"]`);
   await expect(shown(ids.button)).toHaveAttribute("data-state", "");
-  await button.click();
+  await button.locator(":scope > .hit").click();
   await expect(shown(ids.button)).toHaveAttribute("data-state", "Loading");
   await expect(shown(ids.button)).toContainText("Please wait");
   await expect(shown(ids.button)).toHaveAttribute("data-state", "Success", { timeout: 4000 });
@@ -93,10 +93,73 @@ test("states are edited on the element and work on the published page", async ({
     return count;
   };
   expect(await green()).toBe(0);
-  await menu.click({ position: { x: 20, y: 10 } });
+  await menu.locator(":scope > .hit").click();
   await expect(shown(ids.menu)).toHaveAttribute("data-state", "Open");
   expect(await green()).toBeGreaterThan(2000);
   await page.screenshot({ path: info.outputPath("open.png") });
   await page.mouse.click(1200, 40);
   await expect(shown(ids.menu)).toHaveAttribute("data-state", "");
+});
+
+test("ready-made parts work as soon as they are dropped in", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /A blank page/ }).click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  const ids = await page.evaluate(() => {
+    const e = (window as any).__viewport;
+    const screen = e.createShape("frame", { x: 0, y: 0, width: 1000, height: 900 }, { fills: [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }] });
+    const at = (key: string, x: number, y: number) => e.insert(key, { x, y });
+    return { screen, toggle: at("toggle", 100, 80), dropdown: at("dropdown", 700, 100), tabs: at("tabs", 250, 200), accordion: at("accordion", 500, 500) };
+  });
+
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Publish" }).click();
+  const file = info.outputPath("parts.html");
+  await (await saving).saveAs(file);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(pathToFileURL(file).href);
+
+  const el = (id: string) => page.locator(`.bp-desktop .el[data-el="${id}"]`).first();
+  const state = (id: string) => el(id).locator(":scope > .state:not(.off)");
+  const press = (id: string, part?: number) =>
+    part === undefined ? el(id).locator(":scope > .hit").click() : el(id).locator(":scope > .state:not(.off) .el[data-click]").nth(part).locator(":scope > .hit").click();
+
+  await press(ids.toggle);
+  await expect(state(ids.toggle)).toHaveAttribute("data-state", "Off");
+  await page.mouse.click(1250, 20);
+  await expect(state(ids.toggle)).toHaveAttribute("data-state", "Off");
+
+  await press(ids.dropdown, 0);
+  await expect(state(ids.dropdown)).toHaveAttribute("data-state", "Open");
+  await page.screenshot({ path: info.outputPath("dropdown.png") });
+  await page.mouse.click(1250, 20);
+  await expect(state(ids.dropdown)).toHaveAttribute("data-state", "");
+
+  await press(ids.tabs, 2);
+  await expect(state(ids.tabs)).toHaveAttribute("data-state", "Reviews");
+  await press(ids.accordion, 1);
+  await expect(state(ids.accordion)).toHaveAttribute("data-state", "Question 2");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath("parts.png") });
+});
+
+test("the phone menu opens and lists the links", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /A website/ }).click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Publish" }).click();
+  const file = info.outputPath("menu.html");
+  await (await saving).saveAs(file);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(pathToFileURL(file).href);
+
+  const bar = page.locator(".bp-phone .el[data-el]:has(> .state[data-state='Open'])").first();
+  const button = bar.locator(":scope > .state:not(.off) .el[data-click] > .hit").first();
+  await button.click();
+  await expect(bar.locator(":scope > .state:not(.off)")).toHaveAttribute("data-state", "Open");
+  await page.waitForTimeout(400);
+  await expect(bar.locator(":scope > .state:not(.off)")).toContainText("Pricing");
+  await page.screenshot({ path: info.outputPath("phone-menu.png") });
 });

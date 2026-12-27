@@ -16,7 +16,8 @@ describe("ready-made components", () => {
       // Auto layout children must fit their parent, or text and boxes get cut off.
       for (const n of Object.values(store.doc.nodes)) {
         const parent = store.doc.nodes[n.parentId ?? ""];
-        if (!parent?.layout) continue;
+        // What is inside a hidden menu is not on screen either.
+        if (!parent?.layout || !n.visible || !parent.visible) continue;
         expect(n.x + n.width, `${where}: ${parent.name} › ${n.name} width`).toBeLessThanOrEqual(parent.width + 1);
         expect(n.y + n.height, `${where}: ${parent.name} › ${n.name} height`).toBeLessThanOrEqual(parent.height + 1);
       }

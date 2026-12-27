@@ -20,6 +20,7 @@ import {
   type Link,
   unionRects,
   restyle,
+  behaviourOps,
   withState,
   stateOps,
   remapInteractive,
@@ -387,6 +388,9 @@ export class Editor {
 
   /** Give a new or rebuilt part the document's logo, as part of the same undo step. */
   private dressLogo(within: NodeId, merge: string) {
+    // Toggles, tabs, menus and the like work from the start.
+    const behaviour = behaviourOps(this.doc, within);
+    if (behaviour.length) this.transact("Make it work", behaviour, merge);
     const logo = brandLogo(this.doc);
     const ops = logo ? logoOps(this.doc, logo, within) : [];
     if (ops.length) this.transact("Use logo", ops, merge);

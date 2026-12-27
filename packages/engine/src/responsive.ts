@@ -2,6 +2,7 @@ import { newId } from "./factory";
 import { remapInteractive } from "./states";
 import { glyph } from "./parts";
 import { buildOps } from "./library";
+import { box } from "./spec";
 import type { NodeId, ViewportDocument, ViewportNode } from "./model";
 import { applyOps, subtreeIds, type NodePatch, type Op } from "./ops";
 import { DocumentStore } from "./store";
@@ -116,7 +117,7 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
     if (links && n.height <= 140) {
       // A navbar folds its links away behind a menu button.
       links.visible = false;
-      addMenu(doc, n);
+      addMenu(doc, n, links, width);
       kids = flow(doc, n);
       n.height = Math.min(n.height, 64);
     }
@@ -164,11 +165,29 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
   }
 }
 
-function addMenu(doc: Doc, bar: ViewportNode) {
+function addMenu(doc: Doc, bar: ViewportNode, links: ViewportNode, width: number) {
   if (bar.children.some((c) => doc.nodes[c]!.name === "Menu icon")) return;
-  const spec = glyph("Menu", 22, "#111827");
-  spec.props.name = "Menu icon";
-  applyOps(doc, buildOps(spec, bar.id).ops);
+  const icon = box("Menu icon", { width: 40, height: 40 }, [glyph("Menu", 22, "#111827", 9, 9)]);
+  const button = buildOps(icon, bar.id);
+  applyOps(doc, button.ops);
+
+  const items = links.children.map((c) => doc.nodes[c]!).filter((c) => c.type === "text");
+  if (!items.length) return;
+  const height = 40 + items.length * 20 + (items.length - 1) * 20;
+  const spec = box("Menu panel", { width, height, stack: "vertical", gap: 20, pad: 20, fill: "#FFFFFF", line: "#E5E7EB" }, []);
+  spec.props.visible = false;
+  spec.props.positioning = "absolute";
+  const panel = buildOps(spec, bar.id, { x: 0, y: Math.min(bar.height, 64) });
+  applyOps(doc, panel.ops);
+  applyOps(
+    doc,
+    items.map((item): Op => ({ op: "create", node: { ...structuredClone(item), id: newId("n_"), parentId: panel.id, children: [], visible: true } })),
+  );
+  // The links may have been light on a dark bar; the panel is white.
+  for (const c of doc.nodes[panel.id]!.children) doc.nodes[c]!.fills = [{ type: "solid", color: { r: 0.07, g: 0.09, b: 0.15, a: 1 } }];
+  bar.clipContent = false;
+  bar.states = [...(bar.states ?? []), { name: "Open", changes: { [panel.id]: { visible: true } } }];
+  doc.nodes[button.id]!.interactions = [{ trigger: "click", target: bar.id, state: "Open", toggle: true }];
 }
 
 /** A copy of the document with one screen reshaped for a narrower device. */

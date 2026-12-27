@@ -101,11 +101,18 @@ const navItem = (label: string, on = false) =>
   box(label, { width: 224, stack: "horizontal", gap: 12, pad: [11, 14], radius: CONTROL, fill: on ? TINT : undefined, counter: "center" }, [p.glyph(NAV_ICONS[label] ?? "Star", 18, on ? BLUE : MUTED), text("Label", label, 15, on ? BLUE : INK, on ? 600 : 400)]);
 const sidebar = (on = "Home") => box("Sidebar", { width: 256, height: 800, stack: "vertical", gap: 6, pad: [24, 16], fill: SOFT }, [p.brand(INK), box("Space", { width: 224, height: 16 }), ...["Home", "Projects", "Messages", "Settings"].map((l) => navItem(l, l === on))]);
 
+const marker = (shown: boolean) => {
+  const spec = box("Marker", { width: 64, height: 2, fill: BLUE });
+  spec.props.visible = shown;
+  return spec;
+};
+
 const tabs = (v: Variant) => {
+  const picked = Number(v.Selected ?? 0);
   const under = v.Type === "Underline";
   const tab = (label: string, on: boolean) =>
-    box(on ? "Selected tab" : label, { stack: "vertical", gap: 8, pad: under ? [8, 4] : [9, 22], radius: CONTROL, fill: on && !under ? WHITE : undefined, counter: "center" }, [text("Label", label, 15, on ? INK : MUTED, on ? 600 : 500), ...(under && on ? [box("Marker", { width: 64, height: 2, fill: BLUE })] : [])]);
-  return box("Tabs", { stack: "horizontal", gap: under ? 24 : 4, pad: under ? 0 : 4, radius: 12, fill: under ? undefined : SOFT }, [tab("Overview", true), tab("Details", false), tab("Reviews", false)]);
+    box(label, { stack: "vertical", gap: 8, pad: under ? [8, 4] : [9, 22], radius: CONTROL, fill: on && !under ? WHITE : undefined, counter: "center" }, [text("Label", label, 15, on ? INK : MUTED, on ? 600 : 500), ...(under ? [marker(on)] : [])]);
+  return box("Tabs", { stack: "horizontal", gap: under ? 24 : 4, pad: under ? 0 : 4, radius: 12, fill: under ? undefined : SOFT }, ["Overview", "Details", "Reviews"].map((l, i) => tab(l, i === picked)));
 };
 
 const pageNumber = (label: string, on = false) => box(`Page ${label}`, { width: 40, height: 40, stack: "horizontal", radius: CONTROL, fill: on ? BLUE : WHITE, line: on ? undefined : LINE, align: "center" }, [text("Label", label, 14, on ? WHITE : INK, 500)]);
@@ -171,8 +178,14 @@ const plan = (name: string, price: string, line: string, featured = false) =>
     p.makeButton("Choose"),
   ]);
 
-const question = (q: string, a: string | null) => box(q, { width: 900, stack: "vertical", gap: 8, pad: 28, radius: PANEL, fill: WHITE, line: LINE }, [p.spread("Line", 844, [text("Question", q, 20, INK, 600), p.glyph("Plus", 14, MUTED)]), ...(a ? [p.wrapped("Answer", a, 16, MUTED)] : [])]);
-const questions = (open: boolean) => [question("How does it work?", open ? "Answer in one or two plain sentences." : null), question("What does it cost?", null), question("How do I start?", null)];
+const question = (q: string, a: string | null) => box(q, { width: 900, stack: "vertical", gap: 8, pad: 28, radius: PANEL, fill: WHITE, line: LINE }, [p.spread("Line", 844, [text("Question", q, 20, INK, 600), p.glyph("Plus", 14, MUTED)]), p.wrapped("Answer", a ?? "Answer in one or two plain sentences.", 16, MUTED, 400, a !== null)]);
+/** Which question shows its answer, counting from 1; 0 shows none. */
+const questions = (open: number) => ["How does it work?", "What does it cost?", "How do I start?"].map((q, i) => question(q, i + 1 === open ? "Answer in one or two plain sentences." : null));
+const accordion = (open: number, style = "First open") => {
+  const spec = box("Accordion", { stack: "vertical", gap: 8 }, questions(open));
+  spec.props.component = { key: "accordion", variant: { State: style }, style: "clean" };
+  return spec;
+};
 
 const step = (name: string, line: string) => box(name, { width: 380, stack: "vertical", gap: 12 }, [box("Marker", { width: 380, height: 4, radius: 2, fill: BLUE }), p.wrapped("Step title", name, 22, INK, 600), p.wrapped("Step text", line, 16, MUTED)]);
 
@@ -210,7 +223,7 @@ const sections = [
   part("Sections", "portfolio", "Portfolio", () => p.section("Portfolio section", WHITE, [p.title("Selected work"), p.tiles("Projects", [work(585, 400, 1), work(585, 400, 2)])], 48), sec),
   part("Sections", "pricing", "Pricing", (v) =>
     p.section("Pricing section", WHITE, [p.title("Pick your plan"), p.tiles("Plans", v.Type === "One plan" ? [plan("Studio", "$19", "The one plan, with everything in it.", true)] : [plan("Starter", "$0", "What someone gets for nothing."), plan("Studio", "$19", "The plan most people should take.", true), plan("Team", "$49", "For people working together.")])]), { props: { Type: ["Three plans", "One plan"] }, ...sec }),
-  part("Sections", "faq", "Questions", () => p.section("Questions section", WHITE, [p.title("Common questions"), ...questions(true)], 16), sec),
+  part("Sections", "faq", "Questions", () => p.section("Questions section", WHITE, [p.title("Common questions"), accordion(1)], 16), sec),
   part("Sections", "steps", "How it works", () => p.section("Steps section", SOFT, [p.title("How it works"), p.tiles("Steps", [step("Tell us", "What you need, in your own words."), step("We make it", "You see it early and often."), step("You launch", "We stay close afterwards.")])], 48), sec),
   part("Sections", "cta", "Call to action", cta, { props: { Type: ["Banner", "Card", "Side by side"] }, ...sec }),
   part("Sections", "contact", "Contact section", () => p.section("Contact section", WHITE, [p.title("Say hello"), ...contactFields(560)], 20), sec),
@@ -260,6 +273,12 @@ const accountForm = (heading: string, action: string, fields: Spec[]) => p.panel
 
 const menuItem = (label: string, on = false) => box(label, { width: 224, stack: "horizontal", pad: [10, 12], radius: 6, fill: on ? SOFT : undefined }, [text("Label", label, 15, INK)]);
 
+const menu = (shown: boolean) => {
+  const spec = p.panel("Menu", 240, [menuItem("Edit", true), menuItem("Duplicate"), menuItem("Archive")], 2, 8);
+  spec.props.visible = shown;
+  return spec;
+};
+
 const widgets = [
   part("Widgets", "search", "Search bar", (v) => box("Search bar", { width: 420, stack: "horizontal", gap: 12, pad: [14, 20], radius: CONTROL, fill: WHITE, line: v.State === "Focused" ? BLUE : LINE, counter: "center" }, [p.glyph("Search", 18, MUTED), text("Hint", v.State === "Filled" ? "Your search" : "Search", 16, v.State === "Filled" ? INK : p.FAINT)]), { props: { State: ["Empty", "Focused", "Filled"] } }),
   part("Widgets", "field", "Input field", (v) => p.field("Label", "Type here", 320, v.State), { props: { State: ["Empty", "Filled", "Focused", "Error", "Disabled", "Read-only"] } }),
@@ -268,9 +287,9 @@ const widgets = [
   part("Widgets", "contact-form", "Contact form", () => p.panel("Contact form", 480, contactFields(424), 18, 28)),
   part("Widgets", "sign-in", "Login form", () => accountForm("Welcome back", "Log in", [p.field("Email", "you@example.com", 328), p.field("Password", "••••••••", 328)])),
   part("Widgets", "sign-up", "Signup form", () => accountForm("Create your account", "Sign up", [p.field("Your name", "Name", 328), p.field("Email", "you@example.com", 328), p.field("Password", "At least 8 characters", 328)])),
-  part("Widgets", "accordion", "Accordion", (v) => box("Accordion", { stack: "vertical", gap: 8 }, questions(v.State === "First open")), { props: { State: ["First open", "All closed"] } }),
+  part("Widgets", "accordion", "Accordion", (v) => box("Accordion", { stack: "vertical", gap: 8 }, questions(v.Open ? Number(v.Open) : v.State === "First open" ? 1 : 0)), { props: { State: ["All closed", "First open"] } }),
   part("Widgets", "modal", "Modal", () => box("Modal backdrop", { width: 720, height: 420, stack: "vertical", fill: "#585E69", radius: PANEL, align: "center" }, [p.panel("Dialog", 420, [p.wrapped("Title", "Are you sure?", 24, INK, 600), p.wrapped("Line", "Say what will happen.", 16, MUTED), p.row("Actions", 8, [p.outline("Cancel"), p.makeButton("Confirm")])], 16, 32)])),
-  part("Widgets", "dropdown", "Dropdown", (v) => box("Dropdown", { stack: "vertical", gap: 8 }, [p.makeButton("Options", "Outline"), ...(v.State === "Open" ? [p.panel("Menu", 240, [menuItem("Edit", true), menuItem("Duplicate"), menuItem("Archive")], 2, 8)] : [])]), { props: { State: ["Open", "Closed"] } }),
+  part("Widgets", "dropdown", "Dropdown", (v) => box("Dropdown", { stack: "vertical", gap: 8 }, [p.makeButton("Options", "Outline"), menu(v.State === "Open")]), { props: { State: ["Closed", "Open"] } }),
   part("Widgets", "tooltip", "Tooltip", () => box("Tooltip", { stack: "horizontal", pad: [8, 12], radius: 6, fill: INK }, [text("Label", "A short, helpful hint", 13, WHITE, 500)])),
   part("Widgets", "notice", "Alert", (v) => {
     const [ground, accent] = TONES[v.Tone!]!;

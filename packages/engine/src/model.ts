@@ -133,6 +133,8 @@ export interface Interaction {
   state: string;
   /** A second click goes back, and so does clicking elsewhere. */
   toggle?: boolean;
+  /** With toggle: clicking elsewhere leaves it as it is, as a switch does. */
+  keep?: boolean;
 }
 
 export type Entrance = "fade" | "rise" | "drop" | "pop" | "left" | "right" | "spin";

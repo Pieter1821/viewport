@@ -10,7 +10,7 @@ export const DANGER = "#C4281C";
 export const GOOD = "#167A4A";
 export const WARN = "#8A5A00";
 
-export const wrapped = (name: string, characters: string, size: number, color: string, weight = 400) => text(name, characters, size, color, weight, { textAutoResize: "height", horizontalSizing: "fill" });
+export const wrapped = (name: string, characters: string, size: number, color: string, weight = 400, visible = true) => text(name, characters, size, color, weight, { textAutoResize: "height", horizontalSizing: "fill", ...(visible ? {} : { visible }) });
 export const link = (label: string, color = MUTED) => text(label, label, 16, color, 500);
 export const row = (name: string, gap: number, kids: Spec[]) => box(name, { stack: "horizontal", gap, counter: "center" }, kids);
 export const column = (name: string, gap: number, kids: Spec[]) => box(name, { stack: "vertical", gap }, kids);
