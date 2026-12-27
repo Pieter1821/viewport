@@ -1,4 +1,5 @@
 import { worldBounds } from "./geometry";
+import { creditsComment } from "./icons";
 import { animated, isAnimated, motionCss } from "./motion";
 import { isTilted, tiltTransform } from "./tilt";
 import { colorToHex, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
@@ -123,7 +124,7 @@ function frameColor(n: ViewportNode): string | null {
   return p?.type === "solid" ? colorToHex(p.color, false) : null;
 }
 
-export function shell(title: string, csp: string, css: string, body: string, script: string): string {
+export function shell(title: string, csp: string, css: string, body: string, script: string, doc?: ViewportDocument): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -131,6 +132,7 @@ export function shell(title: string, csp: string, css: string, body: string, scr
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <title>${esc(title)}</title>
+${doc ? creditsComment(doc) : ""}
 <style>${css}</style>
 </head>
 <body>
@@ -231,7 +233,7 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
     return `<section class="scene"${tint ? ` style="background:color-mix(in srgb,${tint} 12%,#050506)"` : ""}><div class="stage" style="--w:${num(origin.width)}px;--ratio:${num(origin.width / origin.height)}"><div class="base">${base}</div>${layers.join("")}</div></section>`;
   });
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
-  return shell(doc.name, csp, SITE_CSS, `<main>${scenes.join("\n")}</main>`, SITE_JS);
+  return shell(doc.name, csp, SITE_CSS, `<main>${scenes.join("\n")}</main>`, SITE_JS, doc);
 }
 
 // ---------- client review
@@ -320,5 +322,5 @@ ${figures}
 </aside>
 <script type="application/json" id="cfg">${cfg}</script>`;
   const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:${opts.feedbackUrl ? "; connect-src 'self'" : ""}`;
-  return shell(`${doc.name}: review`, csp, REVIEW_CSS, body, REVIEW_JS);
+  return shell(`${doc.name}: review`, csp, REVIEW_CSS, body, REVIEW_JS, doc);
 }

@@ -18,6 +18,7 @@ export * from "./tilt";
 export * from "./prototype";
 export * from "./motion";
 export * from "./instances";
+export * from "./icons";
 export * from "./ungroup";
 export * from "./query";
 export * from "./designmd";

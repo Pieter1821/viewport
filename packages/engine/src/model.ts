@@ -201,6 +201,19 @@ export interface Asset {
   height: number;
   /** Base64 payload. */
   data: string;
+  /** Set on art that came from someone else. */
+  credit?: AssetCredit;
+  /** Set on icons, so their colour can be changed. */
+  icon?: { body: string; width: number; height: number; color: string };
+}
+
+export interface AssetCredit {
+  /** Collection or service it came from. */
+  source: string;
+  name: string;
+  author: string;
+  license: string;
+  licenseUrl: string;
 }
 
 /**

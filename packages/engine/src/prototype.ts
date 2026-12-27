@@ -125,5 +125,5 @@ export function buildPrototype(doc: ViewportDocument, opts: PublishOptions = {})
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
   const body = `<nav><button id="back">Back</button><button id="restart">Start again</button></nav>
 <main>${sections.join("\n")}</main>`;
-  return shell(`${doc.name}: prototype`, csp, CSS, body, JS).replace("<body>", `<body data-start="${esc(anchor(startScreen(doc, opts.pageId)!.id))}">`);
+  return shell(`${doc.name}: prototype`, csp, CSS, body, JS, doc).replace("<body>", `<body data-start="${esc(anchor(startScreen(doc, opts.pageId)!.id))}">`);
 }
