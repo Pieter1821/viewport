@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapted, buildSite, buildTemplate, copyLayers, createDocument, DocumentStore, pasteOps, validateDocument, versionOps, worldBounds, type ViewportDocument, type ViewportNode } from "../src";
+import { adapted, buildShowcase, buildTemplate, copyLayers, createDocument, DocumentStore, pasteOps, validateDocument, versionOps, worldBounds, type ViewportDocument, type ViewportNode } from "../src";
 
 const site = () => buildTemplate("website");
 const screen = (doc: ViewportDocument) => doc.nodes[doc.nodes[doc.pageIds[0]!]!.children[0]!]!;
@@ -38,7 +38,7 @@ describe("responsive layouts", () => {
 
   it("gives published pages phone and tablet layouts, preferring a version you made", () => {
     const doc = site();
-    const html = buildSite(doc);
+    const html = buildShowcase(doc);
     expect(html).toContain('class="flow bp-phone"');
     expect(html).toContain('class="flow bp-tablet"');
     expect(html).toContain("@media (max-width:600px)");
@@ -49,7 +49,7 @@ describe("responsive layouts", () => {
     const node = store.doc.nodes[version.id]!;
     expect([node.width, node.breakpointOf, node.name]).toEqual([390, screen(doc).id, "Website (phone)"]);
     // The hand-editable version is not published as a second page.
-    expect(buildSite(store.doc as ViewportDocument).match(/class="scene"/g)).toHaveLength(html.match(/class="scene"/g)!.length);
+    expect(buildShowcase(store.doc as ViewportDocument).match(/class="scene"/g)).toHaveLength(html.match(/class="scene"/g)!.length);
   });
 
   it("copies layers into another document", () => {

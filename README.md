@@ -81,5 +81,5 @@ cd path/to/your-site   # then run claude or codex and describe the website
 
 `agent init` writes the agent instructions and the MCP setup for both tools, and keeps any file that is
 already there. The paths it writes are for your computer. Agents can only change files inside that
-folder, and publishing never replaces a page Viewport did not make. Published pages are currently
-vector graphics rather than semantic HTML, which limits search engines and screen readers.
+folder, and publishing never replaces a page Viewport did not make.
+Publishing writes one file of semantic HTML and CSS. Forms in it do not send anything yet.

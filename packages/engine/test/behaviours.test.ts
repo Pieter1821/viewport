@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapted, behaviourOps, buildOps, buildSite, buildTemplate, createDocument, DocumentStore, INSERTABLES, validateDocument, withState, type ViewportDocument } from "../src";
+import { adapted, behaviourOps, buildOps, buildShowcase, buildTemplate, createDocument, DocumentStore, INSERTABLES, validateDocument, withState, type ViewportDocument } from "../src";
 
 function place(key: string, variant: Record<string, string> = {}) {
   const store = new DocumentStore(createDocument("t"));
@@ -55,6 +55,6 @@ describe("ready-made parts", () => {
     expect(panel.visible).toBe(false);
     expect(panel.children.length).toBeGreaterThan(2);
     expect(withState(phone, bar.id, "Open").nodes[panel.id]!.visible).toBe(true);
-    expect(buildSite(doc)).toContain('data-state="Open"');
+    expect(buildShowcase(doc)).toContain('data-state="Open"');
   });
 });

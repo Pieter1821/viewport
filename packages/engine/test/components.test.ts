@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOps, buildSite, buildTemplate, createDocument, DocumentStore, estimateMeasurer, INSERTABLES, validateDocument, worldBounds, type Insertable, type Variant } from "../src";
+import { buildOps, buildShowcase, buildTemplate, createDocument, DocumentStore, estimateMeasurer, INSERTABLES, validateDocument, worldBounds, type Insertable, type Variant } from "../src";
 
 /** Every combination of a component's property values. */
 const variants = (item: Insertable): Variant[] => item.properties.reduce<Variant[]>((all, p) => all.flatMap((v) => p.values.map((value) => ({ ...v, [p.name]: value }))), [{}]);
@@ -35,12 +35,12 @@ describe("publishing a page with a navbar", () => {
     const store = new DocumentStore(buildTemplate("website", estimateMeasurer), estimateMeasurer);
     const website = store.doc.nodes[store.doc.pageIds[0]!]!.children[0]!;
     store.transact("add", buildOps(INSERTABLES.find((i) => i.key === "navbar")!.spec(), website, { index: 0 }).ops);
-    expect(buildSite(store.doc).match(/class="scene"/g)).toHaveLength(5);
+    expect(buildShowcase(store.doc).match(/class="scene"/g)).toHaveLength(5);
   });
 });
 
 describe("fonts in exports", () => {
   it("fall back to a sans-serif where the chosen font is missing", () => {
-    expect(buildSite(buildTemplate("website", estimateMeasurer))).toContain('font-family="Inter, system-ui,');
+    expect(buildShowcase(buildTemplate("website", estimateMeasurer))).toContain('font-family="Inter, system-ui,');
   });
 });

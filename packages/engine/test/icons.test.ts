@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assetCredits, buildSite, createDocument, createNode, iconSvg, isSafeIcon } from "../src";
+import { assetCredits, buildShowcase, createDocument, createNode, iconSvg, isSafeIcon } from "../src";
 
 const art = { body: '<path fill="currentColor" d="M2 2h20v20H2z"/>', width: 24, height: 24 };
 
@@ -26,6 +26,6 @@ describe("icons", () => {
     doc.nodes[page]!.children.push(frame.id);
     frame.children.push(icon.id);
     expect(assetCredits(doc)).toHaveLength(1);
-    expect(buildSite(doc)).toContain("Lucide by Lucide Contributors, ISC: https://example.com/LICENSE");
+    expect(buildShowcase(doc)).toContain("Lucide by Lucide Contributors, ISC: https://example.com/LICENSE");
   });
 });

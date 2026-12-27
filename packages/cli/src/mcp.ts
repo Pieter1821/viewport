@@ -67,7 +67,7 @@ Every tool is read-only. Values come straight from the document: sizes are CSS p
 
 const WRITE_INSTRUCTIONS = `Viewport creates, edits, previews and publishes website designs (.viewport files) in one folder.
 Build with create_document, add_layer, add_component and update_layer. Look at your work with get_screenshot using device "desktop", "tablet" and "phone",
-run check_quality until nothing is left to fix, then publish_site. Published pages are vector graphics, not semantic HTML: say so if search or accessibility matters.`;
+run check_quality until nothing is left to fix, then publish_site, which writes semantic HTML. Its forms send nothing anywhere: tell the person.`;
 
 export function buildServer(source: DocumentSource, writeDir?: string): McpServer {
   const server = new McpServer({ name: "viewport", version: VERSION }, { instructions: writeDir ? WRITE_INSTRUCTIONS : INSTRUCTIONS });

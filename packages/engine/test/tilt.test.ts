@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReviewPage, buildSite, createDocument, createNode, inspectNode, project, validateDocument, type Tilt } from "../src";
+import { buildReviewPage, buildShowcase, createDocument, createNode, inspectNode, project, validateDocument, type Tilt } from "../src";
 
 const tilt = (x: number, y: number): Tilt => ({ x, y, perspective: 1000 });
 
@@ -31,11 +31,11 @@ describe("3D tilt", () => {
   it("reaches developer CSS, published pages and client review", () => {
     const { doc, card } = setup(tilt(10, -25));
     expect(inspectNode(doc, card).css).toContain("transform: perspective(1000px) rotateX(10deg) rotateY(-25deg)");
-    for (const html of [buildSite(doc), buildReviewPage(doc)]) expect(html).toMatch(/transform:perspective\([^;"]*cqw\) rotateX\(10deg\) rotateY\(-25deg\)/);
+    for (const html of [buildShowcase(doc), buildReviewPage(doc)]) expect(html).toMatch(/transform:perspective\([^;"]*cqw\) rotateX\(10deg\) rotateY\(-25deg\)/);
   });
 
   it("adds nothing when flat, and rejects values that are not numbers", () => {
-    expect(buildSite(setup().doc)).not.toContain("rotateY(-");
+    expect(buildShowcase(setup().doc)).not.toContain("rotateY(-");
     const { doc } = setup({ x: "0;}" as unknown as number, y: 0, perspective: 1000 });
     expect(validateDocument(doc).map((i) => i.message)).toContain("needs numbers for x, y and a positive perspective");
   });

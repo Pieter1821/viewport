@@ -23,8 +23,9 @@ test("a published website has its own layout on a phone and a tablet", async ({ 
     await page.setViewportSize({ width, height });
     await page.goto(pathToFileURL(file).href);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(width);
-    await expect(page.locator(".bp-phone")).toBeVisible({ visible: name === "phone" });
-    await expect(page.locator(".bp-tablet")).toBeVisible({ visible: name === "tablet" });
+    // A phone folds the links behind a menu button; wider screens show them.
+    await expect(page.getByRole("button", { name: "Menu" })).toBeVisible({ visible: name === "phone" });
+    await expect(page.locator("header nav").getByText("Pricing").first()).toBeVisible({ visible: name !== "phone" });
     await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: name !== "desktop" });
   }
 });

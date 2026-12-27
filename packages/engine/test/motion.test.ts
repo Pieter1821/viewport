@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrototype, buildReviewPage, buildSite, createDocument, createNode, poseAt, REST, validateDocument, type Animation } from "../src";
+import { buildPrototype, buildReviewPage, buildShowcase, createDocument, createNode, poseAt, REST, validateDocument, type Animation } from "../src";
 
 function setup(animation?: Animation) {
   const doc = createDocument("t");
@@ -29,7 +29,7 @@ describe("animations", () => {
 
   it("moves in prototypes and published pages, and stays still in client review", () => {
     const { doc } = setup({ enter: "rise", loop: "float", delay: 100, speed: 2 });
-    for (const html of [buildPrototype(doc), buildSite(doc)]) {
+    for (const html of [buildPrototype(doc), buildShowcase(doc)]) {
       expect(html).toContain('class="enter enter-rise" style="animation-duration:0.35s;animation-delay:0.1s"');
       expect(html).toContain('class="loop loop-float"');
       expect(html).toContain("@keyframes vp-rise");

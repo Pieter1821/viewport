@@ -98,6 +98,24 @@ const full = (stops: readonly Partial<Pose>[]) => {
   return stops.map((s) => Object.fromEntries(moved.map((k) => [k, s[k] ?? REST[k]])));
 };
 
+/** The `animation` value for a layer that carries these classes itself. */
+export function animationCss(a: Animation): string {
+  const speed = a.speed || 1;
+  const enter = ENTRANCES.find((e) => e.key === a.enter);
+  const loop = LOOPS.find((l) => l.key === a.loop);
+  const delay = (a.delay ?? 0) / 1000;
+  const parts: string[] = [];
+  if (enter) parts.push(`vp-${enter.key} ${round(ENTER_SECONDS / speed)}s ${easing(enter.bounce)} ${round(delay)}s backwards`);
+  if (loop) parts.push(`vp-${loop.key} ${round(loop.seconds / speed)}s ${loop.key === "turn" ? "linear" : "ease-in-out"} ${round(delay + (enter ? ENTER_SECONDS / speed : 0))}s infinite`);
+  return parts.join(",");
+}
+
+export function motionKeyframes(): string {
+  const enter = ENTRANCES.map((e) => `@keyframes vp-${e.key}{from{${css(e.from)}}}`);
+  const loop = LOOPS.map((l) => `@keyframes vp-${l.key}{${full(l.stops).map((s, i) => `${round((i / (l.stops.length - 1)) * 100)}%{${css(s)}}`).join("")}}`);
+  return [...enter, ...loop].join("\n");
+}
+
 export function motionCss(): string {
   const enter = ENTRANCES.map((e) => `@keyframes vp-${e.key}{from{${css(e.from)}}}\n.enter-${e.key}{animation:vp-${e.key} ${ENTER_SECONDS}s ${easing(e.bounce)} backwards}`);
   const loop = LOOPS.map((l) => {

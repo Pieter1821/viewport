@@ -224,7 +224,7 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     return { fix: findings.filter((f) => f.severity === "fix").length, consider: findings.filter((f) => f.severity === "consider").length, findings: findings.slice(0, 60) };
   });
 
-  tool("publish_site", "Publish site", "Write the website to an HTML file in the project folder, ready to host.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
+  tool("publish_site", "Publish site", "Write the website to one HTML file in the project folder: semantic HTML and CSS with phone and tablet layouts, ready to host.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
     const path = inside(root, file, ".html");
     // Replace only pages Viewport made, never one somebody wrote.
     if (existsSync(path) && !readFileSync(path, "utf8").includes('<meta name="generator" content="Viewport">')) throw new Error(`${basename(path)} already exists and was not made by Viewport. Choose another name.`);

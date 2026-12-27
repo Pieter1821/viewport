@@ -11,14 +11,14 @@ import { exportSvg } from "./svg";
 import type { TextMeasurer } from "./text";
 
 /**
- * Turn a document into standalone web pages:
+ * Turn a document into standalone drawn pages:
  *
- *  - buildSite: every top-level frame becomes a full-screen section whose
+ *  - buildShowcase: every top-level frame becomes a full-screen section whose
  *    layers separate in 3D as the visitor scrolls and moves the pointer.
  *  - buildReviewPage: a client link. Frames, pinned comments, approve or
  *    request changes.
  *
- * Both are one HTML file with no external requests. Only what is visible is
+ * The website itself, as semantic HTML, is in html.ts. All are one HTML file with no external requests. Only what is visible is
  * written out: hidden layers, designer notes, tokens and layer names are not.
  */
 
@@ -265,7 +265,8 @@ function narrowLayouts(doc: ViewportDocument, frames: ViewportNode[], opts: Publ
     .join("\n");
 }
 
-export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): string {
+/** The same site as a 3D scroll piece, drawn as vector art: for showing off, not for search engines. */
+export function buildShowcase(doc: ViewportDocument, opts: PublishOptions = {}): string {
   const frames = publishableFrames(doc, opts.pageId).filter((n) => !n.breakpointOf);
   if (!frames.length) throw new Error("Add a frame to the page before publishing.");
   // Full-width sections stacked in a frame make a website: each gets its own screen.

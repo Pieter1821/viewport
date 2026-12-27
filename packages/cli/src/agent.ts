@@ -25,8 +25,10 @@ The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this 
 - Toggles, tabs, dropdowns and accordions work when published. theme-switch adds dark mode.
 
 ## Limits to tell the person about
-- Published pages are drawn as vector graphics, not semantic HTML. They are weak for search engines and
-  screen readers, and visitors cannot type into fields.
+- The published page is one HTML file. Its largest words are the h1, other large words are subheadings,
+  and layers named Navbar, Footer or "... section" become header, footer and section: name them so.
+- A picture's layer name is its description for screen readers: name it for what it shows.
+- Fields accept typing but nothing is sent anywhere: a form needs a service chosen by the person.
 - If the design is open in the Viewport app, it must be opened again to show your changes.
 `;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapted, autoDark, buildOps, buildSite, buildTemplate, darkened, darkPalette, DocumentStore, hasDarkMode, INSERTABLES, validateDocument, type ViewportDocument } from "../src";
+import { adapted, autoDark, buildOps, buildShowcase, buildTemplate, darkened, darkPalette, DocumentStore, hasDarkMode, INSERTABLES, validateDocument, type ViewportDocument } from "../src";
 
 const light = (hex: string) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
 
@@ -37,8 +37,8 @@ describe("dark mode", () => {
   it("only changes a site that has a switch", () => {
     const plain = buildTemplate("website");
     expect(hasDarkMode(plain)).toBe(false);
-    expect(buildSite(plain)).not.toContain('style="--df:');
-    const html = buildSite(site().doc as ViewportDocument);
+    expect(buildShowcase(plain)).not.toContain('style="--df:');
+    const html = buildShowcase(site().doc as ViewportDocument);
     expect(html).toContain('style="--df:');
     expect(html).toContain('class="vp-switch"');
     expect(html).toContain("prefers-color-scheme: dark");
@@ -48,7 +48,7 @@ describe("dark mode", () => {
     const store = site();
     const white = darkPalette(store.doc).find((c) => c.role === "surface" && c.light === "#ffffff")!;
     store.transact("choose", [{ op: "setDarkColours", colours: { [white.key]: "#102030" } }]);
-    expect(buildSite(store.doc as ViewportDocument)).toContain("--df:#102030");
+    expect(buildShowcase(store.doc as ViewportDocument)).toContain("--df:#102030");
     const view = darkened(store.doc);
     expect(validateDocument(view)).toEqual([]);
     expect(darkPalette(store.doc).find((c) => c.key === white.key)!.changed).toBe(true);

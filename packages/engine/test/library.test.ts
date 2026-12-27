@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSite, buildTemplate, INSERTABLES, TEMPLATES, validateDocument, buildOps, createDocument, DocumentStore } from "../src";
+import { buildShowcase, buildTemplate, INSERTABLES, TEMPLATES, validateDocument, buildOps, createDocument, DocumentStore } from "../src";
 
 describe("templates and elements", () => {
   it("builds every template as a valid document", () => {
@@ -18,6 +18,6 @@ describe("templates and elements", () => {
   });
 
   it("publishes each section of a web page as its own screen", () => {
-    expect(buildSite(buildTemplate("website")).match(/class="scene"/g)).toHaveLength(5);
+    expect(buildShowcase(buildTemplate("website")).match(/class="scene"/g)).toHaveLength(5);
   });
 });

@@ -1,6 +1,6 @@
 import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
 import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, autosaveToHandle, saveDocumentFile, saveWorkingCopy } from "./editor/files";
@@ -272,11 +272,11 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   };
 
   /** Build a web page from the frames on the current page: preview it, or download it. */
-  const publish = (kind: "preview" | "site" | "review") => {
+  const publish = (kind: "preview" | "site" | "showcase" | "review") => {
     try {
-      const build = kind === "review" ? buildReviewPage : buildSite;
+      const build = kind === "review" ? buildReviewPage : kind === "showcase" ? buildShowcase : buildSite;
       const blob = new Blob([build(editor.store.doc, { measurer, pageId: st.pageId })], { type: "text/html" });
-      if (kind !== "preview") return downloadBlob(blob, `${safeName(editor.doc.name)}${kind === "review" ? " review" : ""}.html`);
+      if (kind !== "preview") return downloadBlob(blob, `${safeName(editor.doc.name)}${kind === "review" ? " review" : kind === "showcase" ? " 3D" : ""}.html`);
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -427,7 +427,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         { label: "Project settings", run: () => editor.set({ mode: "design", selection: [] }) },
       ],
     },
-    { title: "Share", items: [{ label: "Client review", run: () => publish("review") }] },
+    { title: "Share", items: [{ label: "Client review", run: () => publish("review") }, { label: "3D scroll showcase", run: () => publish("showcase") }] },
     {
       title: "View and help",
       items: [
@@ -472,10 +472,10 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
             Prototype
           </button>
         </div>
-        <button className="text-btn" onClick={() => publish("preview")} title="Open these frames as an animated 3D web page">
+        <button className="text-btn" onClick={() => publish("preview")} title="Open the website in a new tab">
           Preview
         </button>
-        <button className="primary-btn" onClick={() => publish("site")} title="Download the web page, ready to host">
+        <button className="primary-btn" onClick={() => publish("site")} title="Download the website, ready to host">
           Publish
         </button>
         <TopMenu groups={menu} />

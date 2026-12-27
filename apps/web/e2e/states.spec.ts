@@ -65,15 +65,15 @@ test("states are edited on the element and work on the published page", async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(pathToFileURL(file).href);
 
-  const shown = (id: string) => page.locator(`.bp-desktop .el[data-el="${id}"] > .state:not(.off)`);
-  const button = page.locator(`.bp-desktop .el[data-el="${ids.button}"]`);
-  await expect(shown(ids.button)).toHaveAttribute("data-state", "");
-  await button.locator(":scope > .hit").click();
+  const shown = (id: string) => page.locator(`[data-el="${id}"]`).first();
+  const button = shown(ids.button);
+  await expect(button).toHaveAttribute("data-state", "");
+  await button.click();
   await expect(shown(ids.button)).toHaveAttribute("data-state", "Loading");
-  await expect(shown(ids.button)).toContainText("Please wait");
+  await expect(shown(ids.button)).toContainText("Please wait", { useInnerText: true });
   await expect(shown(ids.button)).toHaveAttribute("data-state", "Success", { timeout: 4000 });
 
-  const menu = page.locator(`.bp-desktop .el[data-el="${ids.menu}"]`);
+  const menu = shown(ids.menu);
   /** Is the menu's green list really on the screen? */
   const green = async () => {
     await page.waitForTimeout(450);
@@ -93,7 +93,7 @@ test("states are edited on the element and work on the published page", async ({
     return count;
   };
   expect(await green()).toBe(0);
-  await menu.locator(":scope > .hit").click();
+  await menu.click({ position: { x: 5, y: 5 } });
   await expect(shown(ids.menu)).toHaveAttribute("data-state", "Open");
   expect(await green()).toBeGreaterThan(2000);
   await page.screenshot({ path: info.outputPath("open.png") });
@@ -120,14 +120,14 @@ test("ready-made parts work as soon as they are dropped in", async ({ page }, in
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(pathToFileURL(file).href);
 
-  const el = (id: string) => page.locator(`.bp-desktop .el[data-el="${id}"]`).first();
-  const state = (id: string) => el(id).locator(":scope > .state:not(.off)");
-  const press = (id: string, part?: number) =>
-    part === undefined ? el(id).locator(":scope > .hit").click() : el(id).locator(":scope > .state:not(.off) .el[data-click]").nth(part).locator(":scope > .hit").click();
+  const el = (id: string) => page.locator(`[data-el="${id}"]`).first();
+  const state = el;
+  const press = (id: string, part?: number) => (part === undefined ? el(id).click() : el(id).locator("[data-click]").nth(part).click());
 
   await press(ids.toggle);
   await expect(state(ids.toggle)).toHaveAttribute("data-state", "Off");
   await page.mouse.click(1250, 20);
+  await page.mouse.move(1250, 20);
   await expect(state(ids.toggle)).toHaveAttribute("data-state", "Off");
 
   await press(ids.dropdown, 0);
@@ -155,11 +155,11 @@ test("the phone menu opens and lists the links", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(pathToFileURL(file).href);
 
-  const bar = page.locator(".bp-phone .el[data-el]:has(> .state[data-state='Open'])").first();
-  const button = bar.locator(":scope > .state:not(.off) .el[data-click] > .hit").first();
-  await button.click();
-  await expect(bar.locator(":scope > .state:not(.off)")).toHaveAttribute("data-state", "Open");
-  await page.waitForTimeout(400);
-  await expect(bar.locator(":scope > .state:not(.off)")).toContainText("Pricing");
+  const bar = page.locator("header[data-el]");
+  const links = bar.getByText("Pricing").locator("visible=true");
+  await expect(links).toHaveCount(0);
+  await bar.getByRole("button", { name: "Menu" }).click();
+  await expect(bar).toHaveAttribute("data-state", "Open");
+  await expect(links).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("phone-menu.png") });
 });

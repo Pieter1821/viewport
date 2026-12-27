@@ -29,7 +29,7 @@ test("a dark mode switch turns the whole site dark, on the canvas and on the liv
   await (await saving).saveAs(file);
   const url = pathToFileURL(file).href;
   const root = page.locator("html");
-  for (const [name, width, height, view] of [["desktop", 1280, 800, ".bp-desktop"], ["phone", 390, 844, ".bp-phone"]] as const) {
+  for (const [name, width, height] of [["desktop", 1280, 800], ["phone", 390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(url);
@@ -37,7 +37,7 @@ test("a dark mode switch turns the whole site dark, on the canvas and on the liv
     await page.reload();
     await expect(root).not.toHaveClass(/dark/);
     await page.screenshot({ path: info.outputPath(`${name}-light.png`) });
-    await page.locator(`${view} .vp-switch`).first().click();
+    await page.getByRole("button", { name: "Dark mode" }).click();
     await expect(root).toHaveClass(/dark/);
     await page.waitForTimeout(350);
     await page.screenshot({ path: info.outputPath(`${name}-dark.png`) });
@@ -95,8 +95,13 @@ test("a black logo gets a warning, and its light version shows in dark mode", as
   await page.getByRole("button", { name: "Publish" }).click();
   const file = info.outputPath("logo.html");
   await (await saving).saveAs(file);
-  await page.emulateMedia({ colorScheme: "dark" });
+  await page.emulateMedia({ colorScheme: "light" });
   await page.goto(pathToFileURL(file).href);
-  await expect(page.locator(".bp-desktop image.vp-dark")).toBeVisible();
-  await expect(page.locator(".bp-desktop image.vp-light")).toBeHidden();
+  await expect(page.locator("img.vp-light")).toBeVisible();
+  await expect(page.locator("img.vp-dark")).toBeHidden();
+  await page.evaluate(() => localStorage.clear());
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect(page.locator("img.vp-dark")).toBeVisible();
+  await expect(page.locator("img.vp-light")).toBeHidden();
 });

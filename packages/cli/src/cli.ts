@@ -4,6 +4,7 @@ import { networkInterfaces } from "node:os";
 import {
   buildReviewPage,
   buildSampleDocument,
+  buildShowcase,
   buildSite,
   createDocument,
   documentTree,
@@ -34,7 +35,7 @@ Usage:
   viewport validate <file>                          Check a file for structural problems
   viewport export svg <file> <nodeId> [-o <out>]
   viewport export png <file> <nodeId> [-o <out>] [--scale <n>]
-  viewport publish <file> -o <site.html>            Animated 3D web page from the frames
+  viewport publish <file> -o <site.html>            The website as HTML (--showcase: 3D scroll piece)
   viewport review <file> -o <page.html>             Client review page as one file
   viewport share <file> [--port <n>] [--lan]        Client review link, saves feedback
   viewport tokens export <file> [--format css|dtcg] [-o <out>]
@@ -101,6 +102,7 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" },
       write: { type: "boolean" },
+      showcase: { type: "boolean" },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -199,7 +201,7 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       case "review": {
         const doc = readDocumentFile(need(rest[0], "file"));
         const out = need(values.out, "-o <file.html>");
-        emit(io, cmd === "publish" ? buildSite(doc) : buildReviewPage(doc), out);
+        emit(io, cmd === "publish" ? (values.showcase ? buildShowcase(doc) : buildSite(doc)) : buildReviewPage(doc), out);
         return 0;
       }
       case "share": {
