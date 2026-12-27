@@ -87,16 +87,12 @@ test("animations, loose shapes and copied files work", async () => {
   expect(readFileSync(join(dir, "bakery.viewport"), "utf8")).not.toContain("Only in the copy");
 });
 
-test("an agent can publish a site of several pages with a form", async () => {
+test("an agent can publish a site of several pages", async () => {
   await ok("create_document", { file: "shop" });
   const home = (await ok("add_layer", { documentId: "shop", type: "frame", props: { name: "Home", height: 800 } })).nodeId;
   const contact = (await ok("add_layer", { documentId: "shop", type: "frame", props: { name: "Contact", height: 800 } })).nodeId;
   await ok("add_component", { documentId: "shop", parentId: home, component: "navbar" });
   await ok("add_component", { documentId: "shop", parentId: contact, component: "contact" });
-  expect((await ok("check_quality", { documentId: "shop" })).findings.map((f: { problem: string }) => f.problem).join()).toContain("nowhere to send");
-  expect((await call("set_form_destination", { documentId: "shop", to: "javascript:alert(1)" })).isError).toBe(true);
-  await ok("set_form_destination", { documentId: "shop", to: "hello@example.com" });
-
   // One page of the set was written by hand: nothing is replaced.
   writeFileSync(join(dir, "contact.html"), "<h1>mine</h1>");
   expect((await call("publish_site", { documentId: "shop", file: "shop" })).isError).toBe(true);
@@ -104,7 +100,6 @@ test("an agent can publish a site of several pages with a form", async () => {
   rmSync(join(dir, "contact.html"));
   expect((await ok("publish_site", { documentId: "shop", file: "shop" })).pages).toContain("contact.html");
   expect(readFileSync(join(dir, "shop.html"), "utf8")).toContain('href="contact.html"');
-  expect(readFileSync(join(dir, "contact.html"), "utf8")).toContain("data-mail");
 
   // The command line writes the same set beside the file named.
   const out = join(dir, "cli");

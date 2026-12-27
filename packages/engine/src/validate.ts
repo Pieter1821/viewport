@@ -1,4 +1,3 @@
-import { isFormDestination } from "./forms";
 import { ENTRANCES, LOOPS } from "./motion";
 import {
   CONTAINER_TYPES,
@@ -194,7 +193,6 @@ function checkAssets(doc: ViewportDocument, out: ValidationIssue[]) {
 export function validateDocument(doc: ViewportDocument): ValidationIssue[] {
   const out: ValidationIssue[] = [];
   if (doc.format !== DOCUMENT_FORMAT) out.push({ path: "format", message: `expected ${DOCUMENT_FORMAT}` });
-  if (doc.formsTo !== undefined && !(typeof doc.formsTo === "string" && isFormDestination(doc.formsTo))) out.push({ path: "formsTo", message: "must be an email address or an https web address" });
   if (doc.purpose !== undefined && !PURPOSES.includes(doc.purpose)) out.push({ path: "purpose", message: `must be one of ${PURPOSES.join(", ")}` });
   if (!Array.isArray(doc.pageIds) || doc.pageIds.length === 0) out.push({ path: "pageIds", message: "needs at least one page" });
   const nodes = doc.nodes ?? {};

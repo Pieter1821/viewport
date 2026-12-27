@@ -273,8 +273,6 @@ export interface ViewportDocument {
   updatedAt: string;
   pageIds: NodeId[];
   purpose?: Purpose;
-  /** Where the published site's forms send: an email address or a form service's web address. */
-  formsTo?: string;
   nodes: Record<NodeId, ViewportNode>;
   assets: Record<string, Asset>;
   tokens: TokenGroup;

@@ -35,7 +35,7 @@ For **website, social post, presentation, client document, 3D scroll story and b
 
 | Starting point | Publish gives | Extra check |
 | --- | --- | --- |
-| Website, blank page | A website with phone and tablet layouts; several pages come as a zip | `website.spec.ts`: a second page, menu links, and a form whose message arrives |
+| Website, blank page | A website with phone and tablet layouts; several pages come as a zip | `website.spec.ts`: a second page and the menu link to it |
 | Social post | A PNG picture | |
 | Presentation | A slideshow | Arrow keys and buttons move; prints as three pages |
 | Client document | A sheet ready to print | Prints as one A4 page |
@@ -75,4 +75,3 @@ These cannot be judged by a test:
 - A real phone: menus, taps and form fields.
 - A screen reader pass over one published site.
 - Claude Code and Codex each build a site from the same brief.
-- A form sent through your real form service, and from a real email app.

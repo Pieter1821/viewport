@@ -234,13 +234,6 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     return { fix: findings.filter((f) => f.severity === "fix").length, consider: findings.filter((f) => f.severity === "consider").length, findings: findings.slice(0, 60) };
   });
 
-  tool("set_form_destination", "Set where forms send", "Where the published site's forms send messages: an email address (opens the visitor's mail app) or a form service's https address. Ask the person; never invent one. An empty value turns sending off.", z.object({ documentId: docId, to: z.string() }), ({ documentId, to }) =>
-    edit(documentId, (store) => {
-      store.transact("Form destination", [{ op: "setFormsTo", to: to || undefined }]);
-      return { formsTo: to || null };
-    }),
-  );
-
   tool("publish_site", "Publish site", "Write the design into the project folder, ready to host. A website gets one HTML file per screen (`file` is the front page, the others are named after their screens) with phone and tablet layouts; a presentation, document or 3D story is one file.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
     const files = publishFiles(source.get(documentId), { index: basename(inside(root, file, ".html")) });
     // Replace only pages Viewport made, never one somebody wrote. All are checked before any is written.

@@ -1,4 +1,3 @@
-import { isFormDestination } from "./forms";
 import { isContainer, type Asset, type NodeId, type TokenGroup, type ViewportDocument, type ViewportNode } from "./model";
 import { validateNodeShape, type ValidationIssue } from "./validate";
 
@@ -16,7 +15,6 @@ export type Op =
   | { op: "putAsset"; asset: Asset }
   | { op: "removeAsset"; id: string }
   | { op: "renameDocument"; name: string }
-  | { op: "setFormsTo"; to?: string }
   | { op: "setDarkColours"; colours: Record<string, string> };
 
 /** Fields an update may change. Structure (id, type, parent, children) changes only via create/move/delete. */
@@ -173,14 +171,6 @@ export function applyOp(doc: ViewportDocument, op: Op): Op[] {
       const before = doc.name;
       doc.name = op.name;
       return [{ op: "renameDocument", name: before }];
-    }
-
-    case "setFormsTo": {
-      const before = doc.formsTo;
-      if (op.to && !isFormDestination(op.to)) throw new OpError("Forms can send to an email address or an https web address.");
-      if (op.to) doc.formsTo = op.to;
-      else delete doc.formsTo;
-      return [{ op: "setFormsTo", to: before }];
     }
 
     default:

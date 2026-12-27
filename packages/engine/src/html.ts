@@ -1,4 +1,3 @@
-import { fieldType, findForms, isField, isHint, isPassword, type Form } from "./forms";
 import { isSafeIcon } from "./icons";
 import { colorToCss, colorToHex, lineHeightPx, type Asset, type NodeId, type Paint, type ViewportDocument, type ViewportNode } from "./model";
 import { animationCss, motionKeyframes } from "./motion";
@@ -311,10 +310,6 @@ interface Page {
   hrefs: Map<NodeId, string>;
   /** Addresses by page name, so that menu words lead to their pages without being linked by hand. */
   named: Map<string, string>;
-  /** Forms of the screen being written, and where they send. */
-  forms: Map<NodeId, Form>;
-  to?: string;
-  site: string;
 }
 
 /** The page a menu word or the brand leads to, when the designer has not linked it. */
@@ -323,13 +318,6 @@ function autoLink(page: Page, n: ViewportNode, parent: ViewportNode | undefined)
   if (n.type === "frame" && n.name === "Brand") return page.named.get("home") ?? null;
   const menuWord = n.type === "text" && (n.component?.key === "link" || parent?.name === "Links" || parent?.name === "Menu panel");
   return menuWord ? (page.named.get((n.characters ?? "").trim().toLowerCase()) ?? null) : null;
-}
-
-function formTag(page: Page, form: Form, inside: string): string {
-  const mail = !page.to!.startsWith("http");
-  // Without script, a mail form still opens the visitor's mail program.
-  const action = mail ? `mailto:${esc(page.to!)}" enctype="text/plain" data-mail="${esc(page.to!)}" data-subject="${esc(`Message from ${page.site}`)}` : esc(page.to!);
-  return `<form class="vp-form" id="form-${esc(form.id)}" action="${action}" method="post">${inside}</form>`;
 }
 
 function headingLevels(doc: Doc, screens: ViewportNode[]): Map<NodeId, number> {
@@ -347,6 +335,10 @@ function headingLevels(doc: Doc, screens: ViewportNode[]): Map<NodeId, number> {
   }
   return out;
 }
+
+const isField = (doc: Doc, n: ViewportNode) => n.type === "frame" && / field$/.test(n.name) && n.children.some((c) => doc.nodes[c]?.name === "Input");
+/** The grey words in an empty box stand for something the visitor types. */
+const isHint = (doc: Doc, n: ViewportNode) => n.type === "text" && n.name === "Hint" && /^(Input|Email)$/.test(doc.nodes[n.parentId!]!.name);
 
 function picture(doc: Doc, n: ViewportNode, assetId: string, alt: string): string {
   const asset = doc.assets[assetId];
@@ -373,8 +365,6 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
   let tag = "div";
 
   const link = n.link ? (n.link.to === "back" ? "#" : (page.hrefs.get(n.link.to) ?? null)) : autoLink(page, n, parent);
-  const form = page.forms.get(n.id);
-  const submits = [...page.forms.values()].some((f) => f.submit === n.id);
   const acting = item.docs.find((d) => d.nodes[item.id]!.interactions?.length) ?? doc;
   const clicks = (acting.nodes[item.id]!.interactions ?? []).flatMap((i) => {
     const target = resolveTarget(acting, n.id, i.target);
@@ -402,7 +392,7 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
     attrs.push(`href="${esc(link)}"`);
     if (n.link?.to === "back") attrs.push("data-back");
   }
-  if (tag === "button") attrs.push(submits ? 'type="submit"' : 'type="button"');
+  if (tag === "button") attrs.push('type="button"');
   if (n.name === "Menu icon") attrs.push('aria-label="Menu"');
   if (n.component?.key === SWITCH) {
     classes.push("vp-switch");
@@ -421,16 +411,12 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
   if (isHint(doc, n)) {
     const hint = n.characters ?? "";
     const box = parent!;
-    const field = [...page.forms.values()].map((f) => f.fields.get(n.id)).find(Boolean);
-    const password = isPassword(doc, n);
-    const email = fieldType(doc, n) === "email";
-    // Only what belongs to a form is named, so only that is ever sent.
-    const sent = field ? ` name="${esc(field.name)}"${field.required ? " required" : ""}` : "";
+    const email = /@|e-?mail/i.test(`${hint} ${box.name}`);
     const owner = doc.nodes[box.parentId!];
     const label = owner && isField(doc, owner) ? "" : ` aria-label="${esc(email ? "Email" : hint)}"`;
     return box.height > 80
-      ? `<textarea class="${classes.join(" ")}" placeholder="${esc(hint)}"${label}${sent}></textarea>`
-      : `<input class="${classes.join(" ")}" type="${password ? "password" : email ? "email" : "text"}" placeholder="${esc(hint)}"${label}${sent}>`;
+      ? `<textarea class="${classes.join(" ")}" placeholder="${esc(hint)}"${label}></textarea>`
+      : `<input class="${classes.join(" ")}" type="${email ? "email" : "text"}" placeholder="${esc(hint)}"${label}>`;
   }
 
   let inside = "";
@@ -450,16 +436,12 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
     // "contents" leaves the layout exactly as it was.
     inside += `${kids.slice(0, from).join("")}<main>${kids.slice(from, to).join("")}</main>${kids.slice(to).join("")}`;
   } else inside += kids.join("");
-  // The form wraps what is inside, and takes no part in the layout.
-  if (form) inside = formTag(page, form, inside);
   return `<${tag} class="${classes.join(" ")}"${attrs.length ? ` ${attrs.join(" ")}` : ""}>${inside}</${tag}>`;
 }
 
 const HTML_CSS = `*,*::before,*::after{box-sizing:border-box}
 body{margin:0;overflow-x:clip;-webkit-font-smoothing:antialiased;font-family:Inter,system-ui,"Segoe UI",sans-serif}
 main{display:contents}.screens{display:flex;flex-direction:column}
-.vp-form{display:contents}
-.vp-sent{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99;max-width:calc(100% - 32px);padding:12px 16px;border-radius:10px;background:#111827;color:#fff;font:15px/1.4 system-ui,sans-serif}
 h1,h2,h3,p{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}
 span,a{white-space:pre-wrap}
 a{color:inherit;text-decoration:none}
@@ -482,13 +464,6 @@ html.js .anim:not(.seen){animation-play-state:paused!important}
 const PAGES_JS = `(()=>{const pages=[...document.querySelectorAll(".screens>[id]")];
 function go(){const on=pages.find(p=>"#"+p.id===location.hash)||pages[0];pages.forEach(p=>p.hidden=p!==on);scrollTo(0,0)}
 addEventListener("hashchange",go);go()})();`;
-
-/** A mail form is written out as a message in the visitor's own mail program. */
-const MAIL_JS = `(()=>{document.querySelectorAll("form[data-mail]").forEach(f=>f.addEventListener("submit",e=>{e.preventDefault();
-const body=[...new FormData(f)].map(([k,v])=>k+": "+v).join("\\n");
-location.href="mailto:"+f.dataset.mail+"?subject="+encodeURIComponent(f.dataset.subject)+"&body="+encodeURIComponent(body);
-let note=document.querySelector(".vp-sent");if(!note){note=document.createElement("p");note.className="vp-sent";note.setAttribute("role","status");document.body.append(note)}
-note.textContent="Your email app should open with the message. Press send there."}))})();`;
 
 const HTML_JS = `(()=>{document.documentElement.classList.add("js");
 const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("seen");seen.unobserve(e.target)}}),{threshold:.15});
@@ -526,8 +501,7 @@ function renderPage(doc: ViewportDocument, opts: PublishOptions, screens: Viewpo
   const all = publishableFrames(doc, opts.pageId);
   const dark = hasDarkMode(doc);
   const rules: Rules = { base: [], media: { desktop: [], tablet: [], phone: [] } };
-  const page: Page = { headings: new Map([...all.filter((n) => n.breakpointOf), ...screens].flatMap((s) => [...headingLevels(doc, [s])])), hrefs, named, forms: new Map(), to: doc.formsTo, site: doc.name };
-  let sends = false;
+  const page: Page = { headings: new Map([...all.filter((n) => n.breakpointOf), ...screens].flatMap((s) => [...headingLevels(doc, [s])])), hrefs, named };
   const animations: string[] = [];
 
   const sections = screens.map((screen, f) => {
@@ -542,9 +516,6 @@ function renderPage(doc: ViewportDocument, opts: PublishOptions, screens: Viewpo
     /** One screen's elements and rules, for the layouts named. */
     const draw = (root: NodeId, list: View[], scope: string) => {
       const tree = buildTree(list, root);
-      // With nowhere to send to, a form is left as boxes and a button.
-      page.forms = new Map(doc.formsTo ? findForms(list[0]!.doc, root).map((f) => [f.id, f]) : []);
-      sends ||= page.forms.size > 0;
       styleScreen(list, tree, root, dark, rules, scope);
       for (const item of tree.items) {
         const a = item.from.nodes[item.id]!.animation;
@@ -584,10 +555,8 @@ function renderPage(doc: ViewportDocument, opts: PublishOptions, screens: Viewpo
     .filter(Boolean)
     .join("\n");
 
-  // Forms may only go where the designer said.
-  const target = !sends ? "'none'" : doc.formsTo!.startsWith("http") ? new URL(doc.formsTo!).origin : "mailto:";
-  const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action ${target}`;
-  const scripts = (screens.length > 1 ? PAGES_JS : "") + (sends && target === "mailto:" ? MAIL_JS : "") + HTML_JS + THEME_JS;
+  const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'";
+  const scripts = (screens.length > 1 ? PAGES_JS : "") + HTML_JS + THEME_JS;
   const html = shell(title, csp, css, screens.length === 1 ? sections[0]! : `<div class="screens">\n${sections.join("\n")}\n</div>`, scripts, doc);
   const about = description(doc, screens);
   const meta = `${about ? `<meta name="description" content="${esc(about)}">\n<meta property="og:description" content="${esc(about)}">\n` : ""}<meta property="og:title" content="${esc(title)}">\n<meta property="og:type" content="website">\n`;
