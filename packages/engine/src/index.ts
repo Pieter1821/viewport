@@ -17,6 +17,7 @@ export * from "./snap";
 export * from "./tilt";
 export * from "./prototype";
 export * from "./motion";
+export * from "./instances";
 export * from "./ungroup";
 export * from "./query";
 export * from "./designmd";

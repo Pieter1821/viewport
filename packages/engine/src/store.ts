@@ -1,4 +1,5 @@
 import type { NodeId, ViewportDocument } from "./model";
+import { syncOps, withOverrides } from "./instances";
 import { LayoutEngine } from "./layout";
 import { applyOps, OpError, type Op } from "./ops";
 import { estimateMeasurer, type TextMeasurer } from "./text";
@@ -124,10 +125,32 @@ export class DocumentStore {
     }
   }
 
+  /** Apply ops, then bring the copies of any reusable component up to date, all as one change. */
+  private applyAll(ops: Op[]): TransactResult {
+    const result = this.applyWithLayout(withOverrides(this._doc, ops));
+    try {
+      // Components can hold copies of other components, so this repeats until nothing is left to do.
+      let changed = result.changed;
+      for (let depth = 0; depth < 5; depth++) {
+        const sync = syncOps(this._doc, changed);
+        if (!sync.length) break;
+        const next = this.applyWithLayout(sync);
+        result.ops = [...result.ops, ...next.ops];
+        result.inverse = [...next.inverse, ...result.inverse];
+        changed = next.changed;
+        for (const id of changed) result.changed.add(id);
+      }
+    } catch (err) {
+      applyOps(this._doc, result.inverse);
+      throw err;
+    }
+    return result;
+  }
+
   /** Validate and apply a set of ops as one undoable step. Throws OpError and changes nothing on failure. */
   transact(label: string, ops: Op[], opts: TransactOptions = {}): TransactResult {
     if (!ops.length) return { ops: [], inverse: [], changed: new Set() };
-    const result = this.applyWithLayout(ops);
+    const result = this.applyAll(ops);
     this._doc.updatedAt = new Date().toISOString();
     if (!opts.skipHistory) {
       const top = this.undoStack.at(-1);
@@ -153,7 +176,7 @@ export class DocumentStore {
     const copy = structuredClone(this._doc);
     const scratch = new DocumentStore(copy, this.measurer);
     try {
-      const r = scratch.applyWithLayout(ops);
+      const r = scratch.applyAll(ops);
       return { ok: true, doc: copy, changed: r.changed };
     } catch (err) {
       return { ok: false, error: err instanceof OpError ? err : new OpError(String(err)) };

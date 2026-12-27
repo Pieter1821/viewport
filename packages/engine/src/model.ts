@@ -144,6 +144,12 @@ export interface ViewportNode {
   rotation: number;
   link?: Link;
   animation?: Animation;
+  /** This layer is the original of a reusable component. */
+  reusable?: boolean;
+  /** On a copy: the layer of the original that this one mirrors. */
+  source?: NodeId;
+  /** On a copy: properties changed here, which no longer follow the original. */
+  overrides?: string[];
   /** The screen a prototype opens on. */
   startScreen?: boolean;
   /** 3D tilt. Children tilt with their parent, as one flat plane. */

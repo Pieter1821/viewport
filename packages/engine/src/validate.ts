@@ -81,6 +81,8 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
     if (n.textStyle?.underline !== undefined && !["solid", "dotted", "dashed"].includes(n.textStyle.underline))
       out.push({ path: `${path}.textStyle.underline`, message: "must be solid, dotted or dashed" });
   }
+  if (n.overrides && !(Array.isArray(n.overrides) && n.overrides.every((k) => typeof k === "string")))
+    out.push({ path: `${path}.overrides`, message: "must be a list of property names" });
   const a = n.animation;
   if (a && !((!a.enter || ENTRANCES.some((e) => e.key === a.enter)) && (!a.loop || LOOPS.some((l) => l.key === a.loop)) && finite(a.delay) && a.delay >= 0 && finite(a.speed) && a.speed > 0))
     out.push({ path: `${path}.animation`, message: "needs a known preset, a delay and a speed" });
