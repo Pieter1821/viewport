@@ -12,9 +12,9 @@ test("brand and layout render in design and dev mode", async ({ page }, info) =>
   expect(box.width).toBeGreaterThan(80);
   expect(box.height).toBeLessThan(30);
 
-  const fav = await page.request.get("/favicon.svg");
+  const fav = await page.request.get("/brand/favicon-32.png");
   expect(fav.ok()).toBe(true);
-  expect(await fav.text()).toContain("viewBox");
+  expect(fav.headers()["content-type"]).toContain("image/png");
 
   await page.screenshot({ path: info.outputPath("design.png") });
   await page.locator(".topbar").screenshot({ path: info.outputPath("topbar.png") });
