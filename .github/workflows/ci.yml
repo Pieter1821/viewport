@@ -37,6 +37,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm --filter @viewport/cli build
       - run: pnpm test
+      - run: pnpm build
       - run: pnpm --filter @viewport/web exec playwright install --with-deps chromium
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4

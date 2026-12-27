@@ -22,7 +22,7 @@ Early software: the file format and features will change.
 - Ungroup without losing how it looks, and underline text in solid, dotted or dashed.
 - Work in dark or light, and change any keyboard shortcut.
 - Send a client a review page they can comment on and approve.
-- Publish your frames as a web page whose layers move in 3D as visitors scroll.
+- Publish a website, a slideshow, a printable document, a picture or a 3D scroll story.
 - Hand off to developers with inspect, CSS, design tokens and an MCP server.
 - Let Claude Code or Codex design, preview, check and publish a site (see below).
 
@@ -49,9 +49,17 @@ node packages/cli/dist/viewport.js share my-design.viewport --lan  # your local 
 
 To reach a client over the internet you need to put this behind your own HTTPS hosting or tunnel. Anyone with the link can view and comment.
 
-## Publish a website
+## Publish
 
-Press **Publish** to download a single HTML file and put it on any static host. It draws your design as SVG, so it is not yet responsive or search-friendly.
+**Preview** opens your design as others will see it. **Publish** downloads what you made:
+
+| You made | You get |
+| --- | --- |
+| A website or a blank page | One HTML file with phone and tablet layouts, ready for any static host |
+| A social post | A PNG picture |
+| A presentation | A slideshow in one HTML file |
+| A client document | One HTML file that prints, or saves as PDF, at its own page size |
+| A 3D scroll story | One HTML file whose layers move in depth |
 
 ## Develop
 
@@ -59,7 +67,10 @@ Press **Publish** to download a single HTML file and put it on any static host. 
 pnpm typecheck
 pnpm test
 pnpm --filter @viewport/cli build && pnpm e2e
+pnpm check       # all of the above, licences and the production build
 ```
+
+[TESTING.md](TESTING.md) says what is tested before a release and what still needs a person.
 
 Browser tests use Microsoft Edge locally and Chromium in CI. If a dev server is already on port 5199, set `E2E_PORT=5210`.
 

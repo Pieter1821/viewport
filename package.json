@@ -14,7 +14,7 @@
     "e2e": "pnpm --filter @viewport/web e2e",
     "hooks": "git config core.hooksPath .githooks",
     "licences": "node scripts/check-licences.mjs",
-    "check": "pnpm licences && pnpm typecheck && pnpm test && pnpm e2e && pnpm build"
+    "check": "pnpm licences && pnpm typecheck && pnpm --filter @viewport/cli build && pnpm test && pnpm e2e && pnpm build"
   },
   "devDependencies": {
     "typescript": "7.1.2",

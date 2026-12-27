@@ -28,6 +28,7 @@ describe("publishing each starting point", () => {
     const proposal = publishDocument(template("document"));
     expect(proposal).toContain("@page{size:794px 1123px;margin:0}");
     expect(proposal).not.toContain('id="next"');
+    expect(publishDocument(template("social"))).toContain('<section class="sheet"');
   });
 
   it("publishes and reopens every template", () => {

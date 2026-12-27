@@ -9,6 +9,8 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   fullyParallel: false,
+  // More than this and the heavy tests (all 2212 icons, the large document) time out.
+  workers: 4,
   reporter: [["list"]],
   use: { baseURL: `http://localhost:${port}`, channel, headless: true, viewport: { width: 1440, height: 900 } },
   webServer: { command: `npx vite --port ${port} --strictPort${process.env.E2E_PORT ? " --bypass-lock" : ""}`, url: `http://localhost:${port}`, reuseExistingServer: true, timeout: 60_000 },
