@@ -19,6 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__viewport);
   await page.getByRole("button", { name: "Just look around" }).click();
+  await expect(page.locator("dialog.start")).toHaveCount(0);
 });
 
 test("publish: a real web page with headings, buttons and fields", async ({ page }, info) => {

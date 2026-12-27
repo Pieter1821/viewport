@@ -20,7 +20,10 @@ async function boot(page: Page, fresh = true) {
   await page.goto("/");
   await expect(page.locator("#splash")).toHaveCount(0);
   await page.waitForFunction(() => (window as unknown as Win).__viewport && (window as unknown as Win).__viewportEngine);
-  if (fresh) await page.getByRole("button", { name: "Just look around" }).click();
+  if (fresh) {
+    await page.getByRole("button", { name: "Just look around" }).click();
+    await expect(page.locator("dialog.start")).toHaveCount(0);
+  }
   return errors;
 }
 

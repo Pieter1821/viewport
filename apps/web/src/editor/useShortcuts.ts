@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { isTyping } from "../canvas/Canvas";
 import type { Editor, Tool } from "./editor";
 import { actionFor, comboOf, type ActionId, type Overrides } from "./shortcuts";
@@ -20,7 +20,8 @@ interface Keys {
 }
 
 export function useShortcuts({ editor, overrides, blocked, viewport, open, save, showKeys }: Keys) {
-  useEffect(() => {
+  // In step with the screen: a key pressed as a dialog disappears must not be ignored.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (blocked) return;
       const combo = comboOf(e);

@@ -5,6 +5,7 @@ test("brand and layout render in design and dev mode", async ({ page }, info) =>
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__viewport);
   await page.getByRole("button", { name: "Just look around" }).click();
+  await expect(page.locator("dialog.start")).toHaveCount(0);
 
   const logo = page.getByRole("img", { name: "Viewport" });
   await expect(logo).toBeVisible();
