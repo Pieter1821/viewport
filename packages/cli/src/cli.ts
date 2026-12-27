@@ -1,11 +1,12 @@
 import { existsSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { networkInterfaces } from "node:os";
 import {
   buildReviewPage,
   buildSampleDocument,
   buildShowcase,
-  publishDocument,
+  publishFiles,
   createDocument,
   documentTree,
   exportCssVariables,
@@ -35,7 +36,7 @@ Usage:
   viewport validate <file>                          Check a file for structural problems
   viewport export svg <file> <nodeId> [-o <out>]
   viewport export png <file> <nodeId> [-o <out>] [--scale <n>]
-  viewport publish <file> -o <site.html>            The design as a web page (--showcase: 3D scroll piece)
+  viewport publish <file> -o <site.html>            The design as web pages (--showcase: 3D scroll piece)
   viewport review <file> -o <page.html>             Client review page as one file
   viewport share <file> [--port <n>] [--lan]        Client review link, saves feedback
   viewport tokens export <file> [--format css|dtcg] [-o <out>]
@@ -201,7 +202,9 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       case "review": {
         const doc = readDocumentFile(need(rest[0], "file"));
         const out = need(values.out, "-o <file.html>");
-        emit(io, cmd === "publish" ? (values.showcase ? buildShowcase(doc) : publishDocument(doc)) : buildReviewPage(doc), out);
+        if (cmd === "review" || values.showcase) emit(io, values.showcase ? buildShowcase(doc) : buildReviewPage(doc), out);
+        // A website with several pages puts the others beside the first.
+        else publishFiles(doc, { index: basename(out) }).forEach((f, i) => emit(io, f.html, i ? join(dirname(out), f.name) : out));
         return 0;
       }
       case "share": {

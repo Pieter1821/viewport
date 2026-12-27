@@ -338,6 +338,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
       size.current = { w, h, dpr };
+      editor.canvasSize = { w, h };
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       canvas.style.width = `${w}px`;

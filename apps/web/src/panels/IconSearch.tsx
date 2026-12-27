@@ -1,4 +1,3 @@
-import { iconSvg } from "@viewport/engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { iconUrl, searchIcons } from "../icons/iconify";
 import { loadLucide, type LucideSet } from "../icons/lucide";
@@ -7,14 +6,12 @@ import { DRAG_TYPE } from "./AddPanel";
 /** More are added as the list is scrolled, so opening the tab stays quick. */
 const BATCH = 240;
 
-/** Each drawing is turned into a picture once, not again for every batch. */
-const drawn = new Map<string, string>();
-function picture(set: LucideSet, name: string, color: string): string {
-  const key = name + color;
-  let url = drawn.get(key);
-  if (!url) drawn.set(key, (url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg(set.art(name)!, color))}`));
-  return url;
-}
+/**
+ * The built-in icons are drawn straight into the page: as separate pictures, a
+ * couple of thousand of them take seconds to show. The drawings ship with the
+ * app, so there is nothing in them to guard against.
+ */
+const drawing = (set: LucideSet, name: string) => <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden dangerouslySetInnerHTML={{ __html: set.art(name)!.body }} />;
 
 /** The Icons tab: all of Lucide, and other open collections when searching. */
 export function IconSearch({ query, onAdd }: { query: string; onAdd: (id: string) => void }) {
@@ -51,7 +48,7 @@ export function IconSearch({ query, onAdd }: { query: string; onAdd: (id: string
   }, [shown, names]);
 
   const color = document.documentElement.dataset.theme === "light" ? "#2b2f36" : "#d6d9de";
-  const tile = (id: string, src: string) => (
+  const tile = (id: string, art: React.ReactNode) => (
     <button
       key={id}
       className="icon-tile"
@@ -64,7 +61,7 @@ export function IconSearch({ query, onAdd }: { query: string; onAdd: (id: string
       aria-label={`Add icon ${id}`}
       title={id.split(":")[1]}
     >
-      <img src={src} width={20} height={20} alt="" draggable={false} loading="lazy" />
+      {art}
     </button>
   );
 
@@ -74,12 +71,14 @@ export function IconSearch({ query, onAdd }: { query: string; onAdd: (id: string
       <p className="icon-count" aria-live="polite">
         {words ? `${names.length} in Lucide` : `${names.length} icons`}
       </p>
-      <div className="icon-grid">{names.slice(0, shown).map((n) => tile(`lucide:${n}`, picture(lucide, n, color)))}</div>
+      <div className="icon-grid" style={{ color }}>
+        {names.slice(0, shown).map((n) => tile(`lucide:${n}`, drawing(lucide, n)))}
+      </div>
       {shown < names.length && <div ref={end} style={{ height: 1 }} />}
       {others.length > 0 && shown >= names.length && (
         <>
           <p className="icon-count">From other collections</p>
-          <div className="icon-grid">{others.map((id) => tile(id, iconUrl(id, color)))}</div>
+          <div className="icon-grid">{others.map((id) => tile(id, <img src={iconUrl(id, color)} width={20} height={20} alt="" draggable={false} loading="lazy" />))}</div>
         </>
       )}
     </>

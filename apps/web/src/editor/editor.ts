@@ -260,6 +260,15 @@ export class Editor {
     const c = this._state.camera;
     this.set({ camera: { ...c, x: c.x - dx / c.zoom, y: c.y - dy / c.zoom } });
   }
+  /** The size of the canvas, so that a layer can be brought into view from anywhere. */
+  canvasSize = { w: 1200, h: 800 };
+
+  /** Select a layer and move the view to it, so that what is added next goes there. */
+  reveal(id: NodeId) {
+    this.select([id]);
+    this.zoomToFit(this.canvasSize.w, this.canvasSize.h, [id]);
+  }
+
   zoomToFit(viewW: number, viewH: number, ids?: NodeId[]) {
     const page = this.doc.nodes[this._state.pageId]!;
     const targets = ids?.length ? ids : page.children;
@@ -555,6 +564,44 @@ export class Editor {
     });
     this.transact("Add screen", [{ op: "create", node }]);
     this.set({ selection: [node.id] });
+  }
+
+  /**
+   * Another page of the website, with the first page's navbar and footer on it. They stay one
+   * component, so a change to the menu shows on every page.
+   */
+  addWebPage() {
+    const screens = publishableFrames(this.doc, this.state.pageId).filter((n) => !n.breakpointOf);
+    const home = screens.find((n) => n.startScreen) ?? screens[0];
+    if (!home) return void this.addPreset("desktop");
+    const kids = home.children.map((id) => this.doc.nodes[id]!);
+    const shared = [kids.find((n) => n.name === "Navbar"), kids.find((n) => /footer/i.test(n.name))].filter((n) => !!n);
+    // A word already in the menu that has no page yet names the new one, and so links to it.
+    const taken = new Set(screens.map((s) => s.name.toLowerCase()));
+    const menu = shared.flatMap((n) => subtreeIds(this.doc as ViewportDocument, n.id).map((id) => this.doc.nodes[id]!)).filter((n) => n.type === "text" && this.doc.nodes[n.parentId!]!.name === "Links");
+    const name = menu.map((n) => n.characters ?? "").find((w) => w && w.toLowerCase() !== "home" && !taken.has(w.toLowerCase())) ?? `Page ${screens.length + 1}`;
+    const right = Math.max(...publishableFrames(this.doc, this.state.pageId).map((s) => s.x + s.width));
+    const page = createNode("frame", {
+      parentId: this.state.pageId,
+      name,
+      x: right + 120,
+      y: home.y,
+      width: home.width,
+      height: home.height,
+      fills: structuredClone(home.fills),
+      layout: { direction: "vertical", gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "center" },
+      verticalSizing: "hug",
+    });
+    this.transact("Add page", [{ op: "create", node: page }]);
+    for (const part of shared) {
+      const original = copyOf(this.doc, part.id)?.original ?? part;
+      if (!original.reusable) this.transact("Add page", [{ op: "update", id: original.id, set: { reusable: true } }], `page-${page.id}`);
+      const copy = copyOps(this.doc, original.id, page.id, { x: 0, y: 0 });
+      if (copy) this.transact("Add page", copy.ops, `page-${page.id}`);
+    }
+    this.store.breakMerge();
+    this.set({ tool: "move", mode: "design" });
+    this.reveal(page.id);
   }
 
   /** Line layers up: several against each other, one against the frame that holds it. */

@@ -26,6 +26,7 @@ export * from "./behaviours";
 export * from "./theme";
 export * from "./quality";
 export * from "./html";
+export * from "./forms";
 export * from "./pages";
 export * from "./ungroup";
 export * from "./query";

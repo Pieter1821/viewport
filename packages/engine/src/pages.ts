@@ -2,7 +2,7 @@ import type { ViewportDocument } from "./model";
 import { motionCss } from "./motion";
 import { BASE_CSS, GROUP_CSS, buildShowcase, esc, frameArt, num, publishableFrames, shell, type PublishOptions } from "./publish";
 import { STATE_JS } from "./states-web";
-import { buildSite } from "./html";
+import { buildSite, buildSiteFiles, type SiteFile } from "./html";
 import { THEME_JS } from "./theme";
 
 /** Slideshows and printable documents: each frame is one page, drawn exactly as designed. */
@@ -51,7 +51,12 @@ export function buildPages(doc: ViewportDocument, mode: "slides" | "document", o
   return shell(doc.name, csp, css, `<main>${sheets.join("\n")}</main>${nav}`, (slides ? SLIDES_JS : "") + STATE_JS + THEME_JS, doc);
 }
 
-/** The web page that suits what this document is: a site, slides, a printable document or a 3D story. */
+/** What to host or send: a website is a file per page, everything else is one file. */
+export function publishFiles(doc: ViewportDocument, opts: PublishOptions & { index?: string } = {}): SiteFile[] {
+  return doc.purpose ? [{ name: opts.index ?? "index.html", html: publishDocument(doc, opts) }] : buildSiteFiles(doc, opts);
+}
+
+/** The web page that suits what this document is, in one file: a site, slides, a printable document or a 3D story. */
 export function publishDocument(doc: ViewportDocument, opts: PublishOptions = {}): string {
   if (doc.purpose === "story") return buildShowcase(doc, opts);
   if (doc.purpose === "slides") return buildPages(doc, "slides", opts);

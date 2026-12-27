@@ -23,6 +23,7 @@ import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
 import { FLAT, STYLES, type Tilt } from "@viewport/engine";
 import { componentOf } from "../editor/parts";
 import { ColorField, IconButton, NumberField, Section, Segmented, Select } from "./controls";
+import { WebsiteSections } from "./Website";
 
 /** The shared value of a field across the selection, or null when mixed. */
 function common<T>(nodes: ViewportNode[], get: (n: ViewportNode) => T): T | null {
@@ -674,6 +675,7 @@ function DocumentPanel({ editor }: { editor: Editor }) {
   return (
     <div className="panel-scroll">
       <NewScreenSection editor={editor} />
+      {!editor.doc.purpose && <WebsiteSections editor={editor} />}
       <DarkColours editor={editor} />
       <Section title="Document">
         <label className="select">

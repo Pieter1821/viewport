@@ -21,14 +21,18 @@ The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this 
 
 ## Rules
 - Do not ship a page that looks like the template it started from.
-- Screens stack down one published page in the order they sit, top to bottom then left to right.
+- Each screen is its own page of the site; the first is the front page and the others take their file
+  names from the screen names. Menu words that match a screen name link to it, or set linkTo.
+- A frame holding input boxes and a button is a form. Ask the person where messages should go and
+  set_form_destination; never invent an address.
 - Toggles, tabs, dropdowns and accordions work when published. theme-switch adds dark mode.
 
 ## Limits to tell the person about
-- The published page is one HTML file. Its largest words are the h1, other large words are subheadings,
+- On each page the largest words are the h1, other large words are subheadings,
   and layers named Navbar, Footer or "... section" become header, footer and section: name them so.
 - A picture's layer name is its description for screen readers: name it for what it shows.
-- Fields accept typing but nothing is sent anywhere: a form needs a service chosen by the person.
+- A form sends to an email address (the visitor's own mail app opens) or to a form service. Sign-in
+  forms need a server of the person's own and send nothing.
 - If the design is open in the Viewport app, it must be opened again to show your changes.
 `;
 

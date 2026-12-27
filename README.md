@@ -55,11 +55,24 @@ To reach a client over the internet you need to put this behind your own HTTPS h
 
 | You made | You get |
 | --- | --- |
-| A website or a blank page | One HTML file with phone and tablet layouts, ready for any static host |
+| A website or a blank page | One HTML file per screen with phone and tablet layouts, ready for any static host (several pages come as a zip) |
 | A social post | A PNG picture |
 | A presentation | A slideshow in one HTML file |
 | A client document | One HTML file that prints, or saves as PDF, at its own page size |
 | A 3D scroll story | One HTML file whose layers move in depth |
+
+### Pages
+
+Every screen of a website is its own page. **Add a website page** copies your navbar and footer onto it as one shared component. The first screen becomes `index.html`, the others are named after their screens, and menu words that match a page name link to it.
+
+### Forms
+
+A frame holding input boxes and a button is a form. Under **Forms**, say where messages go:
+
+- an **email address**: the visitor's own email app opens with the message, and they press send. The address can be read on the published page.
+- a **form service or your own server** (an `https://` address): the form is posted there.
+
+With neither, nothing is sent and the quality check says so. Sign-in forms with passwords need a server of your own and are never sent.
 
 ## Develop
 
@@ -93,4 +106,4 @@ cd path/to/your-site   # then run claude or codex and describe the website
 `agent init` writes the agent instructions and the MCP setup for both tools, and keeps any file that is
 already there. The paths it writes are for your computer. Agents can only change files inside that
 folder, and publishing never replaces a page Viewport did not make.
-Publishing writes one file of semantic HTML and CSS. Forms in it do not send anything yet.
+Publishing writes semantic HTML and CSS, one file per page. Forms send only where you say.

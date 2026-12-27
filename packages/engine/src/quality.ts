@@ -1,3 +1,4 @@
+import { findForms, isHint, isPassword } from "./forms";
 import { worldBounds } from "./geometry";
 import { colorToHex, hexToColor, type Color, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
 import { subtreeIds } from "./ops";
@@ -69,6 +70,8 @@ export function checkDesign(doc: ViewportDocument, pageId: NodeId = doc.pageIds[
         if (ratio < need) add("fix", n.id, `Low contrast ${ratio.toFixed(1)}:1 (needs ${need}:1): ${colorToHex(ink.color, false)} on ${colorToHex(ground, false)}.`);
       }
     }
+    if (!doc.formsTo) for (const form of findForms(doc, screen.id)) add("fix", form.id, "This form has nowhere to send messages: set where forms go.");
+    for (const n of layers) if (n.type === "text" && isHint(doc, n) && isPassword(doc, n)) add("consider", n.id, "Sign-in forms need a server of your own; nothing typed here is sent.");
     if (screen.width > 600) {
       if (!layers.some((n) => n.type === "text" && n.textStyle!.fontSize >= 28)) add("consider", screen.id, "No large heading; visitors cannot tell what the screen is about.");
       const phone = adapted(doc, screen.id, BREAKPOINTS.phone.width);

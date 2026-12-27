@@ -5,6 +5,7 @@ import * as z from "zod";
 import {
   behaviourOps,
   buildOps,
+  applyOps,
   buildTemplate,
   checkDesign,
   createNode,
@@ -16,7 +17,7 @@ import {
   STYLES,
   TEMPLATES,
   validateDocument,
-  publishDocument,
+  publishFiles,
   type Op,
   type ViewportDocument,
   type ViewportNode,
@@ -145,6 +146,8 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     const path = inside(root, file, EXTENSION);
     if (existsSync(path)) throw new Error("That file already exists.");
     const doc = buildTemplate(template);
+    // The empty starter screen is for people; left beside an agent's screens it would be the front page.
+    if (template === "blank") applyOps(doc, doc.nodes[doc.pageIds[0]!]!.children.map((id) => ({ op: "delete", id })));
     doc.name = name ?? basename(path, EXTENSION);
     saveDocumentFile(path, doc);
     return { file: basename(path), pageId: doc.pageIds[0], screens: doc.nodes[doc.pageIds[0]!]!.children };
@@ -231,12 +234,21 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     return { fix: findings.filter((f) => f.severity === "fix").length, consider: findings.filter((f) => f.severity === "consider").length, findings: findings.slice(0, 60) };
   });
 
-  tool("publish_site", "Publish site", "Write the design to one HTML file in the project folder, ready to host: a website as semantic HTML and CSS with phone and tablet layouts, and a presentation, document or 3D story as what it is.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
-    const path = inside(root, file, ".html");
-    // Replace only pages Viewport made, never one somebody wrote.
-    if (existsSync(path) && !readFileSync(path, "utf8").includes('<meta name="generator" content="Viewport">')) throw new Error(`${basename(path)} already exists and was not made by Viewport. Choose another name.`);
-    const html = publishDocument(source.get(documentId));
-    writeFileAtomic(path, html);
-    return { file: basename(path), bytes: Buffer.byteLength(html) };
+  tool("set_form_destination", "Set where forms send", "Where the published site's forms send messages: an email address (opens the visitor's mail app) or a form service's https address. Ask the person; never invent one. An empty value turns sending off.", z.object({ documentId: docId, to: z.string() }), ({ documentId, to }) =>
+    edit(documentId, (store) => {
+      store.transact("Form destination", [{ op: "setFormsTo", to: to || undefined }]);
+      return { formsTo: to || null };
+    }),
+  );
+
+  tool("publish_site", "Publish site", "Write the design into the project folder, ready to host. A website gets one HTML file per screen (`file` is the front page, the others are named after their screens) with phone and tablet layouts; a presentation, document or 3D story is one file.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
+    const files = publishFiles(source.get(documentId), { index: basename(inside(root, file, ".html")) });
+    // Replace only pages Viewport made, never one somebody wrote. All are checked before any is written.
+    for (const { name } of files) {
+      const path = join(root, name);
+      if (existsSync(path) && !readFileSync(path, "utf8").includes('<meta name="generator" content="Viewport">')) throw new Error(`${name} already exists and was not made by Viewport. Choose another name.`);
+    }
+    for (const f of files) writeFileAtomic(join(root, f.name), f.html);
+    return { file: files[0]!.name, pages: files.map((f) => f.name), bytes: files.reduce((sum, f) => sum + Buffer.byteLength(f.html), 0) };
   });
 }

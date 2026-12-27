@@ -1,11 +1,12 @@
 import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, publishDocument, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, publishDocument, buildStressDocument, publishFiles, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
 import { downloadBlob, loadWorkingCopy, safeName, requestPersistentStorage } from "./editor/files";
 import { useDocumentSession } from "./editor/useDocumentSession";
 import { useShortcuts } from "./editor/useShortcuts";
+import { zip } from "./editor/zip";
 import { Canvas } from "./canvas/Canvas";
 import { createCanvasMeasurer } from "./canvas/renderer";
 import { LayersPanel } from "./panels/Layers";
@@ -116,7 +117,7 @@ function ProjectName({ editor }: { editor: Editor }) {
 
 /** What the Publish button downloads, for each kind of document. */
 const PUBLISHES = {
-  site: "Download the website, ready to host",
+  site: "Download the website, ready to host. Several pages come as a zip.",
   post: "Download the post as a picture",
   slides: "Download the slideshow as one web page",
   document: "Download the document, ready to print or save as PDF",
@@ -219,9 +220,16 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     // A social post is published as the picture it is.
     if (kind === "site" && editor.doc.purpose === "post") return void exportArt("png", startScreen(editor.doc, st.pageId)?.id);
     try {
+      const options = { measurer, pageId: st.pageId };
+      const name = safeName(editor.doc.name);
+      if (kind === "site") {
+        // A website of several pages is handed over as one zip.
+        const files = publishFiles(editor.store.doc, options);
+        if (files.length > 1) return downloadBlob(zip(files.map((f) => ({ name: f.name, text: f.html }))), `${name}.zip`);
+      }
       const build = kind === "review" ? buildReviewPage : kind === "showcase" ? buildShowcase : publishDocument;
-      const blob = new Blob([build(editor.store.doc, { measurer, pageId: st.pageId })], { type: "text/html" });
-      if (kind !== "preview") return downloadBlob(blob, `${safeName(editor.doc.name)}${kind === "review" ? " review" : kind === "showcase" ? " 3D" : ""}.html`);
+      const blob = new Blob([build(editor.store.doc, options)], { type: "text/html" });
+      if (kind !== "preview") return downloadBlob(blob, `${name}${kind === "review" ? " review" : kind === "showcase" ? " 3D" : ""}.html`);
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
