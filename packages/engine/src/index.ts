@@ -13,6 +13,7 @@ export * from "./svg";
 export * from "./publish";
 export * from "./library";
 export * from "./snap";
+export * from "./ungroup";
 export * from "./query";
 export * from "./designmd";
 export * from "./sample";
