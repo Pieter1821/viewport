@@ -47,9 +47,13 @@
   --canvas-bg: #d5d8de;
   color-scheme: light;
 }
-/* The wordmark is drawn in white; on a light ground it is shown in black. */
-:root[data-theme="light"] .logo-word {
-  filter: brightness(0);
+/* Each ground gets the wordmark drawn for it. */
+.logo-word.on-light,
+:root[data-theme="light"] .logo-word.on-dark {
+  display: none;
+}
+:root[data-theme="light"] .logo-word.on-light {
+  display: inline;
 }
 
 * {

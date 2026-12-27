@@ -299,7 +299,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       <header className="topbar">
         <div className="top-left">
         <div className="brand">
-          <Logo size={22} />
+          <Logo />
         </div>
         <nav className="file-actions" aria-label="File">
           <button className="text-btn" onClick={() => setStarting("new")} title="Start something new">
