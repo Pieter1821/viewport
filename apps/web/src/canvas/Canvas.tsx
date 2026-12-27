@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   apply,
   cornersOf,
+  hotspots,
   isTilted,
   project,
   hitTestPath,
@@ -37,12 +38,47 @@ type Gesture =
   | { kind: "create"; tool: "frame" | "rectangle" | "ellipse" | "text"; start: { x: number; y: number }; current: { x: number; y: number } }
   | { kind: "move"; start: { x: number; y: number }; items: { id: NodeId; x: number; y: number }[]; bounds: Rect | null; key: string; moved: boolean; guides?: Guide[] }
   | { kind: "reorder"; id: NodeId; key: string }
-  | { kind: "resize"; handle: Handle; start: { x: number; y: number }; bounds: Rect; items: { id: NodeId; page: Rect; origin: { x: number; y: number }; node: ViewportNode }[]; key: string; guides?: Guide[] };
+  | { kind: "resize"; handle: Handle; start: { x: number; y: number }; bounds: Rect; items: { id: NodeId; page: Rect; origin: { x: number; y: number }; node: ViewportNode }[]; key: string; guides?: Guide[] }
+  | { kind: "link"; from: NodeId; current: { x: number; y: number } };
 
 let gestureSeq = 0;
 
 function selectionRect(editor: Editor, ids: NodeId[]): Rect | null {
   return unionRects(ids.filter((id) => editor.doc.nodes[id]).map((id) => worldBounds(editor.doc, id)));
+}
+
+const KNOB = 8;
+
+/** The layer a tap should link: a word or icon inside a small control means the whole control. */
+function linkable(editor: Editor, path: NodeId[]): NodeId | null {
+  const id = path.at(-1);
+  if (!id) return null;
+  const n = editor.doc.nodes[id]!;
+  const parent = n.parentId ? editor.doc.nodes[n.parentId] : undefined;
+  const inControl = parent && path.length > 2 && parent.children.length <= 3 && n.type !== "frame";
+  return inControl ? parent.id : id;
+}
+
+function centreOf(editor: Editor, id: NodeId) {
+  const r = worldBounds(editor.doc, id);
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+}
+
+function drawArrow(ctx: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }) {
+  const bend = Math.max(40, Math.abs(b.x - a.x) / 2) * (b.x >= a.x ? 1 : -1);
+  ctx.strokeStyle = ACCENT;
+  ctx.fillStyle = ACCENT;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.bezierCurveTo(a.x + bend, a.y, b.x - bend, b.y, b.x, b.y);
+  ctx.stroke();
+  const d = bend > 0 ? -9 : 9;
+  ctx.beginPath();
+  ctx.moveTo(b.x, b.y);
+  ctx.lineTo(b.x + d, b.y - 5);
+  ctx.lineTo(b.x + d, b.y + 5);
+  ctx.fill();
 }
 
 function handlePoints(r: Rect): Record<Handle, { x: number; y: number }> {
@@ -111,6 +147,18 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
 
     if (st.hover && !st.selection.includes(st.hover)) outlineNode(st.hover, st.mode === "dev" ? DEV : ACCENT, 1.5);
 
+    if (st.mode === "prototype") {
+      // An arrow from each linked layer to the screen it opens.
+      for (const spot of hotspots(doc, st.pageId)) {
+        if (spot.to === "back") continue;
+        const own = worldBounds(doc, spot.screen);
+        const from = { x: own.x + spot.area.x, y: own.y + spot.area.y, width: spot.area.width, height: spot.area.height };
+        const to = worldBounds(doc, spot.to);
+        const forward = to.x + to.width / 2 >= from.x + from.width / 2;
+        drawArrow(ctx, toScreen({ x: forward ? from.x + from.width : from.x, y: from.y + from.height / 2 }), toScreen({ x: forward ? to.x : to.x + to.width, y: to.y + Math.min(to.height / 2, 120) }));
+      }
+    }
+
     const sel = st.selection.filter((id) => doc.nodes[id]);
     for (const id of sel) outlineNode(id, st.mode === "dev" ? DEV : ACCENT, 1);
     const sr = selectionRect(editor, sel);
@@ -174,6 +222,27 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         s(o.x, o.y + o.height - pad.bottom, o.width, pad.bottom);
         s(o.x, o.y + pad.top, pad.left, o.height - pad.top - pad.bottom);
         s(o.x + o.width - pad.right, o.y + pad.top, pad.right, o.height - pad.top - pad.bottom);
+      }
+    }
+
+    if (st.mode === "prototype") {
+      const knob = linkKnob();
+      const drag = gesture.current?.kind === "link" ? gesture.current : null;
+      if (knob && drag) drawArrow(ctx, knob, toScreen(drag.current));
+      if (knob) {
+        ctx.beginPath();
+        ctx.arc(knob.x, knob.y, KNOB, 0, Math.PI * 2);
+        ctx.fillStyle = ACCENT;
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(knob.x - 3, knob.y);
+        ctx.lineTo(knob.x + 3, knob.y);
+        ctx.moveTo(knob.x, knob.y - 3);
+        ctx.lineTo(knob.x, knob.y + 3);
+        ctx.stroke();
       }
     }
 
@@ -263,6 +332,15 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     return null;
   };
 
+  /** The handle you drag to link the selected layer to a screen. */
+  const linkKnob = () => {
+    const st = editor.state;
+    if (st.mode !== "prototype" || st.selection.length !== 1 || !editor.doc.nodes[st.selection[0]!]) return null;
+    const r = worldBounds(editor.doc, st.selection[0]!);
+    const p = editor.pageToScreen(r.x + r.width, r.y + r.height / 2);
+    return { x: p.x + KNOB + 2, y: p.y };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     const canvas = canvasRef.current!;
     canvas.focus({ preventScroll: true });
@@ -281,6 +359,18 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
 
     if (st.tool === "frame" || st.tool === "rectangle" || st.tool === "ellipse" || st.tool === "text") {
       gesture.current = { kind: "create", tool: st.tool, start: p, current: p };
+      return;
+    }
+
+    if (st.mode === "prototype") {
+      const knob = linkKnob();
+      if (knob && Math.hypot(knob.x - s.x, knob.y - s.y) <= KNOB + 4) {
+        gesture.current = { kind: "link", from: st.selection[0]!, current: p };
+        return;
+      }
+      // Tapping picks the thing under the pointer, ready to link. Nothing moves in this mode.
+      const hit = linkable(editor, hitTestPath(editor.doc, st.pageId, p));
+      editor.select(hit ? [hit] : []);
       return;
     }
 
@@ -341,11 +431,15 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       const h = handleAt(s.x, s.y);
       setCursor(h ? HANDLE_CURSOR[h] : st.tool === "move" ? "default" : "crosshair");
       const path = hitTestPath(editor.doc, st.pageId, p);
-      const hov = st.mode === "dev" ? (path.at(-1) ?? null) : pickSelection(editor.doc, path, e.ctrlKey || e.metaKey);
+      const hov = st.mode === "prototype" ? linkable(editor, path) : st.mode === "dev" ? (path.at(-1) ?? null) : pickSelection(editor.doc, path, e.ctrlKey || e.metaKey);
       if (hov !== st.hover) editor.set({ hover: hov });
       return;
     }
     switch (g.kind) {
+      case "link":
+        g.current = p;
+        requestDraw();
+        break;
       case "pan":
         editor.panBy(e.clientX - g.lastX, e.clientY - g.lastY);
         g.lastX = e.clientX;
@@ -433,6 +527,12 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   const onPointerUp = (e: React.PointerEvent) => {
     const g = gesture.current;
     gesture.current = null;
+    if (g?.kind === "link") {
+      const target = hitTestPath(editor.doc, editor.state.pageId, g.current)[0];
+      const own = hitTestPath(editor.doc, editor.state.pageId, centreOf(editor, g.from))[0];
+      if (target && target !== own && editor.doc.nodes[target]!.type === "frame") editor.setLink(g.from, { to: target, transition: editor.doc.nodes[g.from]!.link?.transition ?? "slide" });
+      requestDraw();
+    }
     canvasRef.current?.releasePointerCapture(e.pointerId);
     const st = editor.state;
     if (!g) return;

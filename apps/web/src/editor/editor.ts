@@ -4,6 +4,8 @@ import {
   newId,
   subtreeIds,
   buildOps,
+  publishableFrames,
+  type Link,
   unionRects,
   restyle,
   ungroupOps,
@@ -23,7 +25,7 @@ import {
 import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readPicture, variantOps } from "./parts";
 
 export type Tool = "move" | "hand" | "frame" | "rectangle" | "ellipse" | "text";
-export type Mode = "design" | "dev";
+export type Mode = "design" | "dev" | "prototype";
 
 export interface Camera {
   /** Screen = (page - offset) * zoom. offset is the page point at the top-left of the view. */
@@ -312,6 +314,37 @@ export class Editor {
     const node = createNode("image", { parentId, name: "Logo", assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });
     this.transact("Add logo", [{ op: "putAsset", asset }, { op: "create", node }]);
     this.set({ selection: [node.id], tool: "move" });
+  }
+
+  /** Make a layer go somewhere when tapped in the prototype, or stop it doing so. */
+  setLink(id: NodeId, link: Link | null) {
+    this.transact(link ? "Link" : "Remove link", [{ op: "update", id, set: { link: link ?? undefined } }]);
+    this.store.breakMerge();
+  }
+
+  setStartScreen(id: NodeId) {
+    const ops = publishableFrames(this.doc, this.state.pageId)
+      .filter((n) => n.startScreen || n.id === id)
+      .map((n) => ({ op: "update" as const, id: n.id, set: { startScreen: n.id === id } }));
+    this.transact("Set start screen", ops);
+    this.store.breakMerge();
+  }
+
+  /** A blank screen beside the others, the same size as the last one. */
+  addScreen() {
+    const screens = publishableFrames(this.doc, this.state.pageId);
+    const last = screens.reduce<ViewportNode | null>((a, b) => (!a || b.x + b.width > a.x + a.width ? b : a), null);
+    const node = createNode("frame", {
+      parentId: this.state.pageId,
+      name: `Screen ${screens.length + 1}`,
+      x: last ? last.x + last.width + 120 : 0,
+      y: last?.y ?? 0,
+      width: last?.width ?? 402,
+      height: last?.height ?? 874,
+      fills: [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }],
+    });
+    this.transact("Add screen", [{ op: "create", node }]);
+    this.set({ selection: [node.id] });
   }
 
   /** Line layers up: several against each other, one against the frame that holds it. */

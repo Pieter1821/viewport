@@ -13,6 +13,7 @@ Early software: the file format and features will change.
 - Start from a template: website, social post, presentation, client document, 3D scroll story or a blank page.
 - Drag text, buttons, cards, sections and pictures onto your design.
 - Size a frame to a phone, tablet or desktop screen from a list.
+- Link screens in Prototype mode, play them, and send the result as one web page.
 - Tilt and turn any layer in 3D with adjustable perspective.
 - Line things up with snapping and alignment guides. Hold Ctrl to place freely.
 - Ungroup without losing how it looks, and underline text in solid, dotted or dashed.

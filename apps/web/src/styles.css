@@ -1290,3 +1290,11 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .presets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .presets button { padding: 3px 9px; border: 0; border-radius: 999px; background: var(--panel-2); color: var(--text-2); font-size: 12px; }
 .device { width: 100%; margin-bottom: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: var(--panel-2); color: var(--text); font: inherit; }
+
+/* Prototype */
+.wide { display: block; width: 100%; margin-bottom: 6px; }
+.hint { margin: 4px 0; color: var(--text-2); font-size: 12px; }
+.hint.pad { padding: 12px 16px; }
+.player { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 8px; background: #050506; }
+.player > .text-btn { color: #fff; }
+.player iframe { flex: 1; width: 100%; border: 0; border-radius: 8px; background: #050506; }

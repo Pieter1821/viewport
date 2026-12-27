@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildPrototype, buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
 import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, saveDocumentFile, saveWorkingCopy, supportsFileSystem } from "./editor/files";
@@ -8,6 +8,8 @@ import { createCanvasMeasurer } from "./canvas/renderer";
 import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
 import { DevPanel } from "./panels/DevPanel";
+import { Player } from "./panels/Player";
+import { ProtoPanel } from "./panels/ProtoPanel";
 import { Logo } from "./brand/Logo";
 import { Icon } from "./panels/Icon";
 import { AddPanel, DRAG_TYPE } from "./panels/AddPanel";
@@ -215,6 +217,16 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     }
   };
 
+  const [playing, setPlaying] = useState<string | null>(null);
+  const stopPlaying = useCallback(() => setPlaying(null), []);
+  const prototype = (then: (html: string) => void) => {
+    try {
+      then(buildPrototype(editor.doc, { measurer, pageId: st.pageId }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [overrides, setOverrides] = useState<Overrides>(loadOverrides);
   const changeShortcuts = useCallback((next: Overrides) => {
@@ -357,6 +369,9 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
           <button role="tab" aria-selected={st.mode === "dev"} className={st.mode === "dev" ? "on" : ""} onClick={() => editor.set({ mode: "dev", tool: "move" })} title="Dev mode (Shift+D)">
             Dev
           </button>
+          <button role="tab" aria-selected={st.mode === "prototype"} className={st.mode === "prototype" ? "on" : ""} onClick={() => editor.set({ mode: "prototype", tool: "move" })} title="Link screens and click through them">
+            Prototype
+          </button>
         </div>
         </div>
       </header>
@@ -396,8 +411,15 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
           </div>
         )}
       </main>
-      <aside className="right">{st.mode === "dev" ? <DevPanel editor={editor} measurer={measurer} /> : <DesignPanel editor={editor} />}</aside>
+      <aside className="right">{st.mode === "dev" ? (
+          <DevPanel editor={editor} measurer={measurer} />
+        ) : st.mode === "prototype" ? (
+          <ProtoPanel editor={editor} onPlay={() => prototype(setPlaying)} onDownload={() => prototype((html) => downloadBlob(new Blob([html], { type: "text/html" }), `${safeName(editor.doc.name)} prototype.html`))} />
+        ) : (
+          <DesignPanel editor={editor} />
+        )}</aside>
 
+      {playing && <Player html={playing} onClose={stopPlaying} />}
       {showShortcuts && <Shortcuts overrides={overrides} onChange={changeShortcuts} onClose={() => setShowShortcuts(false)} />}
       {starting && <StartScreen onPick={startFrom} onClose={() => setStarting(false)} />}
 
