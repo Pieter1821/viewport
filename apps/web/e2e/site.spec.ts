@@ -1,25 +1,29 @@
 import { expect, test } from "@playwright/test";
 
-test("the landing page explains, plays and leads to the editor", async ({ page }) => {
+test("the landing page shows the work, lets it be moved and leads to the editor", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("response", (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design it\s+and keep it\./);
-  await page.getByRole("textbox", { name: "Your headline" }).fill("Fresh fish daily");
-  await expect(page.locator("#sample-title")).toHaveText("Fresh fish daily");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design it\.\s*Publish it\./);
 
-  const toggle = page.getByRole("switch", { name: "More about client review" });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByText("They comment and approve")).toBeVisible();
+  // The artwork can be dragged, as on the canvas.
+  const tile = page.locator(".tile").first();
+  const before = (await tile.boundingBox())!;
+  await page.mouse.move(before.x + before.width - 30, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width + 170, before.y + before.height / 2 + 60, { steps: 5 });
+  await page.mouse.up();
+  expect((await tile.boundingBox())!.x).toBeGreaterThan(before.x + 150);
 
-  // Every picture arrives.
-  for (const image of await page.locator("img").all()) {
-    await image.scrollIntoViewIfNeeded();
+  // Every picture arrives, and none is squeezed out of shape.
+  for (const image of await page.locator("img:not([aria-hidden] img)").all()) {
+    await image.evaluate((i) => i.scrollIntoView({ block: "center" }));
     await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   }
+  const phone = page.getByRole("img", { name: "The same website on a phone" });
+  expect(await phone.evaluate((i: HTMLImageElement) => Math.abs(i.clientWidth / i.clientHeight - i.naturalWidth / i.naturalHeight))).toBeLessThan(0.02);
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

@@ -16,15 +16,41 @@ const seen = new IntersectionObserver(
 );
 for (const el of all(".rise")) seen.observe(el);
 
-// The bar takes the colours of whatever is under it.
-const bar = document.querySelector<HTMLElement>(".bar")!;
-const chapters = all<HTMLElement>("main > section, footer");
-function ink() {
-  const under = chapters.find((c) => c.getBoundingClientRect().bottom > bar.offsetHeight);
-  if (under) bar.dataset.ink = under.dataset.ink;
+// The artwork on the first screen can be picked up and moved, as on the canvas.
+let top = 1;
+for (const tile of all<HTMLElement>(".tile")) {
+  let dx = 0;
+  let dy = 0;
+  tile.addEventListener("pointerdown", (down) => {
+    const x = down.clientX - dx;
+    const y = down.clientY - dy;
+    tile.setPointerCapture(down.pointerId);
+    tile.classList.add("held");
+    tile.style.zIndex = String(++top);
+    const move = (e: PointerEvent) => {
+      dx = e.clientX - x;
+      dy = e.clientY - y;
+      tile.style.translate = `${dx}px ${dy}px`;
+    };
+    const drop = () => {
+      tile.classList.remove("held");
+      tile.removeEventListener("pointermove", move);
+      tile.removeEventListener("pointerup", drop);
+      tile.removeEventListener("pointercancel", drop);
+    };
+    tile.addEventListener("pointermove", move);
+    tile.addEventListener("pointerup", drop);
+    tile.addEventListener("pointercancel", drop);
+  });
 }
-addEventListener("scroll", ink, { passive: true });
-ink();
+
+// The poster turns towards the pointer.
+const tilt = document.querySelector<HTMLElement>(".tilt")!;
+tilt.addEventListener("pointermove", (e) => {
+  const box = tilt.getBoundingClientRect();
+  tilt.style.setProperty("--ry", `${((e.clientX - box.left) / box.width - 0.5) * 50}deg`);
+  tilt.style.setProperty("--rx", `${(0.5 - (e.clientY - box.top) / box.height) * 36}deg`);
+});
 
 // Someone who has turned animation off gets the still pictures.
 if (still) {
@@ -33,33 +59,4 @@ if (still) {
     video.pause();
     video.load();
   }
-}
-
-const input = document.querySelector<HTMLInputElement>("#headline")!;
-const title = document.querySelector<HTMLElement>("#sample-title")!;
-const sample = document.querySelector<HTMLElement>(".sample")!;
-const write = () => (title.textContent = input.value.trim() || "Say what you do.");
-input.addEventListener("input", write);
-for (const example of all<HTMLButtonElement>(".examples button")) {
-  example.addEventListener("click", () => {
-    input.value = example.textContent!;
-    write();
-  });
-}
-const swatches = all<HTMLButtonElement>(".swatches button");
-for (const swatch of swatches) {
-  swatch.addEventListener("click", () => {
-    for (const s of swatches) s.setAttribute("aria-pressed", String(s === swatch));
-    sample.style.setProperty("--accent", swatch.dataset.colour!);
-  });
-}
-
-for (const toggle of all<HTMLButtonElement>(".band button")) {
-  const band = toggle.parentElement!;
-  const show = () => band.classList.toggle("on", toggle.getAttribute("aria-checked") === "true");
-  toggle.addEventListener("click", () => {
-    toggle.setAttribute("aria-checked", String(toggle.getAttribute("aria-checked") !== "true"));
-    show();
-  });
-  show();
 }
