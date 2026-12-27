@@ -8,6 +8,7 @@ Early software: the file format and features will change.
 
 ## What you can do
 
+- Drop in ready-made navbars, sidebars, sections, footers and widgets.
 - Start from a template: website, social post, presentation, client document, 3D scroll story or a blank page.
 - Drag text, buttons, cards, sections and pictures onto your design.
 - Line things up with snapping and alignment guides. Hold Ctrl to place freely.
