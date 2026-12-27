@@ -1,0 +1,303 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { buildSampleDocument, buildStressDocument, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { Editor, type Tool } from "./editor/editor";
+import { useEditorState, useRevision } from "./editor/hooks";
+import { loadWorkingCopy, openDocumentFile, requestPersistentStorage, saveDocumentFile, saveWorkingCopy, supportsFileSystem } from "./editor/files";
+import { Canvas, isTyping } from "./canvas/Canvas";
+import { createCanvasMeasurer } from "./canvas/renderer";
+import { LayersPanel } from "./panels/Layers";
+import { DesignPanel } from "./panels/DesignPanel";
+import { DevPanel } from "./panels/DevPanel";
+import { Logo } from "./brand/Logo";
+
+const TOOLS: { tool: Tool; key: string; label: string; icon: string }[] = [
+  { tool: "move", key: "V", label: "Move", icon: "M4 2l9 6-4 1 2 5-2 1-2-5-3 3z" },
+  { tool: "frame", key: "F", label: "Frame", icon: "M5 1v14M11 1v14M1 5h14M1 11h14" },
+  { tool: "rectangle", key: "R", label: "Rectangle", icon: "M2.5 3.5h11v9h-11z" },
+  { tool: "ellipse", key: "O", label: "Ellipse", icon: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" },
+  { tool: "text", key: "T", label: "Text", icon: "M3 3.5h10M8 3.5v10" },
+  { tool: "hand", key: "H", label: "Hand (hold Space)", icon: "M5 8V4a1 1 0 0 1 2 0v3V3a1 1 0 0 1 2 0v4V4a1 1 0 0 1 2 0v6c0 3-2 4.5-4 4.5S3.5 13 3 11L2 8.5a1 1 0 0 1 2-.5z" },
+];
+
+type FsHandle = Awaited<ReturnType<typeof saveDocumentFile>>;
+type SaveState = "saved" | "unsaved" | "saving" | "local";
+
+export function App() {
+  const measurer = useMemo<TextMeasurer>(() => createCanvasMeasurer(), []);
+  const [editor, setEditor] = useState<Editor | null>(null);
+
+  useEffect(() => {
+    requestPersistentStorage();
+    loadWorkingCopy().then((wc) => {
+      const params = new URLSearchParams(location.search);
+      // ?stress=100x100 opens a generated benchmark document (frames x layers per frame).
+      const stress = params.get("stress")?.match(/^(\d{1,4})x(\d{1,4})$/);
+      const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : wc?.doc ?? buildSampleDocument(measurer);
+      setEditor(new Editor(new DocumentStore(doc, measurer)));
+    });
+  }, [measurer]);
+
+  if (!editor) return <div className="boot" aria-busy="true" />;
+  return <Workspace editor={editor} measurer={measurer} replaceEditor={setEditor} />;
+}
+
+type RenderStatsView = { drawn: number; culled: number; ms: number };
+/** Render stats arrive every frame; only this label re-renders, at most 4 times a second. */
+function createStatsStore() {
+  let value: RenderStatsView = { drawn: 0, culled: 0, ms: 0 };
+  let last = 0;
+  const listeners = new Set<() => void>();
+  return {
+    push(v: RenderStatsView) {
+      const now = performance.now();
+      if (now - last < 250) return;
+      last = now;
+      value = v;
+      for (const fn of listeners) fn();
+    },
+    subscribe(fn: () => void) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    get: () => value,
+  };
+}
+function StatsLabel({ store }: { store: ReturnType<typeof createStatsStore> }) {
+  const stats = useSyncExternalStore(store.subscribe, store.get);
+  return (
+    <span title="Layers drawn / skipped because they are off screen or too small, and time for the last frame">
+      {stats.drawn} drawn · {stats.culled} culled · {stats.ms.toFixed(1)} ms
+    </span>
+  );
+}
+
+function ZoomLabel({ editor }: { editor: Editor }) {
+  const st = useEditorState(editor);
+  return <>{Math.round(st.camera.zoom * 100)}%</>;
+}
+
+function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measurer: TextMeasurer; replaceEditor: (e: Editor) => void }) {
+  // Panels re-render on edits, selection, tool and mode; never on pan or zoom.
+  useRevision(editor);
+  const st = editor.state;
+  const handle = useRef<FsHandle | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("local");
+  const statsStore = useMemo(createStatsStore, []);
+  const [error, setError] = useState<string | null>(null);
+  const savedVersion = useRef(editor.store.version);
+  const centerRef = useRef<HTMLElement>(null);
+  const canvasSize = { get current() { const el = centerRef.current; return { w: el?.clientWidth ?? 1200, h: el?.clientHeight ?? 800 }; } };
+
+  // Development builds expose the editor for end-to-end tests and debugging.
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      (window as unknown as { __viewport: Editor }).__viewport = editor;
+      import("@viewport/engine").then((engine) => ((window as unknown as { __viewportEngine: unknown }).__viewportEngine = engine));
+    }
+  }, [editor]);
+
+  // Autosave a working copy to IndexedDB shortly after each change.
+  useEffect(() => {
+    const t = setTimeout(() => saveWorkingCopy(editor.doc as never, fileName).catch(() => undefined), 400);
+    if (editor.store.version !== savedVersion.current) setSaveState(handle.current ? "unsaved" : "local");
+    return () => clearTimeout(t);
+  }, [editor.store.version]);
+
+  const save = async (saveAs = false) => {
+    try {
+      setSaveState("saving");
+      const h = await saveDocumentFile(editor.doc as never, handle.current && typeof handle.current === "object" ? (handle.current as never) : null, saveAs);
+      if (h === "cancelled") return setSaveState(handle.current ? "unsaved" : "local");
+      handle.current = h;
+      if (h && typeof h === "object") setFileName((h as { name: string }).name);
+      savedVersion.current = editor.store.version;
+      setSaveState(h ? "saved" : "local");
+    } catch (e) {
+      setError(`Could not save: ${(e as Error).message}`);
+      setSaveState("unsaved");
+    }
+  };
+
+  const open = async () => {
+    try {
+      const r = await openDocumentFile();
+      if (!r) return;
+      const next = new Editor(new DocumentStore(r.doc, measurer));
+      handle.current = r.handle as FsHandle;
+      setFileName(r.name);
+      replaceEditor(next);
+    } catch (e) {
+      setError(`Could not open that file. ${(e as Error).message}`);
+    }
+  };
+
+  const newDoc = () => {
+    if (saveState === "unsaved" && !confirm("Discard unsaved changes?")) return;
+    handle.current = null;
+    setFileName(null);
+    replaceEditor(new Editor(new DocumentStore(createDocument("Untitled"), measurer)));
+  };
+
+  // Keyboard shortcuts.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      const { w, h } = canvasSize.current;
+      if (mod && k === "z") {
+        e.preventDefault();
+        if (e.shiftKey) editor.store.redo();
+        else editor.store.undo();
+      } else if (mod && k === "y") {
+        e.preventDefault();
+        editor.store.redo();
+      } else if (mod && k === "s") {
+        e.preventDefault();
+        save(e.shiftKey);
+      } else if (mod && k === "o") {
+        e.preventDefault();
+        open();
+      } else if (mod && k === "d") {
+        e.preventDefault();
+        editor.duplicateSelection();
+      } else if (mod && k === "g") {
+        e.preventDefault();
+        editor.groupSelection();
+      } else if (mod && k === "a") {
+        e.preventDefault();
+        editor.select([...(editor.doc.nodes[st.pageId]?.children ?? [])]);
+      } else if (mod && (k === "=" || k === "+")) {
+        e.preventDefault();
+        editor.zoomAt(w / 2, h / 2, 1.25);
+      } else if (mod && k === "-") {
+        e.preventDefault();
+        editor.zoomAt(w / 2, h / 2, 0.8);
+      } else if (mod && k === "0") {
+        e.preventDefault();
+        editor.zoomAt(w / 2, h / 2, 1 / editor.state.camera.zoom);
+      } else if (mod) return;
+      else if (e.shiftKey && k === "a") editor.addAutoLayout();
+      else if (e.shiftKey && k === "d") editor.set({ mode: editor.state.mode === "dev" ? "design" : "dev", tool: "move" });
+      else if (e.shiftKey && e.code === "Digit1") editor.zoomToFit(w, h);
+      else if (e.shiftKey && e.code === "Digit2") editor.zoomToFit(w, h, editor.state.selection);
+      else if (k === "delete" || k === "backspace") editor.deleteSelection();
+      else if (k === "escape") {
+        const first = editor.selectedNodes()[0];
+        if (editor.state.tool !== "move") editor.set({ tool: "move" });
+        else if (first?.parentId && editor.doc.nodes[first.parentId]?.type !== "page") editor.select([first.parentId]);
+        else editor.select([]);
+      } else if (k === "enter") {
+        const first = editor.selectedNodes()[0];
+        if (first?.children.length) editor.select([...first.children]);
+        else if (first?.type === "text") editor.set({ editingTextId: first.id });
+      } else if (k.startsWith("arrow")) {
+        e.preventDefault();
+        const d = e.shiftKey ? 10 : 1;
+        editor.nudge(k === "arrowleft" ? -d : k === "arrowright" ? d : 0, k === "arrowup" ? -d : k === "arrowdown" ? d : 0);
+      } else if (k === "]") editor.reorder(e.altKey ? Infinity : 1);
+      else if (k === "[") editor.reorder(e.altKey ? -Infinity : -1);
+      else if (editor.state.mode === "design") {
+        const t = TOOLS.find((x) => x.key.toLowerCase() === k);
+        if (t) editor.set({ tool: t.tool });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editor, st.pageId]);
+
+  // Warn before closing with unsaved file changes.
+  useEffect(() => {
+    const fn = (e: BeforeUnloadEvent) => {
+      if (saveState === "unsaved") e.preventDefault();
+    };
+    window.addEventListener("beforeunload", fn);
+    return () => window.removeEventListener("beforeunload", fn);
+  }, [saveState]);
+
+  const nodeCount = Object.keys(editor.doc.nodes).length;
+  const saveLabel = { saved: "Saved to file", unsaved: "Unsaved changes", saving: "Saving", local: "Kept in this browser" }[saveState];
+
+  return (
+    <div className={`app mode-${st.mode}`}>
+      <header className="topbar">
+        <div className="brand">
+          <Logo size={18} />
+        </div>
+        <nav className="file-actions" aria-label="File">
+          <button className="text-btn" onClick={newDoc} title="New document">
+            New
+          </button>
+          <button className="text-btn" onClick={open} title="Open (Ctrl+O)">
+            Open
+          </button>
+          <button className="text-btn" onClick={() => save(false)} title="Save (Ctrl+S)">
+            Save
+          </button>
+          {supportsFileSystem && (
+            <button className="text-btn" onClick={() => save(true)} title="Save as (Ctrl+Shift+S)">
+              Save as
+            </button>
+          )}
+        </nav>
+        {st.mode === "design" && (
+          <div className="tools" role="toolbar" aria-label="Tools">
+            {TOOLS.map((t) => (
+              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => editor.set({ tool: t.tool })} title={`${t.label} (${t.key})`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+                  <path d={t.icon} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
+                </svg>
+              </button>
+            ))}
+            <span className="divider" />
+            <button className="tool" onClick={() => editor.store.undo()} disabled={!editor.store.canUndo} title={`Undo ${editor.store.undoLabel ?? ""} (Ctrl+Z)`} aria-label="Undo">
+              ↶
+            </button>
+            <button className="tool" onClick={() => editor.store.redo()} disabled={!editor.store.canRedo} title={`Redo ${editor.store.redoLabel ?? ""} (Ctrl+Shift+Z)`} aria-label="Redo">
+              ↷
+            </button>
+          </div>
+        )}
+        <div className="doc-title" title={fileName ?? "Not saved to a file yet"}>
+          <span className="doc-name">{editor.doc.name}</span>
+          <span className={`save-state ${saveState}`}>{saveLabel}</span>
+        </div>
+        <div className="mode-switch" role="tablist" aria-label="Workspace">
+          <button role="tab" aria-selected={st.mode === "design"} className={st.mode === "design" ? "on" : ""} onClick={() => editor.set({ mode: "design" })}>
+            Design
+          </button>
+          <button role="tab" aria-selected={st.mode === "dev"} className={st.mode === "dev" ? "on" : ""} onClick={() => editor.set({ mode: "dev", tool: "move" })} title="Dev mode (Shift+D)">
+            Dev
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="toast" role="alert">
+          {error}
+          <button className="text-btn" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <aside className="left">
+        <LayersPanel editor={editor} />
+      </aside>
+      <main className="center" ref={centerRef}>
+        <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
+      </main>
+      <aside className="right">{st.mode === "dev" ? <DevPanel editor={editor} measurer={measurer} /> : <DesignPanel editor={editor} />}</aside>
+
+      <footer className="statusbar">
+        <span>{st.selection.length ? `${st.selection.length} selected` : `${nodeCount} layers`}</span>
+        <span className="grow" />
+        <StatsLabel store={statsStore} />
+        <button className="text-btn" onClick={() => editor.zoomToFit(canvasSize.current.w, canvasSize.current.h)} title="Zoom to fit (Shift+1)">
+          <ZoomLabel editor={editor} />
+        </button>
+      </footer>
+    </div>
+  );
+}

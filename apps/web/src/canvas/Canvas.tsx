@@ -1,0 +1,664 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  cornersOf,
+  hitTestPath,
+  nodesInRect,
+  pickSelection,
+  unionRects,
+  worldBounds,
+  worldMatrix,
+  type NodeId,
+  type Rect,
+  type TextMeasurer,
+  type ViewportNode,
+} from "@viewport/engine";
+import type { Editor } from "../editor/editor";
+import { useEditorState } from "../editor/hooks";
+import { fontString, invalidateFrames, renderPage, setImageLoadCallback } from "./renderer";
+
+type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+const HANDLE_CURSOR: Record<Handle, string> = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" };
+
+const ACCENT = "#4C8DFF";
+const DEV = "#F2555A";
+
+type Gesture =
+  | { kind: "pan"; lastX: number; lastY: number }
+  | { kind: "marquee"; start: { x: number; y: number }; additive: NodeId[] }
+  | { kind: "create"; tool: "frame" | "rectangle" | "ellipse" | "text"; start: { x: number; y: number }; current: { x: number; y: number } }
+  | { kind: "move"; start: { x: number; y: number }; items: { id: NodeId; x: number; y: number }[]; key: string; moved: boolean }
+  | { kind: "reorder"; id: NodeId; key: string }
+  | { kind: "resize"; handle: Handle; start: { x: number; y: number }; bounds: Rect; items: { id: NodeId; page: Rect; origin: { x: number; y: number }; node: ViewportNode }[]; key: string };
+
+let gestureSeq = 0;
+
+function selectionRect(editor: Editor, ids: NodeId[]): Rect | null {
+  return unionRects(ids.filter((id) => editor.doc.nodes[id]).map((id) => worldBounds(editor.doc, id)));
+}
+
+function handlePoints(r: Rect): Record<Handle, { x: number; y: number }> {
+  const { x, y, width: w, height: h } = r;
+  return { nw: { x, y }, n: { x: x + w / 2, y }, ne: { x: x + w, y }, e: { x: x + w, y: y + h / 2 }, se: { x: x + w, y: y + h }, s: { x: x + w / 2, y: y + h }, sw: { x, y: y + h }, w: { x, y: y + h / 2 } };
+}
+
+export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer: TextMeasurer; onStats?: (s: { drawn: number; culled: number; ms: number }) => void }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const spaceDown = useRef(false);
+  const size = useRef({ w: 0, h: 0, dpr: 1 });
+  const frameReq = useRef(0);
+  const [cursor, setCursor] = useState("default");
+  const state = useEditorState(editor);
+  const bgRef = useRef<string>("");
+
+  // ---------- drawing
+
+  const draw = () => {
+    frameReq.current = 0;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const t0 = performance.now();
+    const ctx = canvas.getContext("2d")!;
+    const { w, h, dpr } = size.current;
+    const st = editor.state;
+    const cam = st.camera;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!bgRef.current) bgRef.current = getComputedStyle(canvas).getPropertyValue("--canvas-bg").trim() || "#1e1f22";
+    ctx.fillStyle = bgRef.current;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const base = new DOMMatrix([dpr * cam.zoom, 0, 0, dpr * cam.zoom, -cam.x * dpr * cam.zoom, -cam.y * dpr * cam.zoom]);
+    const viewport = { x: cam.x, y: cam.y, width: w / cam.zoom, height: h / cam.zoom };
+    const stats = renderPage(ctx, editor.doc, st.pageId, base, { viewport, measurer, hiddenId: st.editingTextId, cache: true });
+
+    // ---------- overlays in screen space (crisp at any zoom)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const doc = editor.doc;
+    const toScreen = (p: { x: number; y: number }) => editor.pageToScreen(p.x, p.y);
+    const outlineNode = (id: NodeId, color: string, width: number) => {
+      const n = doc.nodes[id];
+      if (!n) return;
+      const pts = cornersOf(n, worldMatrix(doc, id)).map(toScreen);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.stroke();
+    };
+
+    // Frame labels for top-level frames.
+    ctx.font = '500 11px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
+    ctx.textBaseline = "bottom";
+    for (const id of doc.nodes[st.pageId]?.children ?? []) {
+      const n = doc.nodes[id]!;
+      if (n.type !== "frame" || !n.visible) continue;
+      const p = toScreen({ x: n.x, y: n.y });
+      if (p.x > w || p.y < -20 || p.y > h + 20) continue;
+      ctx.fillStyle = st.selection.includes(id) ? ACCENT : "rgba(170,175,185,0.9)";
+      ctx.fillText(n.name, p.x, p.y - 4);
+    }
+
+    if (st.hover && !st.selection.includes(st.hover)) outlineNode(st.hover, st.mode === "dev" ? DEV : ACCENT, 1.5);
+
+    const sel = st.selection.filter((id) => doc.nodes[id]);
+    for (const id of sel) outlineNode(id, st.mode === "dev" ? DEV : ACCENT, 1);
+    const sr = selectionRect(editor, sel);
+    if (sr && !st.editingTextId) {
+      const a = toScreen({ x: sr.x, y: sr.y });
+      const b = toScreen({ x: sr.x + sr.width, y: sr.y + sr.height });
+      if (sel.length > 1) {
+        ctx.strokeStyle = ACCENT;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y);
+      }
+      if (st.mode === "design" && st.tool === "move") {
+        const hp = handlePoints({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y });
+        for (const k of HANDLES) {
+          const p = hp[k];
+          ctx.fillStyle = "#fff";
+          ctx.strokeStyle = ACCENT;
+          ctx.lineWidth = 1;
+          ctx.fillRect(p.x - 3.5, p.y - 3.5, 7, 7);
+          ctx.strokeRect(p.x - 3.5, p.y - 3.5, 7, 7);
+        }
+      }
+      // Size badge. Hidden while Dev mode is measuring, so it never covers a distance label.
+      const measuring = st.mode === "dev" && !!st.hover && !sel.includes(st.hover);
+      if (!measuring) {
+      const label = `${+sr.width.toFixed(1)} × ${+sr.height.toFixed(1)}`;
+      ctx.font = '500 11px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
+      const tw = ctx.measureText(label).width + 10;
+      const cx = (a.x + b.x) / 2;
+      ctx.fillStyle = st.mode === "dev" ? DEV : ACCENT;
+      ctx.beginPath();
+      ctx.roundRect(cx - tw / 2, b.y + 8, tw, 18, 4);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, cx, b.y + 17);
+      ctx.textAlign = "left";
+      }
+    }
+
+    // Dev mode redlines: distances from the selection to the hovered node.
+    if (st.mode === "dev" && sr && st.hover && !sel.includes(st.hover) && doc.nodes[st.hover]) {
+      drawRedlines(ctx, sr, worldBounds(doc, st.hover), toScreen);
+    }
+
+    // Auto layout padding/gap hints on the selected frame in dev mode.
+    if (st.mode === "dev" && sel.length === 1) {
+      const n = doc.nodes[sel[0]!]!;
+      if (n.layout && !n.rotation) {
+        const o = worldBounds(doc, n.id);
+        const pad = n.layout.padding;
+        ctx.fillStyle = "rgba(242,85,90,0.12)";
+        const s = (x: number, y: number, ww: number, hh: number) => {
+          const p = toScreen({ x, y });
+          const q = toScreen({ x: x + ww, y: y + hh });
+          ctx.fillRect(p.x, p.y, q.x - p.x, q.y - p.y);
+        };
+        s(o.x, o.y, o.width, pad.top);
+        s(o.x, o.y + o.height - pad.bottom, o.width, pad.bottom);
+        s(o.x, o.y + pad.top, pad.left, o.height - pad.top - pad.bottom);
+        s(o.x + o.width - pad.right, o.y + pad.top, pad.right, o.height - pad.top - pad.bottom);
+      }
+    }
+
+    const g = gesture.current;
+    if (st.marquee) {
+      const a = toScreen(st.marquee);
+      const b = toScreen({ x: st.marquee.x + st.marquee.width, y: st.marquee.y + st.marquee.height });
+      ctx.fillStyle = "rgba(76,141,255,0.08)";
+      ctx.strokeStyle = ACCENT;
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y);
+    }
+    if (g?.kind === "create") {
+      const r = normRect(g.start, g.current);
+      const a = toScreen(r);
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 1;
+      if (g.tool === "ellipse") {
+        ctx.beginPath();
+        ctx.ellipse(a.x + (r.width * st.camera.zoom) / 2, a.y + (r.height * st.camera.zoom) / 2, (r.width * st.camera.zoom) / 2, (r.height * st.camera.zoom) / 2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else ctx.strokeRect(a.x + 0.5, a.y + 0.5, r.width * st.camera.zoom, r.height * st.camera.zoom);
+    }
+    onStats?.({ ...stats, ms: performance.now() - t0 });
+  };
+
+  const requestDraw = () => {
+    if (!frameReq.current) frameReq.current = requestAnimationFrame(draw);
+  };
+
+  useEffect(() => editor.subscribe(requestDraw), [editor]);
+  useEffect(() => setImageLoadCallback(requestDraw), []);
+  // Keep the frame bitmap cache in step with the document.
+  useEffect(() => {
+    invalidateFrames(editor.doc, "all");
+    return editor.store.subscribe((e) => invalidateFrames(editor.doc, e.source === "replace" ? "all" : e.nodeIds));
+  }, [editor]);
+  useEffect(() => {
+    // Fonts arriving late change text metrics: re-measure and redraw.
+    document.fonts?.ready.then(() => {
+      editor.store.relayoutAll();
+      requestDraw();
+    });
+  }, [editor]);
+
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current!;
+    const canvas = canvasRef.current!;
+    let fitted = false;
+    const ro = new ResizeObserver(() => {
+      const dpr = window.devicePixelRatio || 1;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      size.current = { w, h, dpr };
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      // First real size: frame the content.
+      if (!fitted && w > 0 && h > 0) {
+        fitted = true;
+        editor.zoomToFit(w, h);
+      }
+      draw();
+    });
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [editor]);
+
+  // ---------- input helpers
+
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = canvasRef.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  const handleAt = (sx: number, sy: number): Handle | null => {
+    const st = editor.state;
+    if (st.mode !== "design" || st.tool !== "move") return null;
+    const sr = selectionRect(editor, st.selection);
+    if (!sr) return null;
+    const a = editor.pageToScreen(sr.x, sr.y);
+    const b = editor.pageToScreen(sr.x + sr.width, sr.y + sr.height);
+    const hp = handlePoints({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y });
+    for (const k of HANDLES) if (Math.abs(hp[k].x - sx) <= 6 && Math.abs(hp[k].y - sy) <= 6) return k;
+    return null;
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    const canvas = canvasRef.current!;
+    canvas.focus({ preventScroll: true });
+    canvas.setPointerCapture(e.pointerId);
+    const s = local(e);
+    const p = editor.screenToPage(s.x, s.y);
+    const st = editor.state;
+    if (st.editingTextId) editor.set({ editingTextId: null });
+
+    if (e.button === 1 || spaceDown.current || st.tool === "hand") {
+      gesture.current = { kind: "pan", lastX: e.clientX, lastY: e.clientY };
+      setCursor("grabbing");
+      return;
+    }
+    if (e.button !== 0) return;
+
+    if (st.tool === "frame" || st.tool === "rectangle" || st.tool === "ellipse" || st.tool === "text") {
+      gesture.current = { kind: "create", tool: st.tool, start: p, current: p };
+      return;
+    }
+
+    const handle = handleAt(s.x, s.y);
+    if (handle) {
+      const ids = editor.topLevelSelection();
+      const bounds = selectionRect(editor, ids)!;
+      gesture.current = {
+        kind: "resize",
+        handle,
+        start: p,
+        bounds,
+        key: `resize-${++gestureSeq}`,
+        items: ids.map((id) => {
+          const n = editor.doc.nodes[id]!;
+          const parent = editor.doc.nodes[n.parentId!]!;
+          const origin = parent.type === "page" ? { x: 0, y: 0 } : (() => { const b = worldMatrix(editor.doc, parent.id); return { x: b[4], y: b[5] }; })();
+          return { id, page: worldBounds(editor.doc, id), origin, node: structuredClone(n) };
+        }),
+      };
+      return;
+    }
+
+    const path = hitTestPath(editor.doc, st.pageId, p);
+    const picked = pickSelection(editor.doc, path, e.ctrlKey || e.metaKey);
+    if (!picked) {
+      if (!e.shiftKey) editor.select([]);
+      gesture.current = { kind: "marquee", start: p, additive: e.shiftKey ? st.selection : [] };
+      return;
+    }
+    // If a selected ancestor-sibling path was clicked, keep the existing selection for dragging.
+    let target = picked;
+    const selectedInPath = path.find((id) => st.selection.includes(id));
+    if (selectedInPath && !e.shiftKey && !(e.ctrlKey || e.metaKey)) target = selectedInPath;
+    if (e.shiftKey) editor.toggleSelect(target);
+    else if (!st.selection.includes(target)) editor.select([target]);
+
+    const ids = editor.topLevelSelection();
+    if (ids.length === 1) {
+      const n = editor.doc.nodes[ids[0]!]!;
+      const parent = editor.doc.nodes[n.parentId!]!;
+      if (parent.layout && n.positioning !== "absolute") {
+        gesture.current = { kind: "reorder", id: n.id, key: `reorder-${++gestureSeq}` };
+        return;
+      }
+    }
+    gesture.current = { kind: "move", start: p, key: `move-${++gestureSeq}`, moved: false, items: ids.filter((id) => !n_locked(editor, id)).map((id) => ({ id, x: editor.doc.nodes[id]!.x, y: editor.doc.nodes[id]!.y })) };
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const s = local(e);
+    const p = editor.screenToPage(s.x, s.y);
+    const g = gesture.current;
+    const st = editor.state;
+    if (!g) {
+      if (spaceDown.current || st.tool === "hand") return setCursor("grab");
+      const h = handleAt(s.x, s.y);
+      setCursor(h ? HANDLE_CURSOR[h] : st.tool === "move" ? "default" : "crosshair");
+      const path = hitTestPath(editor.doc, st.pageId, p);
+      const hov = st.mode === "dev" ? (path.at(-1) ?? null) : pickSelection(editor.doc, path, e.ctrlKey || e.metaKey);
+      if (hov !== st.hover) editor.set({ hover: hov });
+      return;
+    }
+    switch (g.kind) {
+      case "pan":
+        editor.panBy(e.clientX - g.lastX, e.clientY - g.lastY);
+        g.lastX = e.clientX;
+        g.lastY = e.clientY;
+        break;
+      case "marquee": {
+        const r = normRect(g.start, p);
+        const hits = nodesInRect(editor.doc, st.pageId, r);
+        editor.set({ marquee: r, selection: [...new Set([...g.additive, ...hits])] });
+        break;
+      }
+      case "create":
+        g.current = e.shiftKey ? squareFrom(g.start, p) : p;
+        requestDraw();
+        break;
+      case "move": {
+        const dx = Math.round(p.x - g.start.x);
+        const dy = Math.round(p.y - g.start.y);
+        if (!g.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+        g.moved = true;
+        const lockAxis = e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? "y" : "x") : null;
+        editor.updateNodes("Move", g.items.map((i) => i.id), (n) => {
+          const it = g.items.find((i) => i.id === n.id)!;
+          return { x: it.x + (lockAxis === "x" ? 0 : dx), y: it.y + (lockAxis === "y" ? 0 : dy) };
+        }, g.key);
+        break;
+      }
+      case "reorder": {
+        const n = editor.doc.nodes[g.id]!;
+        const parent = editor.doc.nodes[n.parentId!]!;
+        const horizontal = parent.layout!.direction === "horizontal";
+        // The move op removes the node first, so the target index counts the other siblings before the pointer.
+        const siblings = parent.children.filter((c) => c !== g.id);
+        let target = 0;
+        for (const c of siblings) {
+          const b = worldBounds(editor.doc, c);
+          const mid = horizontal ? b.x + b.width / 2 : b.y + b.height / 2;
+          if ((horizontal ? p.x : p.y) > mid) target++;
+        }
+        if (target !== parent.children.indexOf(g.id)) editor.transact("Reorder", [{ op: "move", id: g.id, parentId: parent.id, index: target }], g.key);
+        break;
+      }
+      case "resize":
+        applyResize(editor, g, p, e.shiftKey);
+        break;
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    gesture.current = null;
+    canvasRef.current?.releasePointerCapture(e.pointerId);
+    const st = editor.state;
+    if (!g) return;
+    if (g.kind === "pan") setCursor(spaceDown.current || st.tool === "hand" ? "grab" : "default");
+    if (g.kind === "marquee") editor.set({ marquee: null });
+    if (g.kind === "create") {
+      let r = normRect(g.start, g.current);
+      const click = r.width < 3 && r.height < 3;
+      if (g.tool === "text") {
+        const id = editor.createShape("text", { x: g.start.x, y: g.start.y, width: click ? 10 : r.width, height: 20 }, { characters: "", textAutoResize: click ? "width-and-height" : "height" });
+        editor.set({ tool: "move", selection: [id], editingTextId: id });
+        return;
+      }
+      if (click) r = { x: g.start.x - (g.tool === "frame" ? 0 : 50), y: g.start.y - (g.tool === "frame" ? 0 : 50), width: g.tool === "frame" ? 375 : 100, height: g.tool === "frame" ? 812 : 100 };
+      const id = editor.createShape(g.tool, r);
+      editor.set({ tool: "move", selection: [id] });
+    }
+    if (g.kind === "move" && g.moved) {
+      tryReparent(editor, g.items.map((i) => i.id), editor.screenToPage(local(e).x, local(e).y), g.key);
+      editor.store.breakMerge();
+    }
+    if (g.kind === "resize" || g.kind === "reorder") editor.store.breakMerge();
+  };
+
+  const onDoubleClick = (e: React.MouseEvent) => {
+    const s = local(e);
+    const p = editor.screenToPage(s.x, s.y);
+    const st = editor.state;
+    const path = hitTestPath(editor.doc, st.pageId, p);
+    if (!path.length) return;
+    const sel = st.selection[0];
+    const deepest = path.at(-1)!;
+    if (editor.doc.nodes[deepest]!.type === "text" && (sel === deepest || path.indexOf(sel ?? "") >= 0 || !sel)) {
+      editor.set({ selection: [deepest], editingTextId: deepest });
+      return;
+    }
+    // Step one level deeper than the current selection.
+    const i = sel ? path.indexOf(sel) : -1;
+    const next = path[Math.min(path.length - 1, i + 1)]!;
+    editor.select([next]);
+    if (editor.doc.nodes[next]!.type === "text") editor.set({ editingTextId: next });
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const s = local(e);
+    if (e.ctrlKey || e.metaKey) {
+      const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025));
+      editor.zoomAt(s.x, s.y, factor);
+    } else {
+      const k = e.deltaMode === 1 ? 16 : 1;
+      editor.panBy(-(e.shiftKey ? e.deltaY : e.deltaX) * k, -(e.shiftKey ? 0 : e.deltaY) * k);
+    }
+  };
+
+  useEffect(() => {
+    const c = canvasRef.current!;
+    c.addEventListener("wheel", onWheel, { passive: false });
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !isTyping(e)) {
+        spaceDown.current = true;
+        if (!gesture.current) setCursor("grab");
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space") {
+        spaceDown.current = false;
+        if (!gesture.current) setCursor("default");
+      }
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      c.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, [editor]);
+
+  return (
+    <div ref={wrapRef} className="canvas-wrap" data-testid="canvas">
+      <canvas
+        ref={canvasRef}
+        style={{ cursor }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={() => editor.state.hover && !gesture.current && editor.set({ hover: null })}
+        onDoubleClick={onDoubleClick}
+        aria-label="Design canvas"
+        role="application"
+        tabIndex={0}
+      />
+      {state.editingTextId && editor.doc.nodes[state.editingTextId] && <TextEditor editor={editor} id={state.editingTextId} />}
+    </div>
+  );
+}
+
+function n_locked(editor: Editor, id: NodeId) {
+  return editor.doc.nodes[id]?.locked;
+}
+
+export function isTyping(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+}
+
+function normRect(a: { x: number; y: number }, b: { x: number; y: number }): Rect {
+  return { x: Math.round(Math.min(a.x, b.x)), y: Math.round(Math.min(a.y, b.y)), width: Math.round(Math.abs(b.x - a.x)), height: Math.round(Math.abs(b.y - a.y)) };
+}
+function squareFrom(a: { x: number; y: number }, b: { x: number; y: number }) {
+  const d = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  return { x: a.x + Math.sign(b.x - a.x || 1) * d, y: a.y + Math.sign(b.y - a.y || 1) * d };
+}
+
+function applyResize(editor: Editor, g: Extract<Gesture, { kind: "resize" }>, p: { x: number; y: number }, keepRatio: boolean) {
+  const b = g.bounds;
+  let x1 = b.x,
+    y1 = b.y,
+    x2 = b.x + b.width,
+    y2 = b.y + b.height;
+  const dx = p.x - g.start.x,
+    dy = p.y - g.start.y;
+  if (g.handle.includes("w")) x1 += dx;
+  if (g.handle.includes("e")) x2 += dx;
+  if (g.handle.includes("n")) y1 += dy;
+  if (g.handle.includes("s")) y2 += dy;
+  let nb = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.max(1, Math.abs(x2 - x1)), height: Math.max(1, Math.abs(y2 - y1)) };
+  if (keepRatio && b.width && b.height) {
+    const ratio = b.width / b.height;
+    if (g.handle === "n" || g.handle === "s") nb.width = nb.height * ratio;
+    else if (g.handle === "e" || g.handle === "w") nb.height = nb.width / ratio;
+    else if (nb.width / nb.height > ratio) nb.height = nb.width / ratio;
+    else nb.width = nb.height * ratio;
+    if (g.handle.includes("w")) nb.x = b.x + b.width - nb.width;
+    if (g.handle.includes("n")) nb.y = b.y + b.height - nb.height;
+  }
+  nb = { x: Math.round(nb.x), y: Math.round(nb.y), width: Math.round(nb.width), height: Math.round(nb.height) };
+  const sx = nb.width / Math.max(1, b.width);
+  const sy = nb.height / Math.max(1, b.height);
+  editor.updateNodes("Resize", g.items.map((i) => i.id), (n) => {
+    const it = g.items.find((i) => i.id === n.id)!;
+    const px = nb.x + (it.page.x - b.x) * sx;
+    const py = nb.y + (it.page.y - b.y) * sy;
+    const patch: Partial<ViewportNode> = {
+      x: Math.round(px - it.origin.x),
+      y: Math.round(py - it.origin.y),
+      width: Math.max(1, Math.round(it.node.width * sx)),
+      height: Math.max(1, Math.round(it.node.height * sy)),
+    };
+    if (it.node.horizontalSizing === "hug" && sx !== 1) patch.horizontalSizing = "fixed";
+    if (it.node.verticalSizing === "hug" && sy !== 1) patch.verticalSizing = "fixed";
+    if (it.node.type === "text") {
+      if (it.node.textAutoResize === "width-and-height" && sx !== 1) patch.textAutoResize = "height";
+      if (sy !== 1 && sx === 1) patch.textAutoResize = "none";
+    }
+    return patch;
+  }, g.key);
+}
+
+/** Drop a single moved node into the frame under the pointer, keeping its page position. */
+function tryReparent(editor: Editor, ids: NodeId[], pointer: { x: number; y: number }, key: string) {
+  if (ids.length !== 1) return;
+  const id = ids[0]!;
+  const n = editor.doc.nodes[id]!;
+  let target = editor.containerAt(pointer);
+  // Never into itself or its own descendants.
+  let cur: string | null = target;
+  while (cur) {
+    if (cur === id) {
+      target = n.parentId!;
+      break;
+    }
+    cur = editor.doc.nodes[cur]?.parentId ?? null;
+  }
+  if (target === n.parentId || editor.doc.nodes[target]?.layout) return;
+  const pb = worldBounds(editor.doc, id);
+  const local = editor.toLocal(target, { x: pb.x, y: pb.y });
+  editor.transact("Move into frame", [
+    { op: "move", id, parentId: target },
+    { op: "update", id, set: { x: Math.round(local.x), y: Math.round(local.y) } },
+  ], key);
+}
+
+function drawRedlines(ctx: CanvasRenderingContext2D, a: Rect, b: Rect, toScreen: (p: { x: number; y: number }) => { x: number; y: number }) {
+  ctx.strokeStyle = DEV;
+  ctx.fillStyle = DEV;
+  ctx.lineWidth = 1;
+  const label = (v: number, x: number, y: number) => {
+    const t = String(Math.round(v * 100) / 100);
+    ctx.font = '600 11px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
+    const w = ctx.measureText(t).width + 8;
+    ctx.fillStyle = DEV;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 9, w, 18, 4);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(t, x, y);
+    ctx.textAlign = "left";
+  };
+  const line = (x1: number, y1: number, x2: number, y2: number, v: number) => {
+    const p = toScreen({ x: x1, y: y1 });
+    const q = toScreen({ x: x2, y: y2 });
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.stroke();
+    label(v, (p.x + q.x) / 2, (p.y + q.y) / 2);
+  };
+  const inside = b.x <= a.x && b.y <= a.y && b.x + b.width >= a.x + a.width && b.y + b.height >= a.y + a.height;
+  const cy = a.y + a.height / 2;
+  const cx = a.x + a.width / 2;
+  if (inside) {
+    // Selection inside hovered container: distances to each edge.
+    line(b.x, cy, a.x, cy, a.x - b.x);
+    line(a.x + a.width, cy, b.x + b.width, cy, b.x + b.width - a.x - a.width);
+    line(cx, b.y, cx, a.y, a.y - b.y);
+    line(cx, a.y + a.height, cx, b.y + b.height, b.y + b.height - a.y - a.height);
+    return;
+  }
+  if (b.x >= a.x + a.width) line(a.x + a.width, cy, b.x, cy, b.x - a.x - a.width);
+  else if (b.x + b.width <= a.x) line(b.x + b.width, cy, a.x, cy, a.x - b.x - b.width);
+  if (b.y >= a.y + a.height) line(cx, a.y + a.height, cx, b.y, b.y - a.y - a.height);
+  else if (b.y + b.height <= a.y) line(cx, b.y + b.height, cx, a.y, a.y - b.y - b.height);
+}
+
+function TextEditor({ editor, id }: { editor: Editor; id: NodeId }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const key = useRef(`text-${++gestureSeq}`);
+  const n = editor.doc.nodes[id]!;
+  const st = editor.state;
+  const m = worldMatrix(editor.doc, id);
+  const p = editor.pageToScreen(m[4], m[5]);
+  const z = st.camera.zoom;
+  const s = n.textStyle!;
+  const fill = n.fills.find((f) => f.type === "solid");
+  const color = fill && fill.type === "solid" ? `rgba(${fill.color.r * 255},${fill.color.g * 255},${fill.color.b * 255},${fill.color.a})` : "#000";
+
+  useEffect(() => {
+    const t = ref.current!;
+    t.focus();
+    t.select();
+  }, [id]);
+
+  return (
+    <textarea
+      ref={ref}
+      className="text-editor"
+      spellCheck={false}
+      value={n.characters ?? ""}
+      onChange={(e) => editor.updateNodes("Edit text", [id], { characters: e.target.value }, key.current)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          editor.set({ editingTextId: null });
+        }
+        e.stopPropagation();
+      }}
+      onBlur={() => editor.state.editingTextId === id && editor.set({ editingTextId: null })}
+      style={{
+        left: p.x,
+        top: p.y,
+        width: n.textAutoResize === "width-and-height" ? Math.max(20, n.width * z + 24) : n.width * z,
+        height: Math.max(n.height, 20) * z,
+        font: fontString(n).replace(`${s.fontSize}px`, `${s.fontSize * z}px`),
+        lineHeight: `${(s.lineHeight === "auto" ? s.fontSize * 1.2 : s.lineHeight) * z}px`,
+        letterSpacing: `${s.letterSpacing * z}px`,
+        textAlign: s.textAlign,
+        color,
+        transform: n.rotation ? `rotate(${n.rotation}deg)` : undefined,
+        transformOrigin: "top left",
+      }}
+    />
+  );
+}

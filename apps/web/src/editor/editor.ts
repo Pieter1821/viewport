@@ -1,0 +1,345 @@
+import {
+  createNode,
+  DocumentStore,
+  newId,
+  subtreeIds,
+  worldBounds,
+  worldMatrix,
+  invert,
+  apply,
+  type NodeId,
+  type NodePatch,
+  type NodeType,
+  type Op,
+  type Rect,
+  type ViewportDocument,
+  type ViewportNode,
+} from "@viewport/engine";
+
+export type Tool = "move" | "hand" | "frame" | "rectangle" | "ellipse" | "text";
+export type Mode = "design" | "dev";
+
+export interface Camera {
+  /** Screen = (page - offset) * zoom. offset is the page point at the top-left of the view. */
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface EditorState {
+  pageId: NodeId;
+  selection: NodeId[];
+  hover: NodeId | null;
+  tool: Tool;
+  mode: Mode;
+  camera: Camera;
+  editingTextId: NodeId | null;
+  marquee: Rect | null;
+}
+
+type Listener = () => void;
+
+export const MIN_ZOOM = 0.02;
+export const MAX_ZOOM = 64;
+
+/**
+ * Editor state and commands. The document lives in the engine store; this
+ * class only adds UI state (selection, tool, camera) and user-level commands
+ * built from engine ops. React subscribes; the canvas redraws on change.
+ */
+export class Editor {
+  readonly store: DocumentStore;
+  private _state: EditorState;
+  private listeners = new Set<Listener>();
+  /** Listeners that skip camera, hover and marquee changes (panels). */
+  private uiListeners = new Set<Listener>();
+  /** Bumps on any document or editor change. */
+  revision = 0;
+
+  constructor(store: DocumentStore) {
+    this.store = store;
+    this._state = {
+      pageId: store.doc.pageIds[0]!,
+      selection: [],
+      hover: null,
+      tool: "move",
+      mode: "design",
+      camera: { x: -80, y: -80, zoom: 1 },
+      editingTextId: null,
+      marquee: null,
+    };
+    store.subscribe((e) => {
+      // Drop selection of deleted nodes and fix the page if it disappeared.
+      const doc = store.doc;
+      const sel = this._state.selection.filter((id) => doc.nodes[id]);
+      const pageId = doc.nodes[this._state.pageId] ? this._state.pageId : doc.pageIds[0]!;
+      if (e.source === "replace") this._state = { ...this._state, pageId: doc.pageIds[0]!, selection: [], hover: null, editingTextId: null };
+      else if (sel.length !== this._state.selection.length || pageId !== this._state.pageId) this._state = { ...this._state, selection: sel, pageId };
+      this.notify();
+    });
+  }
+
+  get state(): EditorState {
+    return this._state;
+  }
+  get doc(): Readonly<ViewportDocument> {
+    return this.store.doc;
+  }
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  subscribeUi(fn: Listener): () => void {
+    this.uiListeners.add(fn);
+    return () => this.uiListeners.delete(fn);
+  }
+  /** Bumps only for changes panels care about (not camera, hover or marquee). */
+  uiRevision = 0;
+  private notify(viewOnly = false) {
+    this.revision++;
+    if (!viewOnly) {
+      this.uiRevision++;
+      for (const fn of this.uiListeners) fn();
+    }
+    for (const fn of this.listeners) fn();
+  }
+  set(patch: Partial<EditorState>) {
+    const prevEditing = this._state.editingTextId;
+    this._state = { ...this._state, ...patch };
+    // Leaving text editing removes a text layer that was left empty.
+    if (prevEditing && this._state.editingTextId !== prevEditing) {
+      const n = this.store.doc.nodes[prevEditing];
+      this.store.breakMerge();
+      if (n && n.type === "text" && !(n.characters ?? "").trim()) {
+        this.store.transact("Remove empty text", [{ op: "delete", id: prevEditing }]);
+        return;
+      }
+    }
+    const keys = Object.keys(patch);
+    this.notify(keys.length > 0 && keys.every((k) => k === "camera" || k === "hover" || k === "marquee"));
+  }
+
+  // ---------- camera
+
+  screenToPage(sx: number, sy: number) {
+    const c = this._state.camera;
+    return { x: sx / c.zoom + c.x, y: sy / c.zoom + c.y };
+  }
+  pageToScreen(px: number, py: number) {
+    const c = this._state.camera;
+    return { x: (px - c.x) * c.zoom, y: (py - c.y) * c.zoom };
+  }
+  zoomAt(sx: number, sy: number, factor: number) {
+    const c = this._state.camera;
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, c.zoom * factor));
+    const p = this.screenToPage(sx, sy);
+    this.set({ camera: { zoom, x: p.x - sx / zoom, y: p.y - sy / zoom } });
+  }
+  panBy(dx: number, dy: number) {
+    const c = this._state.camera;
+    this.set({ camera: { ...c, x: c.x - dx / c.zoom, y: c.y - dy / c.zoom } });
+  }
+  zoomToFit(viewW: number, viewH: number, ids?: NodeId[]) {
+    const page = this.doc.nodes[this._state.pageId]!;
+    const targets = ids?.length ? ids : page.children;
+    if (!targets.length) return this.set({ camera: { x: -viewW / 2, y: -viewH / 2, zoom: 1 } });
+    const rects = targets.map((id) => worldBounds(this.doc, id));
+    const minX = Math.min(...rects.map((r) => r.x));
+    const minY = Math.min(...rects.map((r) => r.y));
+    const maxX = Math.max(...rects.map((r) => r.x + r.width));
+    const maxY = Math.max(...rects.map((r) => r.y + r.height));
+    const pad = 64;
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((viewW - pad * 2) / Math.max(1, maxX - minX), (viewH - pad * 2) / Math.max(1, maxY - minY), 4)));
+    this.set({ camera: { zoom, x: (minX + maxX) / 2 - viewW / 2 / zoom, y: (minY + maxY) / 2 - viewH / 2 / zoom } });
+  }
+
+  // ---------- selection
+
+  select(ids: NodeId[]) {
+    this.set({ selection: ids, editingTextId: null });
+  }
+  toggleSelect(id: NodeId) {
+    const s = this._state.selection;
+    this.select(s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
+  }
+  selectedNodes(): ViewportNode[] {
+    return this._state.selection.map((id) => this.doc.nodes[id]!).filter(Boolean);
+  }
+
+  // ---------- document commands
+
+  transact(label: string, ops: Op[], mergeKey?: string) {
+    return this.store.transact(label, ops, { mergeKey });
+  }
+
+  updateNodes(label: string, ids: NodeId[], patch: NodePatch | ((n: ViewportNode) => NodePatch), mergeKey?: string) {
+    const ops: Op[] = ids.map((id) => ({ op: "update", id, set: typeof patch === "function" ? patch(this.doc.nodes[id]!) : patch }));
+    return this.transact(label, ops, mergeKey);
+  }
+
+  /** The container a new node should go into at a page point: the deepest frame under it, else the page. */
+  containerAt(p: { x: number; y: number }): NodeId {
+    const doc = this.doc;
+    let best: NodeId = this._state.pageId;
+    const visit = (id: NodeId) => {
+      for (let i = doc.nodes[id]!.children.length - 1; i >= 0; i--) {
+        const c = doc.nodes[id]!.children[i]!;
+        const n = doc.nodes[c]!;
+        if (n.type !== "frame" || !n.visible) continue;
+        const local = apply(invert(worldMatrix(doc, c)), p);
+        if (local.x >= 0 && local.y >= 0 && local.x <= n.width && local.y <= n.height) {
+          best = c;
+          visit(c);
+          return;
+        }
+      }
+    };
+    visit(this._state.pageId);
+    return best;
+  }
+
+  /** Convert a page point into a container's local coordinates. */
+  toLocal(containerId: NodeId, p: { x: number; y: number }) {
+    if (this.doc.nodes[containerId]!.type === "page") return p;
+    return apply(invert(worldMatrix(this.doc, containerId)), p);
+  }
+
+  createShape(type: NodeType, rect: Rect, extra: Partial<ViewportNode> = {}): NodeId {
+    const parentId = type === "frame" ? this.containerAt({ x: rect.x, y: rect.y }) : this.containerAt({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
+    const local = this.toLocal(parentId, rect);
+    const count = Object.values(this.doc.nodes).filter((n) => n.type === type).length + 1;
+    const name = { frame: "Frame", rectangle: "Rectangle", ellipse: "Ellipse", text: "Text", group: "Group", vector: "Vector", image: "Image", page: "Page" }[type];
+    const node = createNode(type, { parentId, name: `${name} ${count}`, x: Math.round(local.x), y: Math.round(local.y), width: Math.round(rect.width), height: Math.round(rect.height), ...extra });
+    this.transact(`Add ${name.toLowerCase()}`, [{ op: "create", node }]);
+    return node.id;
+  }
+
+  deleteSelection() {
+    const ids = this.topLevelSelection();
+    if (!ids.length) return;
+    this.transact("Delete", ids.map((id) => ({ op: "delete", id })));
+    this.select([]);
+  }
+
+  /** Selection without nodes whose ancestor is also selected. */
+  topLevelSelection(): NodeId[] {
+    const sel = new Set(this._state.selection);
+    return this._state.selection.filter((id) => {
+      let cur = this.doc.nodes[id];
+      while (cur && cur.parentId) {
+        if (sel.has(cur.parentId)) return false;
+        cur = this.doc.nodes[cur.parentId];
+      }
+      return !!this.doc.nodes[id] && this.doc.nodes[id]!.type !== "page";
+    });
+  }
+
+  duplicateSelection() {
+    const ids = this.topLevelSelection();
+    if (!ids.length) return;
+    const ops: Op[] = [];
+    const newSel: NodeId[] = [];
+    for (const id of ids) {
+      const map = new Map<NodeId, NodeId>();
+      for (const sid of subtreeIds(this.doc as ViewportDocument, id)) map.set(sid, newId("n_"));
+      for (const sid of subtreeIds(this.doc as ViewportDocument, id)) {
+        const n = this.doc.nodes[sid]!;
+        const copy: ViewportNode = { ...structuredClone(n), id: map.get(sid)!, parentId: sid === id ? n.parentId : map.get(n.parentId!)!, children: [] };
+        if (sid === id) {
+          const parent = this.doc.nodes[n.parentId!]!;
+          if (!parent.layout) {
+            copy.x += 16;
+            copy.y += 16;
+          }
+          copy.name = `${n.name} copy`;
+          ops.push({ op: "create", node: copy, index: parent.children.indexOf(id) + 1 });
+        } else ops.push({ op: "create", node: copy });
+      }
+      newSel.push(map.get(id)!);
+    }
+    this.transact("Duplicate", ops);
+    this.select(newSel);
+  }
+
+  nudge(dx: number, dy: number) {
+    const ids = this.topLevelSelection().filter((id) => !this.doc.nodes[this.doc.nodes[id]!.parentId!]?.layout);
+    if (ids.length) this.updateNodes("Nudge", ids, (n) => ({ x: n.x + dx, y: n.y + dy }), "nudge");
+  }
+
+  /** Reorder within the parent: +1 forward, -1 backward, Infinity to front, -Infinity to back. */
+  reorder(delta: number) {
+    const ops: Op[] = [];
+    for (const id of this.topLevelSelection()) {
+      const n = this.doc.nodes[id]!;
+      const siblings = this.doc.nodes[n.parentId!]!.children;
+      const i = siblings.indexOf(id);
+      const target = delta === Infinity ? siblings.length - 1 : delta === -Infinity ? 0 : Math.max(0, Math.min(siblings.length - 1, i + delta));
+      if (target !== i) ops.push({ op: "move", id, parentId: n.parentId!, index: target });
+    }
+    if (ops.length) this.transact("Reorder", ops);
+  }
+
+  /** Wrap the selection in an auto layout frame (Shift+A). */
+  addAutoLayout() {
+    const sel = this.topLevelSelection();
+    if (sel.length === 1 && this.doc.nodes[sel[0]!]!.type === "frame") {
+      const f = this.doc.nodes[sel[0]!]!;
+      if (f.layout) return;
+      this.updateNodes("Add auto layout", [f.id], {
+        layout: { direction: "vertical", gap: 8, padding: { top: 16, right: 16, bottom: 16, left: 16 }, primaryAlign: "start", counterAlign: "start" },
+        horizontalSizing: "hug",
+        verticalSizing: "hug",
+      });
+      return;
+    }
+    if (!sel.length) return;
+    const parentId = this.doc.nodes[sel[0]!]!.parentId!;
+    if (sel.some((id) => this.doc.nodes[id]!.parentId !== parentId)) return;
+    const rects = sel.map((id) => this.doc.nodes[id]!);
+    const minX = Math.min(...rects.map((r) => r.x));
+    const minY = Math.min(...rects.map((r) => r.y));
+    const horizontal = Math.max(...rects.map((r) => r.x + r.width)) - minX > Math.max(...rects.map((r) => r.y + r.height)) - minY;
+    const ordered = [...sel].sort((a, b) => (horizontal ? this.doc.nodes[a]!.x - this.doc.nodes[b]!.x : this.doc.nodes[a]!.y - this.doc.nodes[b]!.y));
+    const frame = createNode("frame", {
+      parentId,
+      name: "Auto layout",
+      x: minX,
+      y: minY,
+      fills: [],
+      layout: { direction: horizontal ? "horizontal" : "vertical", gap: 8, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "start" },
+      horizontalSizing: "hug",
+      verticalSizing: "hug",
+    });
+    const index = Math.min(...sel.map((id) => this.doc.nodes[parentId]!.children.indexOf(id)));
+    this.transact("Add auto layout", [{ op: "create", node: frame, index }, ...ordered.map((id) => ({ op: "move" as const, id, parentId: frame.id }))]);
+    this.select([frame.id]);
+  }
+
+  groupSelection() {
+    const sel = this.topLevelSelection();
+    if (sel.length < 1) return;
+    const parentId = this.doc.nodes[sel[0]!]!.parentId!;
+    if (sel.some((id) => this.doc.nodes[id]!.parentId !== parentId) || this.doc.nodes[parentId]!.layout) return;
+    const nodes = sel.map((id) => this.doc.nodes[id]!);
+    const minX = Math.min(...nodes.map((n) => n.x));
+    const minY = Math.min(...nodes.map((n) => n.y));
+    const maxX = Math.max(...nodes.map((n) => n.x + n.width));
+    const maxY = Math.max(...nodes.map((n) => n.y + n.height));
+    const group = createNode("group", { parentId, x: minX, y: minY, width: maxX - minX, height: maxY - minY });
+    const index = Math.max(...sel.map((id) => this.doc.nodes[parentId]!.children.indexOf(id)));
+    const ops: Op[] = [{ op: "create", node: group, index: index + 1 }];
+    for (const id of sel) {
+      ops.push({ op: "move", id, parentId: group.id });
+      ops.push({ op: "update", id, set: { x: this.doc.nodes[id]!.x - minX, y: this.doc.nodes[id]!.y - minY } });
+    }
+    this.transact("Group", ops);
+    this.select([group.id]);
+  }
+
+  addPage() {
+    const page = createNode("page", { parentId: null, name: `Page ${this.doc.pageIds.length + 1}` });
+    this.transact("Add page", [{ op: "create", node: page }]);
+    this.set({ pageId: page.id, selection: [] });
+  }
+}

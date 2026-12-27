@@ -1,0 +1,461 @@
+import {
+  flattenTokens,
+  hexToColor,
+  setToken,
+  type AutoLayout,
+  type Color,
+  type Effect,
+  type NodeId,
+  type Op,
+  type Paint,
+  type Sizing,
+  type ViewportNode,
+} from "@viewport/engine";
+import type { Editor } from "../editor/editor";
+import { useRevision } from "../editor/hooks";
+import { ColorField, IconButton, NumberField, Section, Segmented, Select } from "./controls";
+
+/** The shared value of a field across the selection, or null when mixed. */
+function common<T>(nodes: ViewportNode[], get: (n: ViewportNode) => T): T | null {
+  if (!nodes.length) return null;
+  const first = get(nodes[0]!);
+  return nodes.every((n) => JSON.stringify(get(n)) === JSON.stringify(first)) ? first : null;
+}
+
+let liveSeq = 0;
+/** Live edits (scrubbing, colour dragging) merge into one undo step until committed. */
+function useCommit(editor: Editor) {
+  return (label: string, ids: NodeId[], patch: Partial<ViewportNode> | ((n: ViewportNode) => Partial<ViewportNode>), live?: boolean) => {
+    const key = `panel-${label}-${liveSeq}`;
+    editor.updateNodes(label, ids, patch, key);
+    if (!live) {
+      editor.store.breakMerge();
+      liveSeq++;
+    }
+  };
+}
+
+const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => ({ value: String(w), label: { 100: "Thin", 200: "Extra Light", 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra Bold", 900: "Black" }[w]! }));
+const FONTS = ["Inter", "Segoe UI", "Arial", "Georgia", "Roboto", "Helvetica Neue", "system-ui", "ui-monospace"];
+
+export function DesignPanel({ editor }: { editor: Editor }) {
+  useRevision(editor);
+  const nodes = editor.selectedNodes();
+  const commit = useCommit(editor);
+  if (!nodes.length) return <DocumentPanel editor={editor} />;
+  const ids = nodes.map((n) => n.id);
+  const single = nodes.length === 1 ? nodes[0]! : null;
+  const parent = single?.parentId ? editor.doc.nodes[single.parentId] : undefined;
+  const inFlow = !!parent?.layout && single?.positioning !== "absolute";
+  const frames = nodes.filter((n) => n.type === "frame");
+  const texts = nodes.filter((n) => n.type === "text");
+  const shapes = nodes.filter((n) => n.type !== "group" && n.type !== "page");
+
+  return (
+    <div className="panel-scroll">
+      <div className="selection-head">
+        <span className="sel-type">{single ? single.type : `${nodes.length} layers`}</span>
+        {single && (
+          <input
+            className="sel-name"
+            value={single.name}
+            aria-label="Layer name"
+            onChange={(e) => commit("Rename", ids, { name: e.target.value }, true)}
+            onBlur={() => editor.store.breakMerge()}
+          />
+        )}
+      </div>
+
+      {single && parent?.layout && (
+        <Section title="Auto layout child">
+          <div className="row">
+            <Segmented
+              label="Positioning"
+              value={single.positioning ?? "auto"}
+              options={[
+                { value: "auto", label: "In flow" },
+                { value: "absolute", label: "Absolute" },
+              ]}
+              onChange={(v) => commit("Positioning", ids, { positioning: v })}
+            />
+          </div>
+        </Section>
+      )}
+
+      <Section title="Position and size">
+        <div className="grid2">
+          <NumberField label="X" value={inFlow ? null : common(nodes, (n) => n.x)} onChange={(v, live) => commit("Move", ids, { x: v }, live)} />
+          <NumberField label="Y" value={inFlow ? null : common(nodes, (n) => n.y)} onChange={(v, live) => commit("Move", ids, { y: v }, live)} />
+          <NumberField
+            label="W"
+            min={1}
+            value={common(nodes, (n) => n.width)}
+            onChange={(v, live) =>
+              commit("Resize", ids, (n) => ({ width: v, ...(n.horizontalSizing === "hug" ? { horizontalSizing: "fixed" as const } : {}), ...(n.type === "text" && n.textAutoResize === "width-and-height" ? { textAutoResize: "height" as const } : {}) }), live)
+            }
+          />
+          <NumberField
+            label="H"
+            min={1}
+            value={common(nodes, (n) => n.height)}
+            onChange={(v, live) => commit("Resize", ids, (n) => ({ height: v, ...(n.verticalSizing === "hug" ? { verticalSizing: "fixed" as const } : {}), ...(n.type === "text" ? { textAutoResize: "none" as const } : {}) }), live)}
+          />
+          <NumberField label="↻" value={common(nodes, (n) => n.rotation)} suffix="°" onChange={(v, live) => commit("Rotate", ids, { rotation: ((v % 360) + 360) % 360 }, live)} title="Rotation" />
+        </div>
+        {(frames.length > 0 || texts.length > 0 || inFlow) && (
+          <div className="grid2">
+            <Select<Sizing>
+              label="Width"
+              value={common(nodes, (n) => n.horizontalSizing ?? "fixed")}
+              options={[{ value: "fixed", label: "Fixed" }, { value: "hug", label: "Hug" }, ...(inFlow ? [{ value: "fill" as const, label: "Fill" }] : [])]}
+              onChange={(v) => commit("Sizing", ids, (n) => ({ horizontalSizing: v, ...(n.type === "text" ? { textAutoResize: v === "hug" ? ("width-and-height" as const) : ("height" as const) } : {}) }))}
+            />
+            <Select<Sizing>
+              label="Height"
+              value={common(nodes, (n) => n.verticalSizing ?? "fixed")}
+              options={[{ value: "fixed", label: "Fixed" }, { value: "hug", label: "Hug" }, ...(inFlow ? [{ value: "fill" as const, label: "Fill" }] : [])]}
+              onChange={(v) => commit("Sizing", ids, (n) => ({ verticalSizing: v, ...(n.type === "text" && v === "hug" && n.textAutoResize === "none" ? { textAutoResize: "height" as const } : {}) }))}
+            />
+          </div>
+        )}
+      </Section>
+
+      {single?.type === "frame" && <AutoLayoutSection editor={editor} node={single} />}
+
+      <Section title="Appearance">
+        <div className="grid2">
+          <NumberField label="Opacity" value={common(nodes, (n) => Math.round(n.opacity * 100))} min={0} max={100} suffix="%" onChange={(v, live) => commit("Opacity", ids, { opacity: v / 100 }, live)} />
+          {shapes.some((n) => n.type !== "text" && n.type !== "ellipse") && (
+            <NumberField label="Radius" value={common(nodes, (n) => (Array.isArray(n.cornerRadius) ? null : n.cornerRadius))} min={0} onChange={(v, live) => commit("Corner radius", ids, { cornerRadius: v }, live)} />
+          )}
+        </div>
+        {frames.length > 0 && (
+          <label className="check">
+            <input type="checkbox" checked={common(frames, (n) => n.clipContent !== false) ?? true} onChange={(e) => commit("Clip content", frames.map((f) => f.id), { clipContent: e.target.checked })} />
+            Clip content
+          </label>
+        )}
+      </Section>
+
+      {texts.length > 0 && <TextSection editor={editor} nodes={texts} />}
+      {shapes.length > 0 && <FillSection editor={editor} nodes={shapes} />}
+      {shapes.length > 0 && single && <StrokeSection editor={editor} node={single} />}
+      {single && <EffectsSection editor={editor} node={single} />}
+
+      {single && (
+        <Section title="Developer note">
+          <textarea
+            className="note"
+            placeholder="Notes for developers, shown in Dev mode and to agents."
+            value={single.annotation ?? ""}
+            onChange={(e) => commit("Annotation", ids, { annotation: e.target.value || undefined }, true)}
+            onBlur={() => editor.store.breakMerge()}
+          />
+        </Section>
+      )}
+    </div>
+  );
+}
+
+function AutoLayoutSection({ editor, node }: { editor: Editor; node: ViewportNode }) {
+  const commit = useCommit(editor);
+  const l = node.layout;
+  const set = (patch: Partial<AutoLayout>, live?: boolean) => commit("Auto layout", [node.id], { layout: { ...l!, ...patch } }, live);
+  return (
+    <Section
+      title="Auto layout"
+      actions={
+        l ? (
+          <IconButton label="Remove auto layout" onClick={() => commit("Remove auto layout", [node.id], { layout: undefined, horizontalSizing: "fixed", verticalSizing: "fixed" })}>
+            −
+          </IconButton>
+        ) : (
+          <IconButton label="Add auto layout (Shift+A)" onClick={() => editor.addAutoLayout()}>
+            +
+          </IconButton>
+        )
+      }
+    >
+      {l ? (
+        <>
+          <div className="row">
+            <Segmented
+              label="Direction"
+              value={l.direction}
+              options={[
+                { value: "vertical", label: "Vertical", icon: "↓" },
+                { value: "horizontal", label: "Horizontal", icon: "→" },
+              ]}
+              onChange={(v) => set({ direction: v })}
+            />
+            <NumberField label="Gap" value={l.primaryAlign === "space-between" ? null : l.gap} min={0} onChange={(v, live) => set({ gap: v, primaryAlign: l.primaryAlign === "space-between" ? "start" : l.primaryAlign }, live)} />
+          </div>
+          <div className="grid2">
+            <NumberField label="Pad X" value={l.padding.left === l.padding.right ? l.padding.left : null} min={0} onChange={(v, live) => set({ padding: { ...l.padding, left: v, right: v } }, live)} />
+            <NumberField label="Pad Y" value={l.padding.top === l.padding.bottom ? l.padding.top : null} min={0} onChange={(v, live) => set({ padding: { ...l.padding, top: v, bottom: v } }, live)} />
+          </div>
+          <div className="grid2">
+            <Select
+              label="Distribute"
+              value={l.primaryAlign}
+              options={[
+                { value: "start", label: "Start" },
+                { value: "center", label: "Centre" },
+                { value: "end", label: "End" },
+                { value: "space-between", label: "Space between" },
+              ]}
+              onChange={(v) => set({ primaryAlign: v })}
+            />
+            <Select
+              label="Align"
+              value={l.counterAlign}
+              options={[
+                { value: "start", label: l.direction === "vertical" ? "Left" : "Top" },
+                { value: "center", label: "Centre" },
+                { value: "end", label: l.direction === "vertical" ? "Right" : "Bottom" },
+              ]}
+              onChange={(v) => set({ counterAlign: v })}
+            />
+          </div>
+        </>
+      ) : (
+        <p className="hint">Stack children in a row or column with consistent spacing. Shift+A</p>
+      )}
+    </Section>
+  );
+}
+
+function TextSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {
+  const commit = useCommit(editor);
+  const ids = nodes.map((n) => n.id);
+  const style = (patch: Partial<NonNullable<ViewportNode["textStyle"]>>, live?: boolean) => commit("Text style", ids, (n) => ({ textStyle: { ...n.textStyle!, ...patch, token: undefined } }), live);
+  const s = (get: (t: NonNullable<ViewportNode["textStyle"]>) => unknown) => common(nodes, (n) => get(n.textStyle!));
+  return (
+    <Section title="Text">
+      {nodes.length === 1 && (
+        <textarea className="note" value={nodes[0]!.characters ?? ""} aria-label="Text content" onChange={(e) => commit("Edit text", ids, { characters: e.target.value }, true)} onBlur={() => editor.store.breakMerge()} />
+      )}
+      <label className="select">
+        <span className="field-label static">Font</span>
+        <input list="font-list" className="font-input" value={(s((t) => t.fontFamily) as string) ?? ""} placeholder="Mixed" onChange={(e) => style({ fontFamily: e.target.value })} />
+        <datalist id="font-list">
+          {FONTS.map((f) => (
+            <option key={f} value={f} />
+          ))}
+        </datalist>
+      </label>
+      <div className="grid2">
+        <Select label="Weight" value={(s((t) => String(t.fontWeight)) as string) ?? null} options={WEIGHTS} onChange={(v) => style({ fontWeight: +v })} />
+        <NumberField label="Size" value={s((t) => t.fontSize) as number | null} min={1} onChange={(v, live) => style({ fontSize: v }, live)} />
+        <NumberField label="Line" value={s((t) => (t.lineHeight === "auto" ? Math.round(t.fontSize * 1.2 * 100) / 100 : t.lineHeight)) as number | null} min={1} onChange={(v, live) => style({ lineHeight: v }, live)} title="Line height (px)" />
+        <NumberField label="Letter" value={s((t) => t.letterSpacing) as number | null} step={0.1} onChange={(v, live) => style({ letterSpacing: v }, live)} title="Letter spacing (px)" />
+      </div>
+      <Segmented
+        label="Alignment"
+        value={s((t) => t.textAlign) as "left" | "center" | "right" | null}
+        options={[
+          { value: "left", label: "Left", icon: "⟸" },
+          { value: "center", label: "Centre", icon: "≡" },
+          { value: "right", label: "Right", icon: "⟹" },
+        ]}
+        onChange={(v) => style({ textAlign: v })}
+      />
+    </Section>
+  );
+}
+
+function colorTokens(editor: Editor) {
+  return flattenTokens(editor.doc.tokens).filter((t) => t.type === "color" && typeof t.resolved === "string");
+}
+
+function FillSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {
+  const commit = useCommit(editor);
+  const ids = nodes.map((n) => n.id);
+  const fills = common(nodes, (n) => n.fills);
+  const tokens = colorTokens(editor);
+  const setFill = (i: number, p: Paint, live?: boolean) => commit("Fill", ids, (n) => ({ fills: n.fills.map((f, j) => (j === i ? p : f)) }), live);
+  return (
+    <Section
+      title="Fill"
+      actions={
+        <IconButton label="Add fill" onClick={() => commit("Add fill", ids, (n) => ({ fills: [...n.fills, { type: "solid", color: n.type === "text" ? { r: 0, g: 0, b: 0, a: 1 } : { r: 0.85, g: 0.85, b: 0.85, a: 1 } }] }))}>
+          +
+        </IconButton>
+      }
+    >
+      {fills === null && <p className="hint">Mixed fills. Adding a fill replaces them all.</p>}
+      {fills?.map((p, i) => (
+        <div className="paint-row" key={i}>
+          {p.type === "solid" ? (
+            <>
+              <ColorField color={p.color} token={p.token} onChange={(c, live) => setFill(i, { ...p, color: c, token: undefined }, live)} />
+              {tokens.length > 0 && (
+                <select
+                  className="token-select"
+                  value={p.token ?? ""}
+                  title="Bind to colour token"
+                  aria-label="Colour token"
+                  onChange={(e) => {
+                    const t = tokens.find((x) => x.path === e.target.value);
+                    setFill(i, t ? { ...p, token: t.path, color: hexToColor(t.resolved as string) } : { ...p, token: undefined });
+                  }}
+                >
+                  <option value="">No token</option>
+                  {tokens.map((t) => (
+                    <option key={t.path} value={t.path}>
+                      {t.path}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
+          ) : (
+            <span className="hint">{p.type === "linear-gradient" ? `Linear gradient ${p.angle}°` : "Image fill"}</span>
+          )}
+          <IconButton label={p.visible === false ? "Show fill" : "Hide fill"} onClick={() => setFill(i, { ...p, visible: p.visible === false })}>
+            {p.visible === false ? "◌" : "◉"}
+          </IconButton>
+          <IconButton label="Remove fill" onClick={() => commit("Remove fill", ids, (n) => ({ fills: n.fills.filter((_, j) => j !== i) }))}>
+            −
+          </IconButton>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function StrokeSection({ editor, node }: { editor: Editor; node: ViewportNode }) {
+  const commit = useCommit(editor);
+  const s = node.strokes[0];
+  if (node.type === "text") return null;
+  return (
+    <Section
+      title="Stroke"
+      actions={
+        s ? (
+          <IconButton label="Remove stroke" onClick={() => commit("Remove stroke", [node.id], { strokes: [] })}>
+            −
+          </IconButton>
+        ) : (
+          <IconButton label="Add stroke" onClick={() => commit("Add stroke", [node.id], { strokes: [{ paint: { type: "solid", color: { r: 0, g: 0, b: 0, a: 1 } }, width: 1, align: "inside" }] })}>
+            +
+          </IconButton>
+        )
+      }
+    >
+      {s && s.paint.type === "solid" && (
+        <>
+          <ColorField color={s.paint.color} onChange={(c, live) => commit("Stroke", [node.id], { strokes: [{ ...s, paint: { type: "solid", color: c } }] }, live)} />
+          <div className="grid2">
+            <NumberField label="Width" value={s.width} min={0} step={0.5} onChange={(v, live) => commit("Stroke width", [node.id], { strokes: [{ ...s, width: v }] }, live)} />
+            <Select
+              value={s.align}
+              options={[
+                { value: "inside", label: "Inside" },
+                { value: "center", label: "Centre" },
+                { value: "outside", label: "Outside" },
+              ]}
+              onChange={(v) => commit("Stroke align", [node.id], { strokes: [{ ...s, align: v }] })}
+            />
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function EffectsSection({ editor, node }: { editor: Editor; node: ViewportNode }) {
+  const commit = useCommit(editor);
+  const set = (i: number, e: Effect, live?: boolean) => commit("Effect", [node.id], { effects: node.effects.map((x, j) => (j === i ? e : x)) }, live);
+  return (
+    <Section
+      title="Effects"
+      actions={
+        <IconButton label="Add drop shadow" onClick={() => commit("Add shadow", [node.id], { effects: [...node.effects, { type: "drop-shadow", color: { r: 0, g: 0, b: 0, a: 0.15 }, x: 0, y: 4, blur: 12, spread: 0 }] })}>
+          +
+        </IconButton>
+      }
+    >
+      {node.effects.map((e, i) => (
+        <div key={i} className="effect">
+          <div className="row">
+            <Select
+              value={e.type}
+              options={[
+                { value: "drop-shadow", label: "Drop shadow" },
+                { value: "inner-shadow", label: "Inner shadow" },
+                { value: "layer-blur", label: "Layer blur" },
+              ]}
+              onChange={(t) => set(i, t === "layer-blur" ? { type: "layer-blur", radius: 4 } : { type: t, color: { r: 0, g: 0, b: 0, a: 0.15 }, x: 0, y: 4, blur: 12, spread: 0 })}
+            />
+            <IconButton label="Remove effect" onClick={() => commit("Remove effect", [node.id], { effects: node.effects.filter((_, j) => j !== i) })}>
+              −
+            </IconButton>
+          </div>
+          {e.type === "layer-blur" ? (
+            <NumberField label="Blur" value={e.radius} min={0} onChange={(v, live) => set(i, { ...e, radius: v }, live)} />
+          ) : (
+            <>
+              <div className="grid2">
+                <NumberField label="X" value={e.x} onChange={(v, live) => set(i, { ...e, x: v }, live)} />
+                <NumberField label="Y" value={e.y} onChange={(v, live) => set(i, { ...e, y: v }, live)} />
+                <NumberField label="Blur" value={e.blur} min={0} onChange={(v, live) => set(i, { ...e, blur: v }, live)} />
+                <NumberField label="Spread" value={e.spread} onChange={(v, live) => set(i, { ...e, spread: v }, live)} />
+              </div>
+              <ColorField color={e.color} onChange={(c: Color, live) => set(i, { ...e, color: c }, live)} />
+            </>
+          )}
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+/** Nothing selected: document settings and colour tokens. */
+function DocumentPanel({ editor }: { editor: Editor }) {
+  const tokens = colorTokens(editor);
+  const updateToken = (path: string, hex: string) => {
+    // Changing a token updates every fill bound to it, in one undo step.
+    const ops: Op[] = [{ op: "setTokens", tokens: setToken(editor.doc.tokens, path, { $type: "color", $value: hex }) }];
+    const color = hexToColor(hex);
+    for (const n of Object.values(editor.doc.nodes)) {
+      if (n.fills.some((p) => p.type === "solid" && p.token === path)) ops.push({ op: "update", id: n.id, set: { fills: n.fills.map((p) => (p.type === "solid" && p.token === path ? { ...p, color } : p)) } });
+    }
+    editor.transact("Edit token", ops);
+  };
+  const addToken = () => {
+    const name = prompt("Token name, for example color.brand.primary");
+    if (!name || !/^[A-Za-z0-9_.-]+$/.test(name)) return;
+    editor.transact("Add token", [{ op: "setTokens", tokens: setToken(editor.doc.tokens, name, { $type: "color", $value: "#4C8DFF" }) }]);
+  };
+  return (
+    <div className="panel-scroll">
+      <Section title="Document">
+        <label className="select">
+          <span className="field-label static">Name</span>
+          <input className="font-input" value={editor.doc.name} onChange={(e) => editor.transact("Rename document", [{ op: "renameDocument", name: e.target.value }], "doc-name")} onBlur={() => editor.store.breakMerge()} />
+        </label>
+      </Section>
+      <Section
+        title="Colour tokens"
+        actions={
+          <IconButton label="Add colour token" onClick={addToken}>
+            +
+          </IconButton>
+        }
+      >
+        {tokens.length === 0 && <p className="hint">Tokens name your colours so developers and agents get variables, not raw hex values.</p>}
+        {tokens.map((t) => (
+          <div key={t.path} className="token-row">
+            <label className="swatch small" style={{ background: t.resolved as string }}>
+              <input type="color" value={(t.resolved as string).slice(0, 7).toLowerCase()} onChange={(e) => updateToken(t.path, e.target.value.toUpperCase())} disabled={!!t.aliasOf} />
+            </label>
+            <span className="token-path">{t.path}</span>
+            <span className="token-value">{t.aliasOf ? `→ ${t.aliasOf}` : (t.resolved as string)}</span>
+          </div>
+        ))}
+      </Section>
+      <p className="hint pad">Select a layer to edit it. Press F for a frame, R for a rectangle, T for text.</p>
+    </div>
+  );
+}
