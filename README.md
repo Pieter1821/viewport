@@ -28,7 +28,7 @@ Early software: the file format and features will change.
 
 ## Try it
 
-<https://viewport-psi-brown.vercel.app> runs in your browser. Your designs stay on your computer.
+<https://viewport-design.vercel.app> runs in your browser. Your designs stay on your computer.
 
 ## Run it
 
