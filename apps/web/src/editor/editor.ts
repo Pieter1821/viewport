@@ -19,7 +19,7 @@ import {
   type ViewportDocument,
   type ViewportNode,
 } from "@viewport/engine";
-import { brandLogo, componentOf, logoOps, pictureOps, readPicture, variantOps } from "./parts";
+import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readPicture, variantOps } from "./parts";
 
 export type Tool = "move" | "hand" | "frame" | "rectangle" | "ellipse" | "text";
 export type Mode = "design" | "dev";
@@ -300,7 +300,7 @@ export class Editor {
 
   /** Upload a logo once: it goes into every navbar, sidebar and footer. */
   async setLogo(file: File, p: { x: number; y: number }) {
-    const asset = await readPicture(file);
+    const asset = await readPicture(file, { trim: true });
     const ops = logoOps(this.doc, asset);
     if (ops.length) return this.transact("Set logo", [{ op: "putAsset", asset }, ...ops]);
     // Nothing has a place for a logo yet, so set it down where asked.
@@ -311,6 +311,15 @@ export class Editor {
     const node = createNode("image", { parentId, name: "Logo", assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });
     this.transact("Add logo", [{ op: "putAsset", asset }, { op: "create", node }]);
     this.set({ selection: [node.id], tool: "move" });
+  }
+
+  /** Make the logo bigger or smaller everywhere at once. */
+  resizeLogo(by: number) {
+    const logo = brandLogo(this.doc);
+    if (!logo) return;
+    const height = Math.max(20, Math.min(72, Math.round(logoHeight(this.doc) * by)));
+    this.transact("Resize logo", logoOps(this.doc, logo, undefined, height));
+    this.store.breakMerge();
   }
 
   /** Put a picture into a placeholder. */

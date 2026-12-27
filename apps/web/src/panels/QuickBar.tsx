@@ -49,6 +49,16 @@ export function QuickBar({ editor, onError }: { editor: Editor; onError: (messag
             {slot ? "Add picture" : brandLogo(editor.doc) ? "Change logo" : "Add logo"}
           </button>
           <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && pick(e.target.files[0]), (e.target.value = ""))} />
+          {branded && brandLogo(editor.doc) && (
+            <>
+              <button className="quick" onClick={() => editor.resizeLogo(1 / 1.2)} title="Smaller logo, everywhere" aria-label="Smaller logo">
+                −
+              </button>
+              <button className="quick" onClick={() => editor.resizeLogo(1.2)} title="Bigger logo, everywhere" aria-label="Bigger logo">
+                +
+              </button>
+            </>
+          )}
         </>
       )}
       {paintable.length > 0 && (

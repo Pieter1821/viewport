@@ -73,20 +73,27 @@ function replace(doc: Doc, old: ViewportNode, assetId: string, width: number, he
   return [{ op: "delete", id: old.id }, { op: "create", node, index }];
 }
 
+const WIDEST = 320;
+
+/** How tall the logo is now, so every spot and every new part match. */
+export function logoHeight(doc: Doc): number {
+  const heights = Object.values(doc.nodes).filter((n) => n.type === "image" && isLogoSlot(doc, n)).map((n) => n.height);
+  return heights.length ? Math.max(...heights) : 40;
+}
+
 /** Put the logo in every brand slot, or only those inside `within`. Wide logos replace the brand name too. */
-export function logoOps(doc: Doc, asset: Asset, within?: NodeId): Op[] {
+export function logoOps(doc: Doc, asset: Asset, within?: NodeId, height = logoHeight(doc)): Op[] {
   const inside = (n: ViewportNode) => {
     for (let c: ViewportNode | undefined = n; c; c = c.parentId ? doc.nodes[c.parentId] : undefined) if (c.id === within) return true;
     return !within;
   };
   const ratio = asset.width / asset.height;
-  const height = 32;
   return Object.values(doc.nodes)
     .filter((n) => isLogoSlot(doc, n) && inside(n))
     .flatMap((slot) => {
       const name = doc.nodes[slot.parentId!]!.children.map((c) => doc.nodes[c]!).find((c) => c.name === "Name");
       return [
-        ...replace(doc, slot, asset.id, Math.min(220, Math.round(height * ratio)), Math.min(height, Math.round(220 / ratio))),
+        ...replace(doc, slot, asset.id, Math.min(WIDEST, Math.round(height * ratio)), Math.min(height, Math.round(WIDEST / ratio))),
         // A wide logo already spells the name.
         ...(name ? [{ op: "update" as const, id: name.id, set: { visible: ratio < 2 } }] : []),
       ];
@@ -113,8 +120,38 @@ export function slotAt(doc: Doc, pageId: NodeId, p: { x: number; y: number }): {
   return null;
 }
 
+/** The picture without its empty border: transparent, or the flat colour of its corner. Null if there is none. */
+function crop(img: HTMLImageElement) {
+  const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const flat = d[3]! > 250;
+  const empty = (i: number) => (flat ? Math.abs(d[i]! - d[0]!) + Math.abs(d[i + 1]! - d[1]!) + Math.abs(d[i + 2]! - d[2]!) < 36 : d[i + 3]! < 40);
+  let left = w, top = h, right = -1, bottom = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (!empty((y * w + x) * 4)) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+  if (right < 0 || (left === 0 && top === 0 && right === w - 1 && bottom === h - 1)) return null;
+  const out = document.createElement("canvas");
+  out.width = right - left + 1;
+  out.height = bottom - top + 1;
+  out.getContext("2d")!.drawImage(canvas, left, top, out.width, out.height, 0, 0, out.width, out.height);
+  return { width: out.width, height: out.height, data: out.toDataURL("image/png").split(",")[1]! };
+}
+
 /** Read an image file into a document asset. Works for SVG logos as well as photos. */
-export async function readPicture(file: File): Promise<Asset> {
+export async function readPicture(file: File, { trim = false } = {}): Promise<Asset> {
   if (!file.type.startsWith("image/")) throw new Error(`${file.name} is not an image.`);
   if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name} is larger than 10 MB. Use a smaller copy.`);
   const url = URL.createObjectURL(file);
@@ -122,6 +159,10 @@ export async function readPicture(file: File): Promise<Asset> {
     const img = new Image();
     img.src = url;
     await img.decode();
+    // Logo files often carry wide empty margins that would shrink the artwork to a speck.
+    // SVG is left alone so that it stays sharp.
+    const cropped = trim && file.type !== "image/svg+xml" ? crop(img) : null;
+    if (cropped) return { id: newId("a_"), name: file.name, mime: "image/png", ...cropped };
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

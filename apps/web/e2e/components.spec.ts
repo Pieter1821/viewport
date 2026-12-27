@@ -98,3 +98,37 @@ test("a placed component changes variant from a dropdown and keeps your words", 
   expect(after.height).toBeGreaterThan(before.height);
   await page.screenshot({ path: info.outputPath("variants.png") });
 });
+
+test("a logo file with wide empty margins is cropped, and can be made bigger", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /A website/ }).click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
+  // A 300 x 60 mark in the middle of a 1000 x 700 transparent file.
+  const png = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1000;
+    c.height = 700;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#c00";
+    x.fillRect(350, 320, 300, 60);
+    return c.toDataURL("image/png").split(",")[1]!;
+  });
+  await page.getByLabel("Logo file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  const logo = () =>
+    page.evaluate(() => {
+      const doc = (window as any).__viewport.doc;
+      const all = (Object.values(doc.nodes) as any[]).filter((n) => n.name === "Logo");
+      const names = (Object.values(doc.nodes) as any[]).filter((n) => n.name === "Name" && doc.nodes[n.parentId].name === "Brand");
+      return { sizes: all.map((n) => `${n.width}x${n.height}`), namesShown: names.filter((n) => n.visible).length };
+    });
+  await expect.poll(logo).toEqual({ sizes: ["200x40", "200x40"], namesShown: 0 });
+  await page.evaluate(() => {
+    const e = (window as any).__viewport;
+    const slot = (Object.values(e.doc.nodes) as any[]).find((n) => n.name === "Logo");
+    e.select([slot.id]);
+    e.zoomToFit(900, 700, [e.doc.nodes[e.doc.nodes[slot.parentId].parentId].id]);
+  });
+  await page.getByRole("button", { name: "Bigger logo" }).click();
+  expect((await logo()).sizes).toEqual(["240x48", "240x48"]);
+  await page.screenshot({ path: info.outputPath("bigger.png") });
+});
