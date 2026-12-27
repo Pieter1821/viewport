@@ -4,6 +4,11 @@ import {
   newId,
   subtreeIds,
   buildOps,
+  copiesOf,
+  copyOf,
+  copyOps,
+  detachOps,
+  resetOps,
   isAnimated,
   type Animation,
   publishableFrames,
@@ -321,6 +326,52 @@ export class Editor {
     this.set({ selection: [node.id], tool: "move" });
   }
 
+  // ---------- your own components
+
+  /** Turn the selection into a component you can place again and again. */
+  makeReusable() {
+    if (this.topLevelSelection().length > 1) this.groupSelection();
+    const [id, more] = this.topLevelSelection();
+    if (!id || more || copyOf(this.doc, id)) return;
+    this.transact("Make reusable", [{ op: "update", id, set: { reusable: true } }]);
+    this.store.breakMerge();
+  }
+
+  stopReusing(id: NodeId) {
+    const ops = copiesOf(this.doc, id).flatMap((c) => detachOps(this.doc, c.id));
+    this.transact("Stop reusing", [...ops, { op: "update", id, set: { reusable: undefined } }]);
+    this.store.breakMerge();
+  }
+
+  placeCopy(originalId: NodeId, p: { x: number; y: number }, pointed = true) {
+    const original = this.doc.nodes[originalId];
+    if (!original) return;
+    let parentId = this.containerAt(p);
+    // Clicking the tile while the original is in the middle of the screen would put a copy inside itself.
+    let at = this.toLocal(parentId, p);
+    let ops = copyOps(this.doc, originalId, parentId, { x: Math.round(at.x - original.width / 2), y: Math.round(at.y - original.height / 2) });
+    if (!ops || !pointed) {
+      // Beside the original, on the same screen.
+      parentId = original.parentId!;
+      const index = this.doc.nodes[parentId]!.children.indexOf(originalId) + 1;
+      ops = copyOps(this.doc, originalId, parentId, { x: Math.round(original.x + original.width + 40), y: original.y, index });
+    }
+    if (!ops) return;
+    this.transact("Place copy", ops.ops);
+    this.store.breakMerge();
+    this.set({ selection: [ops.id], tool: "move", mode: "design" });
+  }
+
+  detachCopy(id: NodeId) {
+    this.transact("Detach", detachOps(this.doc, id));
+    this.store.breakMerge();
+  }
+
+  resetCopy(id: NodeId) {
+    this.transact("Reset to original", resetOps(this.doc, id));
+    this.store.breakMerge();
+  }
+
   /** Set how layers arrive or keep moving, then show it. */
   animate(ids: NodeId[], patch: Partial<Animation>, merge?: string) {
     // Several layers given an entrance arrive one after another.
@@ -431,7 +482,14 @@ export class Editor {
   deleteSelection() {
     const ids = this.topLevelSelection();
     if (!ids.length) return;
-    this.transact("Delete", ids.map((id) => ({ op: "delete", id })));
+    // A copy keeps the shape of its original, so deleting part of one hides that part.
+    this.transact(
+      "Delete",
+      ids.map((id): Op => {
+        const copy = copyOf(this.doc, id);
+        return copy && copy.root.id !== id && this.doc.nodes[id]!.source ? { op: "update", id, set: { visible: false } } : { op: "delete", id };
+      }),
+    );
     this.select([]);
   }
 
@@ -459,6 +517,12 @@ export class Editor {
       for (const sid of subtreeIds(this.doc as ViewportDocument, id)) {
         const n = this.doc.nodes[sid]!;
         const copy: ViewportNode = { ...structuredClone(n), id: map.get(sid)!, parentId: sid === id ? n.parentId : map.get(n.parentId!)!, children: [] };
+        // Duplicating an original makes a copy that follows it.
+        if (this.doc.nodes[id]!.reusable) {
+          copy.source = sid;
+          delete copy.reusable;
+          delete copy.startScreen;
+        }
         if (sid === id) {
           const parent = this.doc.nodes[n.parentId!]!;
           if (!parent.layout) {

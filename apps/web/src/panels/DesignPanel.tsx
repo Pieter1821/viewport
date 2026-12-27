@@ -14,6 +14,7 @@ import {
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
 import { DEVICES } from "./devices";
+import { copiesOf, copyOf } from "@viewport/engine";
 import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
 import { FLAT, STYLES, type Tilt } from "@viewport/engine";
 import { Icon } from "./Icon";
@@ -72,6 +73,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
       </div>
 
       {single && <ComponentSection editor={editor} id={single.id} />}
+      {single && single.type !== "page" && <ReuseSection editor={editor} node={single} />}
 
       {single && parent?.layout && (
         <Section title="Placement">
@@ -247,7 +249,8 @@ function AutoLayoutSection({ editor, node }: { editor: Editor; node: ViewportNod
 /** The properties of a ready-made component: change them here instead of hunting for another one. */
 function ComponentSection({ editor, id }: { editor: Editor; id: string }) {
   const found = componentOf(editor.doc, id);
-  if (!found) return null;
+  // A copy of your own component takes its variant from the original.
+  if (!found || copyOf(editor.doc, id)) return null;
   const { item, meta } = found;
   return (
     <Section title={item.label}>
@@ -256,6 +259,49 @@ function ComponentSection({ editor, id }: { editor: Editor; id: string }) {
       ))}
       <Select label="Style" value={meta.style} options={STYLES.map((s) => ({ value: s.key, label: s.label }))} onChange={(style) => editor.setVariant(id, { style })} />
     </Section>
+  );
+}
+
+/** Your own components: make one, place copies, and see how a copy relates to its original. */
+function ReuseSection({ editor, node }: { editor: Editor; node: ViewportNode }) {
+  const copy = copyOf(editor.doc, node.id);
+  if (node.reusable) {
+    const count = copiesOf(editor.doc, node.id).length;
+    return (
+      <Section title="Your component">
+        <p className="hint">
+          This is the original. {count} {count === 1 ? "copy follows" : "copies follow"} what you change here.
+        </p>
+        <button className="primary-btn wide" onClick={() => editor.placeCopy(node.id, { x: 0, y: 0 }, false)}>
+          Place a copy
+        </button>
+        <button className="text-btn wide" onClick={() => editor.stopReusing(node.id)}>
+          Stop reusing
+        </button>
+      </Section>
+    );
+  }
+  if (copy)
+    return (
+      <Section title="Copy">
+        <p className="hint">Follows “{copy.original.name}”. What you change here stays yours.</p>
+        <button className="text-btn wide" onClick={() => editor.select([copy.original.id])}>
+          Go to the original
+        </button>
+        <button className="text-btn wide" onClick={() => editor.resetCopy(copy.root.id)}>
+          Reset to the original
+        </button>
+        <button className="text-btn wide" onClick={() => editor.detachCopy(copy.root.id)}>
+          Detach
+        </button>
+      </Section>
+    );
+  return (
+    <div className="section">
+      <button className="text-btn wide" onClick={() => editor.makeReusable()} title="Save this so you can place it again. Changing it updates every copy.">
+        Make reusable
+      </button>
+    </div>
   );
 }
 

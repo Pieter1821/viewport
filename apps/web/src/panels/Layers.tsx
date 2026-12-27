@@ -22,10 +22,13 @@ const TYPE_ICON: Record<NodeType, string> = {
   image: "M3 3h10v10H3zM3 11l3-3 3 3 2-2 2 2",
 };
 
-export function TypeIcon({ type }: { type: NodeType }) {
+/** A diamond marks your own components: filled for the original, outlined for a copy. */
+const DIAMOND = "M8 2l6 6-6 6-6-6z";
+
+export function TypeIcon({ type, component }: { type: NodeType; component?: "original" | "copy" }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" className="type-icon" aria-hidden>
-      <path d={TYPE_ICON[type]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width="14" height="14" viewBox="0 0 16 16" className={`type-icon${component ? " component" : ""}`} aria-hidden>
+      <path style={component === "original" ? { fill: "currentColor" } : undefined} d={component ? DIAMOND : TYPE_ICON[type]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -152,7 +155,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                 >
                   {r.hasChildren ? "▾" : ""}
                 </span>
-                <TypeIcon type={n.type} />
+                <TypeIcon type={n.type} component={n.reusable ? "original" : n.source && doc.nodes[n.source]?.reusable ? "copy" : undefined} />
                 {renaming === r.id ? <RenameInput editor={editor} id={r.id} done={() => setRenaming(null)} /> : <span className="layer-name">{n.name}</span>}
                 {n.layout && <span className="layer-badge" title="Auto layout"><Icon d={n.layout.direction === "horizontal" ? "M2 8h12M5 5 2 8l3 3m6-6 3 3-3 3" : "M8 2v12M5 5l3-3 3 3m-6 6 3 3 3-3"} size={12} /></span>}
                 <span className="row-actions">

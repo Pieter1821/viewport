@@ -53,6 +53,7 @@ export function variantOps(doc: Doc, id: NodeId, change: { variant?: Record<stri
     if (moves.has(path)) s.props.animation = moves.get(path);
   });
   spec.props.startScreen = node.startScreen;
+  spec.props.reusable = node.reusable;
   spec.props.component = next;
   spec.props.name = node.name;
   spec.props.positioning = node.positioning;
@@ -78,7 +79,7 @@ export function brandLogo(doc: Doc): Asset | null {
 /** A layer standing where another one stood, showing a picture. */
 function replace(doc: Doc, old: ViewportNode, assetId: string, width: number, height: number, cornerRadius: ViewportNode["cornerRadius"] = 0): Op[] {
   const index = doc.nodes[old.parentId!]!.children.indexOf(old.id);
-  const node = createNode("image", { id: old.id, parentId: old.parentId, name: old.name, x: old.x, y: old.y, width, height, assetId, cornerRadius, positioning: old.positioning, link: old.link, animation: old.animation });
+  const node = createNode("image", { id: old.id, parentId: old.parentId, name: old.name, x: old.x, y: old.y, width, height, assetId, cornerRadius, positioning: old.positioning, link: old.link, animation: old.animation, source: old.source, reusable: old.reusable });
   return [{ op: "delete", id: old.id }, { op: "create", node, index }];
 }
 

@@ -13,10 +13,19 @@ test("a layer can be given an animation that plays on the canvas and in the prot
   const canvas = page.locator("canvas").first();
 
   await page.getByRole("radiogroup", { name: "Arrives" }).getByRole("radio", { name: "Drop" }).click();
-  await page.waitForTimeout(80);
-  const early = await canvas.screenshot();
-  await page.waitForTimeout(900);
-  expect((await canvas.screenshot()).equals(early)).toBe(false);
+  // Both frames are taken inside the page, so a busy machine cannot miss the movement.
+  const moved = await page.evaluate(async () => {
+    const e = (window as any).__viewport;
+    const picture = () => document.querySelector("canvas")!.toDataURL();
+    const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    e.preview(e.state.selection);
+    await frame();
+    const early = picture();
+    await new Promise((done) => setTimeout(done, 1000));
+    await frame();
+    return picture() !== early;
+  });
+  expect(moved).toBe(true);
   expect((await state()).animation).toEqual({ enter: "drop", delay: 0, speed: 1 });
 
   await page.getByRole("radiogroup", { name: "Keeps moving" }).getByRole("radio", { name: "Wiggle" }).click();

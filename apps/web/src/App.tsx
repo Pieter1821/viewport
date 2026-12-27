@@ -192,7 +192,8 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     const key = e.dataTransfer.getData(DRAG_TYPE);
     if (key) {
       const [style, part] = key.split("/");
-      editor.insert(part!, pagePoint(e), true, style);
+      if (style === "own") editor.placeCopy(part!, pagePoint(e));
+      else editor.insert(part!, pagePoint(e), true, style);
     }
     else if (e.dataTransfer.files.length) {
       const at = pagePoint(e);
@@ -386,7 +387,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       )}
 
       <aside className="left">
-        {st.mode === "design" && <AddPanel onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
+        {st.mode === "design" && <AddPanel doc={editor.doc} onPlace={(id) => editor.placeCopy(id, pagePoint(), false)} onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>

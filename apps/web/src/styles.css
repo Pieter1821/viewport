@@ -1300,3 +1300,4 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .player iframe { flex: 1; width: 100%; border: 0; border-radius: 8px; background: #050506; }
 .presets-label { width: 100%; color: var(--text-2); font-size: 12px; }
 .presets button.on { background: var(--accent-strong); color: #fff; }
+.type-icon.component { color: #a78bfa; }

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { buildOps, createDocument, DocumentStore, exportSvg, GROUPS, INSERTABLES, restyle, STYLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
+import { buildOps, reusables, type ViewportDocument, createDocument, DocumentStore, exportSvg, GROUPS, INSERTABLES, restyle, STYLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
 import { Icon } from "./Icon";
 
 /** MIME type used while an element is dragged from this panel to the canvas. */
@@ -40,10 +40,16 @@ function preview(item: Insertable, style: string, measurer: TextMeasurer) {
   return url;
 }
 
-export function AddPanel({ measurer, onAdd, onImage, onLogo }: { onLogo: (file: File) => void; measurer: TextMeasurer; onAdd: (key: string, style: string) => void; onImage: (files: FileList) => void }) {
+/** A drawing of one of your own components as it looks now. */
+function ownPreview(doc: Readonly<ViewportDocument>, id: string, measurer: TextMeasurer) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(exportSvg(doc as ViewportDocument, id, { measurer }))}`;
+}
+
+export function AddPanel({ doc, onPlace, measurer, onAdd, onImage, onLogo }: { doc: Readonly<ViewportDocument>; onPlace: (id: string) => void; onLogo: (file: File) => void; measurer: TextMeasurer; onAdd: (key: string, style: string) => void; onImage: (files: FileList) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const logoPicker = useRef<HTMLInputElement>(null);
-  const [group, setGroup] = useState<Group>("Basics");
+  const [group, setGroup] = useState<Group | "Yours">("Basics");
+  const mine = reusables(doc);
   const [query, setQuery] = useState("");
   const [style, setStyle] = useState(() => localStorage.getItem("viewport.componentStyle") ?? "clean");
   const chooseStyle = (next: string) => {
@@ -55,6 +61,7 @@ export function AddPanel({ measurer, onAdd, onImage, onLogo }: { onLogo: (file: 
   const items = INSERTABLES.filter((i) => (wanted ? `${i.label} ${i.group}`.toLowerCase().includes(wanted) : i.group === group));
   const basics = items.filter((i) => i.group === "Basics");
   const parts = items.filter((i) => i.group !== "Basics");
+  const own = mine.filter((n) => (wanted ? n.name.toLowerCase().includes(wanted) : group === "Yours"));
   const picture = wanted ? "picture image photo".includes(wanted) : group === "Basics";
 
   const draggable = (item: Insertable) => ({
@@ -76,7 +83,7 @@ export function AddPanel({ measurer, onAdd, onImage, onLogo }: { onLogo: (file: 
       <input className="add-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search navbar, pricing…" aria-label="Search components" />
       {!wanted && (
         <div className="add-groups" role="tablist" aria-label="Component groups">
-          {GROUPS.map((g) => (
+          {([...GROUPS, "Yours"] as const).map((g) => (
             <button key={g} role="tab" aria-selected={g === group} className={g === group ? "on" : ""} onClick={() => setGroup(g)}>
               {g}
             </button>
@@ -116,6 +123,26 @@ export function AddPanel({ measurer, onAdd, onImage, onLogo }: { onLogo: (file: 
             )}
           </div>
         )}
+        {own.map((n) => (
+          <button
+            key={n.id}
+            className="add-part"
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(DRAG_TYPE, `own/${n.id}`);
+              e.dataTransfer.effectAllowed = "copy";
+            }}
+            onClick={() => onPlace(n.id)}
+            aria-label={`Place ${n.name}`}
+            title="Drag onto your design, or click to place a copy"
+          >
+            <span className="add-preview">
+              <img src={ownPreview(doc, n.id, measurer)} alt="" draggable={false} />
+            </span>
+            {n.name}
+          </button>
+        ))}
+        {group === "Yours" && !wanted && !own.length && <p className="add-none">Select something you made and press “Make reusable”. It will be listed here.</p>}
         {parts.map((i) => (
           <button key={i.key} className="add-part" {...draggable(i)}>
             <span className="add-preview">
@@ -124,7 +151,7 @@ export function AddPanel({ measurer, onAdd, onImage, onLogo }: { onLogo: (file: 
             {i.label}
           </button>
         ))}
-        {!items.length && !picture && <p className="add-none">Nothing called that yet.</p>}
+        {!items.length && !own.length && !picture && (wanted || group !== "Yours") && <p className="add-none">Nothing called that yet.</p>}
       </div>
       <input ref={logoPicker} type="file" accept="image/*" aria-label="Logo file" hidden onChange={(e) => (e.target.files?.[0] && onLogo(e.target.files[0]), (e.target.value = ""))} />
       <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.length && onImage(e.target.files), (e.target.value = ""))} />
