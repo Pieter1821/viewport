@@ -103,6 +103,28 @@ function patch(n: ViewportNode, p: Props): Record<string, unknown> {
   return out;
 }
 
+const kind = z.enum(["frame", "text", "rectangle", "ellipse"]);
+const variant = z.record(z.string(), z.string());
+
+/** One layer of a tree given to add_layers: a layer of one's own, or a ready-made part. */
+const layer = z.object({
+  type: kind.optional().describe("Give type or component."),
+  component: z.string().optional(),
+  variant: variant.optional(),
+  style: z.string().optional(),
+  props: props.optional(),
+  get children() {
+    return z.array(layer).optional().describe("Layers inside this frame, in order.");
+  },
+});
+type Layer = z.infer<typeof layer>;
+interface Added {
+  nodeId: string;
+  name: string;
+  children?: Added[];
+}
+const MOST_LAYERS = 500;
+
 /** Width and height from the header of a PNG or JPEG. */
 function pictureSize(data: Buffer): { width: number; height: number; mime: string } {
   if (data.subarray(1, 4).toString() === "PNG") return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), mime: "image/png" };
@@ -158,41 +180,65 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     components: INSERTABLES.map((i) => ({ key: i.key, label: i.label, group: i.group, variants: Object.fromEntries(i.properties.map((p) => [p.name, p.values])) })),
   }));
 
-  tool("add_layer", "Add layer", "Add a screen or layer you design yourself. Omit parentId for a new screen on the page.", z.object({ documentId: docId, parentId: z.string().optional(), type: z.enum(["frame", "text", "rectangle", "ellipse"]), index: z.number().int().min(0).optional(), props: props.default({}) }), ({ documentId, parentId, type, index, props: p }) =>
+  const place = (store: DocumentStore, parentId: string | undefined, type: z.infer<typeof kind>, p: Props, index?: number) => {
+    const parent = need(store, parentId ?? store.doc.pageIds[0]!);
+    const screen = parent.type === "page";
+    const right = parent.children.reduce((max, c) => Math.max(max, store.doc.nodes[c]!.x + store.doc.nodes[c]!.width), -120);
+    const base = createNode(type, {
+      parentId: parent.id,
+      name: p.name ?? (screen ? "Screen" : type),
+      ...(screen ? { x: right + 120, width: 1440, height: 900 } : {}),
+      ...(screen && type === "frame" ? { layout: { direction: "vertical", gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "center" as const } } : {}),
+      ...(type === "text" ? { characters: p.text ?? "Text" } : {}),
+    });
+    const node = { ...base, ...patch(base, p) } as ViewportNode;
+    store.transact("Add layer", [{ op: "create", node, ...(index === undefined ? {} : { index }) }]);
+    return node.id;
+  };
+
+  const placeComponent = (store: DocumentStore, parentId: string, component: string, choices: Record<string, string>, style: string, index?: number) => {
+    const item = INSERTABLES.find((i) => i.key === component);
+    if (!item) throw new Error(`No component "${component}". Use list_components.`);
+    const parent = need(store, parentId);
+    const spec = restyle(item.spec(choices), style);
+    spec.props.component = { key: component, variant: choices, style };
+    const { id, ops } = buildOps(spec, parent.id, index === undefined ? {} : { index });
+    store.transact("Add component", ops);
+    const behaviour = behaviourOps(store.doc, id);
+    if (behaviour.length) store.transact("Make it work", behaviour);
+    if (parent.type === "frame" && store.doc.nodes[id]!.width > parent.width) {
+      const fit = fitOps(store.doc, id, parent.width);
+      if (fit.length) store.transact("Fit", fit);
+    }
+    return id;
+  };
+
+  tool("add_layer", "Add layer", "Add one screen or layer you design yourself. Omit parentId for a new screen on the page. For more than one, use add_layers.", z.object({ documentId: docId, parentId: z.string().optional(), type: kind, index: z.number().int().min(0).optional(), props: props.default({}) }), ({ documentId, parentId, type, index, props: p }) =>
+    edit(documentId, (store) => ({ nodeId: place(store, parentId, type, p, index) })),
+  );
+
+  tool("add_layers", "Add layers", "Add a whole screen or section at once: a tree of layers, each with its children, which may include ready-made components. Omit parentId to add screens to the page. If any layer is wrong, nothing is added. Returns the ids, in the same shape.", z.object({ documentId: docId, parentId: z.string().optional(), index: z.number().int().min(0).optional(), layers: z.array(layer).min(1) }), ({ documentId, parentId, index, layers }) =>
     edit(documentId, (store) => {
-      const parent = need(store, parentId ?? store.doc.pageIds[0]!);
-      const screen = parent.type === "page";
-      const right = parent.children.reduce((max, c) => Math.max(max, store.doc.nodes[c]!.x + store.doc.nodes[c]!.width), -120);
-      const base = createNode(type, {
-        parentId: parent.id,
-        name: p.name ?? (screen ? "Screen" : type),
-        ...(screen ? { x: right + 120, width: 1440, height: 900 } : {}),
-        ...(screen && type === "frame" ? { layout: { direction: "vertical", gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "center" as const } } : {}),
-        ...(type === "text" ? { characters: p.text ?? "Text" } : {}),
-      });
-      const node = { ...base, ...patch(base, p) } as ViewportNode;
-      store.transact("Add layer", [{ op: "create", node, ...(index === undefined ? {} : { index }) }]);
-      return { nodeId: node.id };
+      let count = 0;
+      const add = (l: Layer, parent: string | undefined, at?: number): Added => {
+        if (++count > MOST_LAYERS) throw new Error(`That is more than ${MOST_LAYERS} layers. Add one section at a time.`);
+        if (Boolean(l.type) === Boolean(l.component)) throw new Error("Each layer needs a type or a component, not both.");
+        if (l.component) {
+          if (l.children?.length || l.props) throw new Error("A component takes no props or children here. Change it afterwards.");
+          const id = placeComponent(store, parent ?? store.doc.pageIds[0]!, l.component, l.variant ?? {}, l.style ?? "clean", at);
+          return { nodeId: id, name: store.doc.nodes[id]!.name };
+        }
+        if (l.children?.length && l.type !== "frame") throw new Error(`Only a frame can hold layers, not a ${l.type}.`);
+        const id = place(store, parent, l.type!, l.props ?? {}, at);
+        const name = store.doc.nodes[id]!.name;
+        return l.children?.length ? { nodeId: id, name, children: l.children.map((c) => add(c, id)) } : { nodeId: id, name };
+      };
+      return { added: layers.map((l, i) => add(l, parentId, index === undefined ? undefined : index + i)) };
     }),
   );
 
-  tool("add_component", "Add component", "Add a ready-made part inside a screen or frame. It shrinks to fit narrow parents, and toggles, tabs, menus and accordions work when published.", z.object({ documentId: docId, parentId: z.string(), component: z.string(), variant: z.record(z.string(), z.string()).default({}), style: z.string().default("clean"), index: z.number().int().min(0).optional() }), ({ documentId, parentId, component, variant, style, index }) =>
-    edit(documentId, (store) => {
-      const item = INSERTABLES.find((i) => i.key === component);
-      if (!item) throw new Error(`No component "${component}". Use list_components.`);
-      const parent = need(store, parentId);
-      const spec = restyle(item.spec(variant), style);
-      spec.props.component = { key: component, variant, style };
-      const { id, ops } = buildOps(spec, parent.id, index === undefined ? {} : { index });
-      store.transact("Add component", ops);
-      const behaviour = behaviourOps(store.doc, id);
-      if (behaviour.length) store.transact("Make it work", behaviour);
-      if (parent.type === "frame" && store.doc.nodes[id]!.width > parent.width) {
-        const fit = fitOps(store.doc, id, parent.width);
-        if (fit.length) store.transact("Fit", fit);
-      }
-      return { nodeId: id };
-    }),
+  tool("add_component", "Add component", "Add a ready-made part inside a screen or frame. It shrinks to fit narrow parents, and toggles, tabs, menus and accordions work when published.", z.object({ documentId: docId, parentId: z.string(), component: z.string(), variant: variant.default({}), style: z.string().default("clean"), index: z.number().int().min(0).optional() }), ({ documentId, parentId, component, variant: choices, style, index }) =>
+    edit(documentId, (store) => ({ nodeId: placeComponent(store, parentId, component, choices, style, index) })),
   );
 
   tool("update_layer", "Update layer", "Change words, colour, size, typography, layout, links or animation of one layer.", z.object({ documentId: docId, nodeId: z.string(), props }), ({ documentId, nodeId, props: p }) =>

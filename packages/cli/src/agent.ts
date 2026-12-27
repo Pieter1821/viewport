@@ -12,7 +12,8 @@ The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this 
 2. Decide an art direction before building: one idea taken from the subject, a type scale with two or
    three sizes that do the work, one ground colour, one ink, one accent.
 3. create_document, then build each screen. Design the sections that carry the idea yourself with
-   add_layer; use add_component for ordinary parts (navigation, forms, footers) and restyle them.
+   add_layers, a whole section in one call (add_layer is for one more layer); use ready-made
+   components for ordinary parts (navigation, forms, footers) and restyle them.
 4. Replace every placeholder word. Use only pictures you have the right to use (add_picture).
 5. Look: get_screenshot of each screen with device "desktop", "tablet" and "phone". Judge the pictures,
    not the node tree. Fix what looks wrong.

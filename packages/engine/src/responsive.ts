@@ -144,7 +144,8 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
         }
         return;
       }
-      l.counterAlign = l.primaryAlign === "center" || l.counterAlign === "center" ? "center" : "start";
+      // Only a row that was centred across the page stays centred; centring up and down is not that.
+      l.counterAlign = l.primaryAlign === "center" ? "center" : "start";
       l.primaryAlign = "start";
       l.direction = "vertical";
       l.gap = Math.min(l.gap, 24);

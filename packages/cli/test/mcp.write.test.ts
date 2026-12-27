@@ -87,6 +87,24 @@ test("animations, loose shapes and copied files work", async () => {
   expect(readFileSync(join(dir, "bakery.viewport"), "utf8")).not.toContain("Only in the copy");
 });
 
+test("an agent can add a whole section in one call, or nothing", async () => {
+  await ok("create_document", { file: "whole" });
+  const section = {
+    type: "frame",
+    props: { name: "Home", width: 1280, height: 600, direction: "vertical", gap: 16 },
+    children: [{ component: "navbar" }, { type: "text", props: { name: "Title", text: "Sixty loaves", fontSize: 64 } }],
+  };
+  const { added } = await ok("add_layers", { documentId: "whole", layers: [section] });
+  expect(added[0].name).toBe("Home");
+  expect(added[0].children.map((c: { name: string }) => c.name)).toEqual(["Navbar", "Title"]);
+
+  const wrong = { type: "text", props: { text: "x" }, children: [{ type: "rectangle" }] };
+  expect((await call("add_layers", { documentId: "whole", parentId: added[0].nodeId, layers: [{ type: "rectangle", props: { name: "Kept?" } }, wrong] })).isError).toBe(true);
+  expect((await call("add_layers", { documentId: "whole", layers: [{ props: {} }] })).isError).toBe(true);
+  const saved = readFileSync(join(dir, "whole.viewport"), "utf8");
+  expect(saved).not.toContain("Kept?");
+});
+
 test("an agent can publish a site of several pages", async () => {
   await ok("create_document", { file: "shop" });
   const home = (await ok("add_layer", { documentId: "shop", type: "frame", props: { name: "Home", height: 800 } })).nodeId;

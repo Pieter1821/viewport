@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  adapted,
+  applyOps,
   buildOps,
   buildSite,
   buildSiteFiles,
@@ -11,6 +13,7 @@ import {
   publishFiles,
   type ViewportDocument,
 } from "../src";
+import { box } from "../src/spec";
 
 /** The website template with more screens, each holding the ready-made parts named. */
 function site(screens: Record<string, string[]> = {}) {
@@ -57,6 +60,19 @@ describe("a website of several pages", () => {
     expect(publishFiles(site())).toHaveLength(1);
     expect(publishFiles(buildTemplate("presentation", estimateMeasurer))).toHaveLength(1);
   });
+});
+
+it("keeps a stacked header to the left on a phone when it was not centred", () => {
+  const doc = buildTemplate("blank");
+  const bar = box("Bar", { width: 1280, height: 120, stack: "horizontal", primary: "space-between", counter: "center", pad: 40 }, [
+    box("Name", { width: 420, height: 30 }, []),
+    box("Menu", { width: 900, height: 30 }, []),
+  ]);
+  applyOps(doc, buildOps(bar, doc.pageIds[0]!).ops);
+  const id = doc.nodes[doc.pageIds[0]!]!.children.at(-1)!;
+  const layout = adapted(doc, id, 390).nodes[id]!.layout!;
+  expect(layout.direction).toBe("vertical");
+  expect(layout.counterAlign).toBe("start");
 });
 
 it("draws fields and buttons without sending anything", () => {
