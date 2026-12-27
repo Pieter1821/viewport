@@ -1,10 +1,13 @@
+import { useRef } from "react";
+import { brandLogo, isLogoSlot, isPictureSlot } from "../editor/parts";
 import { colorToHex, hexToColor, worldBounds } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useEditorState, useRevision } from "../editor/hooks";
 import { Icon } from "./Icon";
 
 /** The few actions people want most, floating next to whatever is selected. */
-export function QuickBar({ editor }: { editor: Editor }) {
+export function QuickBar({ editor, onError }: { editor: Editor; onError: (message: string) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
   useRevision(editor);
   const st = useEditorState(editor);
   const nodes = editor.selectedNodes();
@@ -16,6 +19,15 @@ export function QuickBar({ editor }: { editor: Editor }) {
   const bottom = editor.pageToScreen(0, Math.max(...rects.map((r) => r.y + r.height))).y;
   const x = editor.pageToScreen((left + right) / 2, 0).x;
   const ids = nodes.map((n) => n.id);
+  // What a picture would be for, given what is selected.
+  const one = nodes.length === 1 ? nodes[0]! : null;
+  const above = one?.parentId ? editor.doc.nodes[one.parentId] : undefined;
+  const branded = !!one && (isLogoSlot(editor.doc, one) || one.name === "Brand" || above?.name === "Brand" || ["navbar", "sidebar", "footer"].includes(one.component?.key ?? ""));
+  const slot = one && !branded ? [one, above].find((n) => n && isPictureSlot(n)) : undefined;
+  const pick = (file: File) => {
+    const at = editor.screenToPage(x, bottom);
+    void (slot ? editor.fillSlot(slot.id, file) : editor.setLogo(file, at)).catch((e) => onError((e as Error).message));
+  };
   const texts = nodes.filter((n) => n.type === "text");
   const paintable = nodes.filter((n) => n.type !== "group" && n.type !== "image");
   const fill = paintable[0]?.fills.find((f) => f.type === "solid");
@@ -27,9 +39,18 @@ export function QuickBar({ editor }: { editor: Editor }) {
       return { textStyle: { ...s, fontSize, lineHeight, token: undefined } };
     });
   // Above the selection, or below it when there is no room above.
-  const y = top > 72 ? top - 56 : bottom + 16;
+  // Below, it clears the size badge under the selection.
+  const y = top > 72 ? top - 56 : bottom + 36;
   return (
     <div className="quickbar" style={{ left: `clamp(150px, ${x}px, calc(100% - 150px))`, top: `clamp(12px, ${y}px, calc(100% - 130px))` }} role="toolbar" aria-label="Quick actions">
+      {(branded || slot) && (
+        <>
+          <button className="quick primary" onClick={() => picker.current!.click()} title={slot ? "Choose a picture for this spot" : "Upload your logo. It goes on every navbar, sidebar and footer."}>
+            {slot ? "Add picture" : brandLogo(editor.doc) ? "Change logo" : "Add logo"}
+          </button>
+          <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && pick(e.target.files[0]), (e.target.value = ""))} />
+        </>
+      )}
       {paintable.length > 0 && (
         <label className="swatch" title="Colour" style={{ background: fill?.type === "solid" ? colorToHex(fill.color, false) : undefined }}>
           <input

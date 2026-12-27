@@ -1,19 +1,28 @@
 import { useRef, useState } from "react";
-import { buildOps, createDocument, DocumentStore, exportSvg, INSERTABLES, restyle, STYLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
+import { buildOps, createDocument, DocumentStore, exportSvg, GROUPS, INSERTABLES, restyle, STYLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
 import { Icon } from "./Icon";
 
 /** MIME type used while an element is dragged from this panel to the canvas. */
 export const DRAG_TYPE = "application/x-viewport-element";
 
-const GROUPS: Group[] = ["Basics", "Navigation", "Sections", "Footers", "Widgets"];
-
 const ICONS: Record<string, string> = {
+  container: "M2.500 3h11v10h-11zM5 6h6v4H5z",
+  grid: "M2.500 2.500h4.500v4.500H2.500zM9 2.500h4.500v4.500H9zM2.500 9h4.500v4.500H2.500zM9 9h4.500v4.500H9z",
+  flex: "M2 4h3.200v8H2zM6.400 4h3.200v8H6.400zM10.800 4H14v8h-3.200z",
+  columns: "M2.500 3h4.500v10H2.500zM9 3h4.500v10H9z",
+  spacer: "M3 2.500h10M3 13.500h10M8 5v6M6 7l2-2 2 2M6 9l2 2 2-2",
+  divider: "M2 8h12",
   heading: "M3 3v10M10 3v10M3 8h7M13 9v4",
-  text: "M3 4h10M8 4v9",
+  text: "M3 4h10M3 7h10M3 10h10M3 13h6",
+  "rich-text": "M3 4h6M3 8h10M3 11h10",
+  video: "M2 3h12v10H2zM6.500 5.500 11 8l-4.500 2.500z",
+  icon: "m8 2 1.800 3.800 4.200.5-3 2.900.7 4.100L8 11.300l-3.700 2 .7-4.100-3-2.900 4.200-.5z",
   button: "M4.500 5h7a3 3 0 0 1 0 6h-7a3 3 0 0 1 0-6zM6 8h4",
-  box: "M3 3.500h10v9H3z",
-  circle: "M8 2.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11z",
-  card: "M3 2.500h10v11H3zM5.500 5.500h5M5.500 8h5",
+  link: "M7 9a3 3 0 0 0 4.500.3l2-2a3 3 0 0 0-4.200-4.200l-1 1M9 7a3 3 0 0 0-4.500-.3l-2 2a3 3 0 0 0 4.200 4.200l1-1",
+  badge: "M2.500 5.500h11v5h-11zM5 8h6",
+  avatar: "M8 2.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM8 5.500a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600zM4.500 12c.8-2 6.200-2 7 0",
+  circle: "M2.500 6.500h7v7h-7zM10 2.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z",
+  logo: "M8 2 14 5.500v5L8 14l-6-3.500v-5zM5.500 6.500 8 10l2.500-3.500",
   image: "M2.500 3h11v10h-11zM2.500 11l3.500-3 3 2.500 2-1.500 2.500 2",
 };
 
@@ -31,8 +40,9 @@ function preview(item: Insertable, style: string, measurer: TextMeasurer) {
   return url;
 }
 
-export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer; onAdd: (key: string, style: string) => void; onImage: (files: FileList) => void }) {
+export function AddPanel({ measurer, onAdd, onImage, onLogo }: { onLogo: (file: File) => void; measurer: TextMeasurer; onAdd: (key: string, style: string) => void; onImage: (files: FileList) => void }) {
   const picker = useRef<HTMLInputElement>(null);
+  const logoPicker = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState<Group>("Basics");
   const [query, setQuery] = useState("");
   const [style, setStyle] = useState(() => localStorage.getItem("viewport.componentStyle") ?? "clean");
@@ -92,6 +102,12 @@ export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer;
                 {i.label}
               </button>
             ))}
+            {(wanted ? "your logo brand".includes(wanted) : group === "Basics") && (
+              <button className="add-tile" onClick={() => logoPicker.current!.click()} title="Upload your logo. It goes on every navbar, sidebar and footer.">
+                <Icon d={ICONS.logo!} />
+                Your logo
+              </button>
+            )}
             {picture && (
               <button className="add-tile" onClick={() => picker.current!.click()} title="Choose a picture, or drop one onto your design">
                 <Icon d={ICONS.image!} />
@@ -110,6 +126,7 @@ export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer;
         ))}
         {!items.length && !picture && <p className="add-none">Nothing called that yet.</p>}
       </div>
+      <input ref={logoPicker} type="file" accept="image/*" aria-label="Logo file" hidden onChange={(e) => (e.target.files?.[0] && onLogo(e.target.files[0]), (e.target.value = ""))} />
       <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.length && onImage(e.target.files), (e.target.value = ""))} />
     </section>
   );

@@ -11,11 +11,11 @@ test("a navbar goes to the top of a website and a footer to the bottom", async (
     });
   await page.getByRole("tab", { name: "Navigation" }).click();
   await page.getByRole("button", { name: "Add navbar" }).click();
-  await page.getByRole("searchbox", { name: "Search components" }).fill("slim");
-  await page.getByRole("button", { name: "Add slim footer" }).click();
+  await page.getByRole("searchbox", { name: "Search components" }).fill("footer");
+  await page.getByRole("button", { name: "Add footer", exact: true }).click();
   const names = await sections();
   expect(names[0]).toBe("Navbar");
-  expect(names.at(-1)).toBe("Slim footer");
+  expect(names.at(-1)).toBe("Footer");
   await page.getByRole("searchbox", { name: "Search components" }).fill("");
   await page.getByRole("tab", { name: "Sections" }).click();
   await page.screenshot({ path: info.outputPath("library.png") });
@@ -55,4 +55,46 @@ test("the website template looks finished", async ({ page }, info) => {
     e.zoomToFit(c.clientWidth, c.clientHeight);
   });
   await page.screenshot({ path: info.outputPath("website.png") });
+});
+
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="60"><rect width="240" height="60" fill="#c00"/></svg>`;
+
+test("one logo upload dresses every brand spot, including parts added later", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /A website/ }).click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
+  const logos = () => page.evaluate(() => (Object.values((window as any).__viewport.doc.nodes) as any[]).filter((n) => n.name === "Logo").map((n) => n.type));
+  await page.getByLabel("Logo file").setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(LOGO) });
+  await expect.poll(logos).toEqual(["image", "image"]);
+  await page.getByRole("tab", { name: "Navigation" }).click();
+  await page.getByRole("button", { name: "Add sidebar" }).click();
+  expect(await logos()).toEqual(["image", "image", "image"]);
+  await page.screenshot({ path: info.outputPath("logo.png") });
+  await page.keyboard.press("Control+z");
+  expect(await logos()).toHaveLength(2);
+});
+
+test("a placed component changes variant from a dropdown and keeps your words", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /A blank page/ }).click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
+  await page.getByRole("button", { name: "Add button" }).click();
+  const button = () =>
+    page.evaluate(() => {
+      const doc = (window as any).__viewport.doc;
+      const b = (Object.values(doc.nodes) as any[]).find((n) => n.component?.key === "button");
+      return { id: b.id, radius: b.cornerRadius, opacity: b.opacity, height: b.height, words: doc.nodes[b.children[0]].characters };
+    });
+  await page.evaluate(() => {
+    const e = (window as any).__viewport;
+    const label = (Object.values(e.doc.nodes) as any[]).find((n) => n.name === "Button label");
+    e.updateNodes("Edit text", [label.id], { characters: "Book a table" });
+  });
+  const before = await button();
+  await page.getByRole("combobox", { name: "Size" }).selectOption("Large");
+  await page.getByRole("combobox", { name: "State" }).selectOption("Disabled");
+  const after = await button();
+  expect([after.id, after.words, after.opacity]).toEqual([before.id, "Book a table", 0.45]);
+  expect(after.height).toBeGreaterThan(before.height);
+  await page.screenshot({ path: info.outputPath("variants.png") });
 });

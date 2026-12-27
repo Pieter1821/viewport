@@ -19,6 +19,7 @@ import {
   type ViewportDocument,
   type ViewportNode,
 } from "@viewport/engine";
+import { brandLogo, componentOf, logoOps, pictureOps, readPicture, variantOps } from "./parts";
 
 export type Tool = "move" | "hand" | "frame" | "rectangle" | "ellipse" | "text";
 export type Mode = "design" | "dev";
@@ -223,9 +224,10 @@ export class Editor {
    * Add a ready-made element at a page point. Sections join the web page under
    * the point; other elements go into the frame under it.
    */
-  insert(key: string, p: { x: number; y: number }, pointed = true, style?: string): NodeId {
+  insert(key: string, p: { x: number; y: number }, pointed = true, style = "clean"): NodeId {
     const item = INSERTABLES.find((i) => i.key === key)!;
     const spec = restyle(item.spec(), style);
+    spec.props.component = { key, variant: {}, style };
     let parentId = this.containerAt(p);
     // Added with a click: navbars, sidebars and footers go where they belong.
     const place = pointed ? undefined : item.place;
@@ -239,11 +241,18 @@ export class Editor {
         parentId = this.doc.nodes[parentId]!.children.find((c) => this.doc.nodes[c]!.type === "frame") ?? parentId;
       }
     }
-    const target = this.doc.nodes[parentId]!;
+    let beside: { x: number; y: number } | null = null;
+    // A sidebar cannot sit inside a stack of full-width sections: it goes next to the page.
+    const stacked = this.doc.nodes[parentId]!;
+    if (place === "left" && stacked.layout?.direction === "vertical") {
+      beside = { x: stacked.x - (spec.props.width ?? 256) - 40, y: stacked.y };
+      parentId = stacked.parentId!;
+    }
     const parent = this.doc.nodes[parentId]!;
     const local = this.toLocal(parentId, p);
     let at: { x?: number; y?: number; index?: number };
-    if (parent.type === "frame" && !parent.layout && (item.section || place)) {
+    if (beside) at = beside;
+    else if (parent.type === "frame" && !parent.layout && (item.section || place)) {
       // A plain frame: fit the part to it and set it against the matching edge.
       const height = spec.props.height ?? 100;
       if (item.section) spec.props.width = parent.width;
@@ -263,24 +272,60 @@ export class Editor {
     // Dark text would vanish on the dark canvas, so loose text outside any page is light.
     if (parentId === this._state.pageId && spec.type === "text" && document.documentElement.dataset.theme !== "light") spec.props.fills = [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }];
     const { id, ops } = buildOps(spec, parentId, at);
-    this.transact(`Add ${item.label.toLowerCase()}`, ops);
+    const merge = `insert-${id}`;
+    this.transact(`Add ${item.label.toLowerCase()}`, ops, merge);
+    this.dressLogo(id, merge);
     this.set({ selection: [id], tool: "move", mode: "design", editingTextId: null });
     return id;
   }
 
+  /** Change the variant or style of the component a layer belongs to. */
+  setVariant(id: NodeId, change: { variant?: Record<string, string>; style?: string }) {
+    const found = componentOf(this.doc, id);
+    const ops = variantOps(this.doc, id, change);
+    if (!found || !ops.length) return;
+    const merge = `variant-${found.node.id}-${this.store.version}`;
+    this.transact("Change variant", ops, merge);
+    this.dressLogo(found.node.id, merge);
+    this.set({ selection: [found.node.id] });
+  }
+
+  /** Give a new or rebuilt part the document's logo, as part of the same undo step. */
+  private dressLogo(within: NodeId, merge: string) {
+    const logo = brandLogo(this.doc);
+    const ops = logo ? logoOps(this.doc, logo, within) : [];
+    if (ops.length) this.transact("Use logo", ops, merge);
+    this.store.breakMerge();
+  }
+
+  /** Upload a logo once: it goes into every navbar, sidebar and footer. */
+  async setLogo(file: File, p: { x: number; y: number }) {
+    const asset = await readPicture(file);
+    const ops = logoOps(this.doc, asset);
+    if (ops.length) return this.transact("Set logo", [{ op: "putAsset", asset }, ...ops]);
+    // Nothing has a place for a logo yet, so set it down where asked.
+    const height = 48;
+    const width = Math.min(320, Math.round((height * asset.width) / asset.height));
+    const parentId = this.containerAt(p);
+    const local = this.toLocal(parentId, p);
+    const node = createNode("image", { parentId, name: "Logo", assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });
+    this.transact("Add logo", [{ op: "putAsset", asset }, { op: "create", node }]);
+    this.set({ selection: [node.id], tool: "move" });
+  }
+
+  /** Put a picture into a placeholder. */
+  async fillSlot(id: NodeId, file: File) {
+    const asset = await readPicture(file);
+    this.transact("Add picture", [{ op: "putAsset", asset }, ...pictureOps(this.doc, id, asset)]);
+    this.set({ selection: [id], tool: "move" });
+  }
+
   /** Add an image file at a page point, no wider than 600px. */
   async insertImage(file: File, p: { x: number; y: number }) {
-    if (!file.type.startsWith("image/")) throw new Error(`${file.name} is not an image.`);
-    if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name} is larger than 10 MB. Use a smaller copy.`);
-    const bitmap = await createImageBitmap(file);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const asset = { id: newId("a_"), name: file.name, mime: file.type, width: bitmap.width, height: bitmap.height, data: btoa(binary) };
-    const scale = Math.min(1, 600 / bitmap.width);
-    const width = Math.round(bitmap.width * scale);
-    const height = Math.round(bitmap.height * scale);
-    bitmap.close();
+    const asset = await readPicture(file);
+    const scale = Math.min(1, 600 / asset.width);
+    const width = Math.round(asset.width * scale);
+    const height = Math.round(asset.height * scale);
     const parentId = this.containerAt(p);
     const local = this.toLocal(parentId, p);
     const node = createNode("image", { parentId, name: file.name.replace(/\.[^.]+$/, ""), assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });

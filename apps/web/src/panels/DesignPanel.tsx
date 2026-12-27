@@ -13,6 +13,8 @@ import {
 } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
+import { STYLES } from "@viewport/engine";
+import { componentOf } from "../editor/parts";
 import { ColorField, IconButton, NumberField, Section, Segmented, Select } from "./controls";
 
 /** The shared value of a field across the selection, or null when mixed. */
@@ -65,6 +67,8 @@ export function DesignPanel({ editor }: { editor: Editor }) {
           />
         )}
       </div>
+
+      {single && <ComponentSection editor={editor} id={single.id} />}
 
       {single && parent?.layout && (
         <Section title="Placement">
@@ -221,6 +225,21 @@ function AutoLayoutSection({ editor, node }: { editor: Editor; node: ViewportNod
       ) : (
         <p className="hint">Line things up in a row or column, evenly spaced. Shift+A</p>
       )}
+    </Section>
+  );
+}
+
+/** The properties of a ready-made component: change them here instead of hunting for another one. */
+function ComponentSection({ editor, id }: { editor: Editor; id: string }) {
+  const found = componentOf(editor.doc, id);
+  if (!found) return null;
+  const { item, meta } = found;
+  return (
+    <Section title={item.label}>
+      {item.properties.map((p) => (
+        <Select key={p.name} label={p.name} value={meta.variant[p.name] ?? p.values[0]!} options={p.values.map((v) => ({ value: v, label: v }))} onChange={(v) => editor.setVariant(id, { variant: { [p.name]: v } })} />
+      ))}
+      <Select label="Style" value={meta.style} options={STYLES.map((s) => ({ value: s.key, label: s.label }))} onChange={(style) => editor.setVariant(id, { style })} />
     </Section>
   );
 }

@@ -1277,3 +1277,8 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .shortcuts ul { list-style: none; margin: 0; padding: 0; }
 .shortcuts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 0; }
 .shortcut { min-width: 128px; padding: 4px 10px; border: 0; border-radius: var(--radius); background: var(--panel-2); }
+
+.quickbar .quick.primary {
+  background: var(--accent-strong);
+  color: #fff;
+}

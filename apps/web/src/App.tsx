@@ -13,6 +13,7 @@ import { Icon } from "./panels/Icon";
 import { AddPanel, DRAG_TYPE } from "./panels/AddPanel";
 import { QuickBar } from "./panels/QuickBar";
 import { StartScreen } from "./panels/StartScreen";
+import { slotAt } from "./editor/parts";
 import { actionFor, comboOf, keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
 import { Shortcuts } from "./panels/Shortcuts";
 
@@ -191,7 +192,13 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       const [style, part] = key.split("/");
       editor.insert(part!, pagePoint(e), true, style);
     }
-    else if (e.dataTransfer.files.length) addImages(e.dataTransfer.files, pagePoint(e));
+    else if (e.dataTransfer.files.length) {
+      const at = pagePoint(e);
+      const slot = e.dataTransfer.files.length === 1 ? slotAt(editor.doc, editor.state.pageId, at) : null;
+      const file = e.dataTransfer.files[0]!;
+      if (!slot) addImages(e.dataTransfer.files, at);
+      else void ("logo" in slot ? editor.setLogo(file, at) : editor.fillSlot(slot.picture, file)).catch((err) => setError((err as Error).message));
+    }
   };
 
   /** Build a web page from the frames on the current page: preview it, or download it. */
@@ -364,12 +371,12 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       )}
 
       <aside className="left">
-        {st.mode === "design" && <AddPanel measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
+        {st.mode === "design" && <AddPanel onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
         <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
-        <QuickBar editor={editor} />
+        <QuickBar editor={editor} onError={setError} />
         {st.mode === "design" && (
           <div className="tools" role="toolbar" aria-label="Tools">
             {TOOLS.map((t) => (
