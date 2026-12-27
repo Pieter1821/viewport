@@ -123,20 +123,51 @@ addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue)
 addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;mx=clamp(e.clientX/innerWidth*2-1);my=clamp(e.clientY/innerHeight*2-1);queue()},{passive:true});
 draw()})();`;
 
+/** A navbar or slim footer is too short for a screen of its own: it shares its neighbour's. */
+const SHORT = 240;
+
+function groupShort(parts: ViewportNode[]): ViewportNode[][] {
+  const out: ViewportNode[][] = [];
+  let waiting: ViewportNode[] = [];
+  for (const part of parts) {
+    if (part.height >= SHORT) {
+      out.push([...waiting, part]);
+      waiting = [];
+    } else waiting.push(part);
+  }
+  if (!waiting.length) return out;
+  if (!out.length) return [waiting];
+  out[out.length - 1]!.push(...waiting);
+  return out;
+}
+
+/** A copy of the document in which neighbouring sections sit together in one temporary frame. */
+function joined(doc: ViewportDocument, parent: ViewportNode, group: ViewportNode[]) {
+  const first = group[0]!;
+  const last = group.at(-1)!;
+  const tallest = group.reduce((a, b) => (b.height > a.height ? b : a));
+  const frame: ViewportNode = { ...tallest, id: `${first.id}-joined`, parentId: parent.id, x: first.x, y: first.y, width: parent.width, height: last.y + last.height - first.y, layout: undefined, children: group.map((n) => n.id) };
+  const nodes = { ...doc.nodes, [frame.id]: frame };
+  for (const n of group) nodes[n.id] = { ...n, parentId: frame.id, x: n.x - first.x, y: n.y - first.y };
+  return { doc: { ...doc, nodes }, frame };
+}
+
 export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): string {
   const frames = publishableFrames(doc, opts.pageId);
   if (!frames.length) throw new Error("Add a frame to the page before publishing.");
   // Full-width sections stacked in a frame make a website: each gets its own screen.
   const screens = frames.flatMap((frame) => {
-    if (frame.layout?.direction !== "vertical") return [frame];
+    if (frame.layout?.direction !== "vertical") return [{ frame, group: [frame] }];
     const parts = frame.children.map((id) => doc.nodes[id]!).filter((n) => n.visible);
-    return parts.length > 1 && parts.every((n) => n.type === "frame" && n.width >= frame.width * 0.98) ? parts : [frame];
+    const stacked = parts.length > 1 && parts.every((n) => n.type === "frame" && n.width >= frame.width * 0.98);
+    return stacked ? groupShort(parts).map((group) => ({ frame, group })) : [{ frame, group: [frame] }];
   });
-  const scenes = screens.map((frame, f) => {
-    const origin = worldBounds(doc, frame.id);
-    const base = render(withoutChildren(doc, frame.id), frame.id, `s${f}b`, opts.measurer);
-    const layers = splitLayers(doc, frame).map((layer, i) => {
-      const src = layer.shell ? withoutChildren(doc, layer.id) : doc;
+  const scenes = screens.map((screen, f) => {
+    const { doc: source, frame } = screen.group.length > 1 ? joined(doc, screen.frame, screen.group) : { doc, frame: screen.group[0]! };
+    const origin = worldBounds(source, frame.id);
+    const base = render(withoutChildren(source, frame.id), frame.id, `s${f}b`, opts.measurer);
+    const layers = splitLayers(source, frame).map((layer, i) => {
+      const src = layer.shell ? withoutChildren(source, layer.id) : source;
       const b = worldBounds(src, layer.id);
       const left = ((b.x - origin.x - BLEED) / origin.width) * 100;
       const top = ((b.y - origin.y - BLEED) / origin.height) * 100;

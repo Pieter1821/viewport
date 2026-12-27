@@ -128,7 +128,7 @@ class SvgWriter {
         .map((line, i) => `<tspan x="${num(ax)}" y="${num(i * t.lineHeight + t.lineHeight / 2)}">${esc(line) || " "}</tspan>`)
         .join("");
       body.push(
-        `<text font-family="${esc(s.fontFamily)}" font-size="${num(s.fontSize)}" font-weight="${esc(String(s.fontWeight))}"${s.letterSpacing ? ` letter-spacing="${num(s.letterSpacing)}"` : ""} text-anchor="${anchor}" dominant-baseline="central" ${fill}${filter}>${tspans}</text>`,
+        `<text font-family="${esc(s.fontFamily)}, system-ui, 'Segoe UI', sans-serif" font-size="${num(s.fontSize)}" font-weight="${esc(String(s.fontWeight))}"${s.letterSpacing ? ` letter-spacing="${num(s.letterSpacing)}"` : ""} text-anchor="${anchor}" dominant-baseline="central" ${fill}${filter}>${tspans}</text>`,
       );
       if (s.underline) {
         // Drawn as lines: SVG viewers do not all support dotted or dashed text decoration.

@@ -1,112 +1,15 @@
 import { createDocument, createNode, newId } from "./factory";
-import { hexToColor, type NodeId, type NodeType, type ViewportDocument, type ViewportNode } from "./model";
+import type { NodeId, ViewportDocument, ViewportNode } from "./model";
 import type { Op } from "./ops";
+import { INSERTABLES, websiteParts } from "./components";
+import { box, circle, text, type Spec } from "./spec";
 import { DocumentStore } from "./store";
 import { estimateMeasurer, type TextMeasurer } from "./text";
 
 /** Ready-made elements to drag onto the canvas, and templates to start from. */
 
-interface Spec {
-  type: NodeType;
-  props: Partial<ViewportNode>;
-  kids: Spec[];
-}
-
-const solid = (hex: string) => ({ type: "solid" as const, color: hexToColor(hex) });
-
-function text(name: string, characters: string, size: number, color: string, weight = 400, props: Partial<ViewportNode> = {}): Spec {
-  return {
-    type: "text",
-    kids: [],
-    props: {
-      name,
-      characters,
-      fills: [solid(color)],
-      textStyle: { fontFamily: "Inter", fontSize: size, fontWeight: weight, lineHeight: Math.round(size * (size > 32 ? 1.12 : 1.45)), letterSpacing: size > 32 ? -size * 0.025 : 0, textAlign: "left" },
-      ...props,
-    },
-  };
-}
-
-interface Box {
-  width?: number;
-  height?: number;
-  x?: number;
-  y?: number;
-  fill?: string;
-  radius?: number;
-  /** Stack the children with this gap and padding. */
-  stack?: "vertical" | "horizontal";
-  gap?: number;
-  pad?: number | [number, number];
-  align?: "start" | "center";
-}
-
-function box(name: string, o: Box, kids: Spec[] = []): Spec {
-  const [py, px] = Array.isArray(o.pad) ? o.pad : [o.pad ?? 0, o.pad ?? 0];
-  return {
-    type: "frame",
-    kids,
-    props: {
-      name,
-      x: o.x ?? 0,
-      y: o.y ?? 0,
-      width: o.width ?? 100,
-      height: o.height ?? 100,
-      fills: o.fill ? [solid(o.fill)] : [],
-      cornerRadius: o.radius ?? 0,
-      ...(o.stack
-        ? {
-            layout: { direction: o.stack, gap: o.gap ?? 0, padding: { top: py, right: px, bottom: py, left: px }, primaryAlign: o.align ?? "start", counterAlign: o.align ?? "start" },
-            horizontalSizing: o.width ? ("fixed" as const) : ("hug" as const),
-            verticalSizing: o.height ? ("fixed" as const) : ("hug" as const),
-          }
-        : {}),
-    },
-  };
-}
-
-const circle = (name: string, size: number, color: string, x = 0, y = 0): Spec => ({ type: "ellipse", kids: [], props: { name, width: size, height: size, x, y, fills: [solid(color)] } });
-
-const button = (label: string, fill = "#0A66FF", ink = "#FFFFFF") => box("Button", { stack: "horizontal", pad: [14, 26], radius: 999, fill, align: "center" }, [text("Button label", label, 16, ink, 600)]);
-
-const card = (title: string, body: string) =>
-  box("Card", { width: 360, stack: "vertical", gap: 12, pad: 32, radius: 20, fill: "#F2F4F7" }, [text("Card title", title, 24, "#0B0D12", 600), text("Card text", body, 16, "#4B5262", 400, { textAutoResize: "height", horizontalSizing: "fill" })]);
-
-const hero = () =>
-  box("Hero section", { width: 1440, stack: "vertical", gap: 28, pad: [140, 120], fill: "#0B0D12", align: "start" }, [
-    text("Headline", "Say what you do.", 96, "#FFFFFF", 700),
-    text("Supporting line", "One clear sentence about why it matters to your visitor.", 22, "#B9BFCC"),
-    button("Get in touch"),
-  ]);
-const features = () =>
-  box("Feature section", { width: 1440, stack: "horizontal", gap: 30, pad: [100, 150], fill: "#FFFFFF" }, [
-    card("Made for you", "Describe the first thing people get from working with you."),
-    card("Quick to start", "Explain how little it takes to begin."),
-    card("Here to help", "Tell them who answers when they get stuck."),
-  ]);
-const footer = () =>
-  box("Footer section", { width: 1440, stack: "vertical", gap: 16, pad: [96, 120], fill: "#0A66FF" }, [text("Closing line", "Let's make something.", 56, "#FFFFFF", 700), text("Contact", "hello@yourname.com", 20, "#FFFFFF")]);
-
-export interface Insertable {
-  key: string;
-  label: string;
-  /** Sections stack down a web page instead of landing where dropped. */
-  section?: boolean;
-  spec: () => Spec;
-}
-
-export const INSERTABLES: readonly Insertable[] = [
-  { key: "heading", label: "Heading", spec: () => text("Heading", "Your heading", 48, "#0B0D12", 700) },
-  { key: "text", label: "Text", spec: () => text("Text", "Double-click to edit this text", 18, "#0B0D12") },
-  { key: "button", label: "Button", spec: () => button("Click me") },
-  { key: "box", label: "Box", spec: () => ({ type: "rectangle", kids: [], props: { name: "Box", width: 200, height: 140, cornerRadius: 16, fills: [solid("#0A66FF")] } }) },
-  { key: "circle", label: "Circle", spec: () => circle("Circle", 140, "#22D3EE") },
-  { key: "card", label: "Card", spec: () => card("Card title", "Say something useful in a sentence or two.") },
-  { key: "hero", label: "Big intro", section: true, spec: hero },
-  { key: "features", label: "Three cards", section: true, spec: features },
-  { key: "footer", label: "Footer", section: true, spec: footer },
-];
+export { INSERTABLES };
+export type { Group, Insertable } from "./components";
 
 /** Operations that create an element (and its children). The first one creates the element itself. */
 export function buildOps(spec: Spec, parentId: NodeId, at: { x?: number; y?: number; index?: number } = {}): { id: NodeId; ops: Op[] } {
@@ -132,7 +35,7 @@ const slide = (name: string, x: number, fill: string, ink: string, title: string
   box(name, { x, width: 1280, height: 720, stack: "vertical", gap: 24, pad: [200, 100], fill }, [text("Title", title, 80, ink, 700), text("Line", line, 26, ink)]);
 
 export const TEMPLATES: readonly Template[] = [
-  { key: "website", label: "A website", hint: "Intro, three cards and a footer", frames: () => [box("Website", { width: 1440, stack: "vertical", fill: "#FFFFFF" }, [hero(), features(), footer()])] },
+  { key: "website", label: "A website", hint: "Intro, three cards and a footer", frames: () => [box("Website", { width: 1440, stack: "vertical", fill: "#FFFFFF" }, [websiteParts.hero(), websiteParts.features(), websiteParts.footer()])] },
   {
     key: "social",
     label: "A social post",
