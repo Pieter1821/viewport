@@ -1,3 +1,4 @@
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical } from "lucide-react";
 import {
   flattenTokens,
   hexToColor,
@@ -17,7 +18,6 @@ import { DEVICES } from "./devices";
 import { copiesOf, copyOf } from "@viewport/engine";
 import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
 import { FLAT, STYLES, type Tilt } from "@viewport/engine";
-import { Icon } from "./Icon";
 import { componentOf } from "../editor/parts";
 import { ColorField, IconButton, NumberField, Section, Segmented, Select } from "./controls";
 
@@ -103,9 +103,9 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         {frames.length === nodes.length && <DevicePicker editor={editor} nodes={frames} />}
         {!inFlow && (
           <div className="align-row" role="group" aria-label="Align">
-            {ALIGN.map(([edge, label, path]) => (
+            {ALIGN.map(([edge, label, Glyph]) => (
               <button key={edge} onClick={() => editor.align(edge)} aria-label={label} title={ids.length > 1 ? `${label}, against each other` : `${label} in the frame`}>
-                <Icon d={path} size={15} />
+                <Glyph size={15} strokeWidth={1.7} aria-hidden />
               </button>
             ))}
           </div>
@@ -413,12 +413,12 @@ function TiltSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] 
 const PRESETS = [["Flat", 0, 0], ["Lean back", 25, 0], ["Turn left", 0, 28], ["Turn right", 0, -28], ["Showcase", 18, -22]] as const;
 
 const ALIGN = [
-  ["left", "Align left", "M2.500 2v12M5 4.500h8v2.500H5zM5 9h5v2.500H5z"],
-  ["centre", "Align centre", "M8 2v12M3.500 4.500h9V7h-9zM5 9h6v2.500H5z"],
-  ["right", "Align right", "M13.500 2v12M3 4.500h8V7H3zM6 9h5v2.500H6z"],
-  ["top", "Align top", "M2 2.500h12M4.500 5H7v8H4.500zM9 5h2.500v5H9z"],
-  ["middle", "Align middle", "M2 8h12M4.500 3.500H7v9H4.500zM9 5h2.500v6H9z"],
-  ["bottom", "Align bottom", "M2 13.500h12M4.500 3H7v8H4.500zM9 6h2.500v5H9z"],
+  ["left", "Align left", AlignStartVertical],
+  ["centre", "Align centre", AlignCenterVertical],
+  ["right", "Align right", AlignEndVertical],
+  ["top", "Align top", AlignStartHorizontal],
+  ["middle", "Align middle", AlignCenterHorizontal],
+  ["bottom", "Align bottom", AlignEndHorizontal],
 ] as const;
 
 function TextSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {

@@ -1,9 +1,9 @@
+import { Trash2 } from "lucide-react";
 import { useRef } from "react";
 import { brandLogo, isLogoSlot, isPictureSlot } from "../editor/parts";
 import { colorToHex, hexToColor, worldBounds } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useEditorState, useRevision } from "../editor/hooks";
-import { Icon } from "./Icon";
 
 /** The few actions people want most, floating next to whatever is selected. */
 export function QuickBar({ editor, onError }: { editor: Editor; onError: (message: string) => void }) {
@@ -99,7 +99,7 @@ export function QuickBar({ editor, onError }: { editor: Editor; onError: (messag
         Front
       </button>
       <button className="quick" onClick={() => editor.deleteSelection()} title="Delete. Ctrl+Z brings it back" aria-label="Delete">
-        <Icon d="M3 4.500h10M6.500 4.500V3h3v1.500M4.500 4.500 5 13h6l.5-8.500" size={16} />
+        <Trash2 size={16} aria-hidden />
       </button>
     </div>
   );

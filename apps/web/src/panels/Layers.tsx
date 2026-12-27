@@ -1,36 +1,26 @@
+import { Circle, Diamond, Eye, EyeOff, File, Frame, Group, Image, Lock, LockOpen, MoveHorizontal, MoveVertical, PenLine, Square, Type, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { NodeId, NodeType } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
-import { Icon } from "./Icon";
-
-const LOCKED = "M4 7h8v6H4zM5.5 7V5a2.5 2.5 0 0 1 5 0v2";
-const UNLOCKED = "M4 7h8v6H4zM5.5 7V5a2.5 2.5 0 0 1 4.800-1";
-const SHOWN = "M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4zM8 6.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z";
-const HIDDEN = "M2 8s2.2 3 6 3 6-3 6-3M4 10.500 3 12M8 11v1.500M12 10.500l1 1.500";
 
 const ROW = 30;
 
-const TYPE_ICON: Record<NodeType, string> = {
-  page: "M3 3h10v10H3z",
-  frame: "M5 2v12M11 2v12M2 5h12M2 11h12",
-  group: "M3 3h4v4H3zM9 9h4v4H9z",
-  rectangle: "M3 4h10v8H3z",
-  ellipse: "M8 3a5 5 0 1 0 0 10A5 5 0 0 0 8 3z",
-  text: "M3 4h10M8 4v9",
-  vector: "M3 12 7 4l6 8",
-  image: "M3 3h10v10H3zM3 11l3-3 3 3 2-2 2 2",
+const TYPE_ICON: Record<NodeType, LucideIcon> = {
+  page: File,
+  frame: Frame,
+  group: Group,
+  rectangle: Square,
+  ellipse: Circle,
+  text: Type,
+  vector: PenLine,
+  image: Image,
 };
 
 /** A diamond marks your own components: filled for the original, outlined for a copy. */
-const DIAMOND = "M8 2l6 6-6 6-6-6z";
-
 export function TypeIcon({ type, component }: { type: NodeType; component?: "original" | "copy" }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" className={`type-icon${component ? " component" : ""}`} aria-hidden>
-      <path style={component === "original" ? { fill: "currentColor" } : undefined} d={component ? DIAMOND : TYPE_ICON[type]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  const Glyph = component ? Diamond : TYPE_ICON[type];
+  return <Glyph size={14} strokeWidth={1.6} className={`type-icon${component ? " component" : ""}`} fill={component === "original" ? "currentColor" : "none"} aria-hidden />;
 }
 
 interface Row {
@@ -157,13 +147,13 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                 </span>
                 <TypeIcon type={n.type} component={n.reusable ? "original" : n.source && doc.nodes[n.source]?.reusable ? "copy" : undefined} />
                 {renaming === r.id ? <RenameInput editor={editor} id={r.id} done={() => setRenaming(null)} /> : <span className="layer-name">{n.name}</span>}
-                {n.layout && <span className="layer-badge" title="Auto layout"><Icon d={n.layout.direction === "horizontal" ? "M2 8h12M5 5 2 8l3 3m6-6 3 3-3 3" : "M8 2v12M5 5l3-3 3 3m-6 6 3 3 3-3"} size={12} /></span>}
+                {n.layout && <span className="layer-badge" title="Auto layout">{n.layout.direction === "horizontal" ? <MoveHorizontal size={12} aria-hidden /> : <MoveVertical size={12} aria-hidden />}</span>}
                 <span className="row-actions">
                   <button className={`mini${n.locked ? " on" : ""}`} title={n.locked ? "Unlock" : "Lock"} aria-label={n.locked ? "Unlock" : "Lock"} onClick={(e) => (e.stopPropagation(), editor.updateNodes(n.locked ? "Unlock" : "Lock", [r.id], { locked: !n.locked }))}>
-                    <Icon d={n.locked ? LOCKED : UNLOCKED} size={14} />
+                    {n.locked ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
                   </button>
                   <button className={`mini${!n.visible ? " on" : ""}`} title={n.visible ? "Hide" : "Show"} aria-label={n.visible ? "Hide" : "Show"} onClick={(e) => (e.stopPropagation(), editor.updateNodes(n.visible ? "Hide" : "Show", [r.id], { visible: !n.visible }))}>
-                    <Icon d={n.visible ? SHOWN : HIDDEN} size={14} />
+                    {n.visible ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
                   </button>
                 </span>
               </div>

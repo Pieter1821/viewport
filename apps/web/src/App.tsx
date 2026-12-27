@@ -1,3 +1,4 @@
+import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildPrototype, buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
@@ -12,7 +13,6 @@ import { Licences } from "./panels/Licences";
 import { Player } from "./panels/Player";
 import { ProtoPanel } from "./panels/ProtoPanel";
 import { Logo } from "./brand/Logo";
-import { Icon } from "./panels/Icon";
 import { AddPanel, DRAG_TYPE } from "./panels/AddPanel";
 import { QuickBar } from "./panels/QuickBar";
 import { StartScreen } from "./panels/StartScreen";
@@ -20,13 +20,13 @@ import { slotAt } from "./editor/parts";
 import { actionFor, comboOf, keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
 import { Shortcuts } from "./panels/Shortcuts";
 
-const TOOLS: { tool: Tool; label: string; icon: string }[] = [
-  { tool: "move", label: "Move", icon: "M4 2l9 6-4 1 2 5-2 1-2-5-3 3z" },
-  { tool: "frame", label: "Frame", icon: "M5 1v14M11 1v14M1 5h14M1 11h14" },
-  { tool: "rectangle", label: "Rectangle", icon: "M2.5 3.5h11v9h-11z" },
-  { tool: "ellipse", label: "Ellipse", icon: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" },
-  { tool: "text", label: "Text", icon: "M3 3.5h10M8 3.5v10" },
-  { tool: "hand", label: "Hand", icon: "M5 8V4a1 1 0 0 1 2 0v3V3a1 1 0 0 1 2 0v4V4a1 1 0 0 1 2 0v6c0 3-2 4.5-4 4.5S3.5 13 3 11L2 8.5a1 1 0 0 1 2-.5z" },
+const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
+  { tool: "move", label: "Move", icon: MousePointer2 },
+  { tool: "frame", label: "Frame", icon: Frame },
+  { tool: "rectangle", label: "Rectangle", icon: Square },
+  { tool: "ellipse", label: "Ellipse", icon: Circle },
+  { tool: "text", label: "Text", icon: Type },
+  { tool: "hand", label: "Hand", icon: Hand },
 ];
 
 type FsHandle = Awaited<ReturnType<typeof saveDocumentFile>>;
@@ -400,17 +400,15 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
           <div className="tools" role="toolbar" aria-label="Tools">
             {TOOLS.map((t) => (
               <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => editor.set({ tool: t.tool })} title={`${t.label}${keysFor(t.tool as ActionId, overrides).map((k) => ` (${showCombo(k)})`).join("")}${t.tool === "hand" ? ", or hold Space" : ""}`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
-                <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden>
-                  <path d={t.icon} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
-                </svg>
+                <t.icon size={18} strokeWidth={1.7} aria-hidden />
               </button>
             ))}
             <span className="divider" />
             <button className="tool" onClick={() => editor.store.undo()} disabled={!editor.store.canUndo} title={`Undo ${editor.store.undoLabel ?? ""} (Ctrl+Z)`} aria-label="Undo">
-              <Icon d="M6 4 3 7l3 3M3 7h6.5a3.5 3.5 0 0 1 0 7H8" />
+              <Undo2 size={18} strokeWidth={1.7} aria-hidden />
             </button>
             <button className="tool" onClick={() => editor.store.redo()} disabled={!editor.store.canRedo} title={`Redo ${editor.store.redoLabel ?? ""} (Ctrl+Shift+Z)`} aria-label="Redo">
-              <Icon d="m10 4 3 3-3 3M13 7H6.500a3.500 3.500 0 0 0 0 7H8" />
+              <Redo2 size={18} strokeWidth={1.7} aria-hidden />
             </button>
           </div>
         )}
