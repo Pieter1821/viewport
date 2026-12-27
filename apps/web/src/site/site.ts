@@ -17,7 +17,7 @@ const seen = new IntersectionObserver(
 for (const el of all(".rise")) seen.observe(el);
 
 // The artwork on the first screen can be picked up and moved, as on the canvas.
-let top = 1;
+let highest = 1;
 for (const tile of all<HTMLElement>(".tile")) {
   let dx = 0;
   let dy = 0;
@@ -26,7 +26,7 @@ for (const tile of all<HTMLElement>(".tile")) {
     const y = down.clientY - dy;
     tile.setPointerCapture(down.pointerId);
     tile.classList.add("held");
-    tile.style.zIndex = String(++top);
+    tile.style.zIndex = String(++highest);
     const move = (e: PointerEvent) => {
       dx = e.clientX - x;
       dy = e.clientY - y;
