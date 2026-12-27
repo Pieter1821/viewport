@@ -26,6 +26,10 @@ Early software: the file format and features will change.
 - Hand off to developers with inspect, CSS, design tokens and an MCP server.
 - Let Claude Code or Codex design, preview, check and publish a site (see below).
 
+## Try it
+
+<https://viewport-psi-brown.vercel.app> runs in your browser. Your designs stay on your computer.
+
 ## Run it
 
 Needs [Node 22+](https://nodejs.org) and [pnpm](https://pnpm.io).
