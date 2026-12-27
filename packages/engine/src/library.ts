@@ -1,5 +1,5 @@
 import { createDocument, createNode, newId } from "./factory";
-import type { NodeId, ViewportDocument, ViewportNode } from "./model";
+import type { NodeId, Purpose, ViewportDocument, ViewportNode } from "./model";
 import type { Op } from "./ops";
 import { INSERTABLES, websiteParts } from "./components";
 import { box, circle, text, type Spec } from "./spec";
@@ -28,6 +28,7 @@ export interface Template {
   key: string;
   label: string;
   hint: string;
+  purpose?: Purpose;
   frames: () => Spec[];
 }
 
@@ -40,6 +41,7 @@ export const TEMPLATES: readonly Template[] = [
     key: "social",
     label: "A social post",
     hint: "Square, 1080 × 1080",
+    purpose: "post",
     frames: () => [
       box("Social post", { width: 1080, height: 1080, fill: "#0A66FF" }, [
         circle("Circle", 620, "#22D3EE", 610, -160),
@@ -53,6 +55,7 @@ export const TEMPLATES: readonly Template[] = [
     key: "presentation",
     label: "A presentation",
     hint: "Three slides",
+    purpose: "slides",
     frames: () => [
       slide("Slide 1", 0, "#0B0D12", "#FFFFFF", "Your big idea", "The one thing to remember."),
       slide("Slide 2", 1360, "#FFFFFF", "#0B0D12", "The problem", "Who has it, and what it costs them."),
@@ -63,6 +66,7 @@ export const TEMPLATES: readonly Template[] = [
     key: "document",
     label: "A client document",
     hint: "A4 proposal to share",
+    purpose: "document",
     frames: () => [
       box("Proposal", { width: 794, height: 1123, stack: "vertical", gap: 20, pad: 72, fill: "#FFFFFF" }, [
         text("Title", "Proposal", 56, "#0B0D12", 700),
@@ -78,6 +82,7 @@ export const TEMPLATES: readonly Template[] = [
     key: "experience",
     label: "A 3D scroll story",
     hint: "Layers that move in depth. Press Preview",
+    purpose: "story",
     frames: () => [
       box("Story", { width: 1440, height: 900, fill: "#05060A" }, [
         circle("Far planet", 520, "#1E3A8A", 820, 80),
@@ -95,6 +100,7 @@ export function buildTemplate(key: string, measurer: TextMeasurer = estimateMeas
   const template = TEMPLATES.find((t) => t.key === key);
   if (!template) throw new Error(`Unknown template ${key}`);
   const doc = createDocument(template.key === "blank" ? "Untitled" : template.label.replace(/^An? /, "My "));
+  if (template.purpose) doc.purpose = template.purpose;
   const store = new DocumentStore(doc, measurer);
   const ops = template.frames().flatMap((spec) => buildOps(spec, doc.pageIds[0]!).ops);
   store.transact("Start from template", ops);

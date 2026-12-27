@@ -13,7 +13,7 @@ export interface Finding {
 }
 
 /** Wording that ships with the ready-made parts and should not reach a real site. */
-const PLACEHOLDER = /your brand|say what you do|customer's words|one clear sentence|something useful|card title|project name|customer name|their role|headline for this article|click me|say what happens|you@example/i;
+const PLACEHOLDER = /your brand|say what you do|customer's words|one clear sentence|something useful|card title|project name|customer name|their role|headline for this article|click me|say what happens|you@example|your big idea|prepared for your client|describe the work in plain words|give the dates and the price|tell people what and when|the one thing to remember|who has it, and what it costs|the step you want them/i;
 
 const luminance = (c: Color) => {
   const f = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -24,13 +24,16 @@ const contrast = (a: Color, b: Color) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-/** The solid colour behind a layer: the nearest ancestor that paints one. */
-function behind(doc: ViewportDocument, n: ViewportNode): Color {
+/** The colours behind a layer, from the nearest ancestor that paints. None when it is a picture. */
+function behind(doc: ViewportDocument, n: ViewportNode): Color[] {
   for (let id = n.parentId; id; id = doc.nodes[id]!.parentId) {
     const paint = doc.nodes[id]!.fills.find((p) => p.visible !== false);
-    if (paint?.type === "solid" && paint.color.a > 0.5 && doc.nodes[id]!.type !== "page") return paint.color;
+    if (!paint || doc.nodes[id]!.type === "page") continue;
+    if (paint.type === "image") return [];
+    if (paint.type === "linear-gradient") return paint.stops.map((s) => s.color);
+    if (paint.color.a > 0.5) return [paint.color];
   }
-  return hexToColor("#FFFFFF")!;
+  return [hexToColor("#FFFFFF")!];
 }
 
 /** Shapes may bleed off an edge on purpose; words and buttons may not. */
@@ -57,9 +60,10 @@ export function checkDesign(doc: ViewportDocument, pageId: NodeId = doc.pageIds[
       if (PLACEHOLDER.test(words)) add("fix", n.id, `Placeholder wording: “${words.slice(0, 50)}”.`);
       const size = n.textStyle!.fontSize;
       if (size < 12) add("fix", n.id, `Text is ${size}px; use at least 12px.`);
-      const ink = n.fills.find((p) => p.type === "solid");
-      if (ink?.type === "solid") {
-        const ground = behind(doc, n);
+      const ink = n.fills.find((p) => p.type === "solid" && p.visible !== false);
+      const grounds = behind(doc, n);
+      if (ink?.type === "solid" && grounds.length) {
+        const ground = grounds.reduce((worst, c) => (contrast(ink.color, c) < contrast(ink.color, worst) ? c : worst));
         const need = size >= 24 || (size >= 18.66 && Number(n.textStyle!.fontWeight) >= 700) ? 3 : 4.5;
         const ratio = contrast(ink.color, ground);
         if (ratio < need) add("fix", n.id, `Low contrast ${ratio.toFixed(1)}:1 (needs ${need}:1): ${colorToHex(ink.color, false)} on ${colorToHex(ground, false)}.`);

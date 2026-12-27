@@ -31,7 +31,13 @@ export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
 }
 
 export function serializeDocument(doc: ViewportDocument): string {
-  return JSON.stringify(doc, null, 2) + "\n";
+  return JSON.stringify({ ...doc, assets: usedAssets(doc) }, null, 2) + "\n";
+}
+
+/** Deleted and recoloured pictures stay in memory for undo, but are not written to the file. */
+function usedAssets(doc: ViewportDocument): ViewportDocument["assets"] {
+  const references = JSON.stringify(doc.nodes);
+  return Object.fromEntries(Object.entries(doc.assets).filter(([id]) => references.includes(`"${id}"`)));
 }
 
 /** Parse, migrate and validate. Throws ValidationError with every issue found. */

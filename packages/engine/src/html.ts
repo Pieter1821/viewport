@@ -486,7 +486,7 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
   if (!screens.length) throw new Error("Add a frame to the page before publishing.");
   const dark = hasDarkMode(doc);
   const rules: Rules = { base: [], media: { desktop: [], tablet: [], phone: [] } };
-  const page: Page = { headings: headingLevels(doc, screens), anchors: new Map(screens.map((s, i) => [s.id, `screen-${i + 1}`])) };
+  const page: Page = { headings: new Map([...all.filter((n) => n.breakpointOf), ...screens].flatMap((s) => [...headingLevels(doc, [s])])), anchors: new Map(screens.map((s, i) => [s.id, `screen-${i + 1}`])) };
   const animations: string[] = [];
 
   const sections = screens.map((screen, f) => {
@@ -516,7 +516,8 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
     const versions = hidden.map((v) => {
       const node = own[v.name as Breakpoint]!;
       const scope = `s${f + 1}${v.name[0]}`;
-      const part = draw(node.id, [{ name: "desktop", doc }], scope);
+      // Named for the device, so its dark and state rules apply there.
+      const part = draw(node.id, [{ name: v.name, doc }], scope);
       rules.media[v.name].push(`.${main.tree.root.cls.replace(/^/, `s${f + 1}-`)}{display:none}`);
       rules.base.push(`.${scope}-wrap{display:none}`);
       rules.media[v.name].push(`.${scope}-wrap{display:contents}`);
@@ -542,8 +543,7 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
   const html = shell(doc.name, csp, css, screens.length === 1 ? sections[0]! : `<main class="screens">\n${sections.join("\n")}\n</main>`, HTML_JS + THEME_JS, doc);
   const about = description(doc, screens);
-  return html.replace(
-    "<title>",
-    `${about ? `<meta name="description" content="${esc(about)}">\n<meta property="og:description" content="${esc(about)}">\n` : ""}<meta property="og:title" content="${esc(doc.name)}">\n<meta property="og:type" content="website">\n<title>`,
-  );
+  const meta = `${about ? `<meta name="description" content="${esc(about)}">\n<meta property="og:description" content="${esc(about)}">\n` : ""}<meta property="og:title" content="${esc(doc.name)}">\n<meta property="og:type" content="website">\n`;
+  // A function, so that "$" in the words is not read as a replacement pattern.
+  return html.replace("<title>", () => `${meta}<title>`);
 }

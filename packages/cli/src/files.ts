@@ -78,34 +78,28 @@ export class DocumentSource {
     });
   }
 
-  /** The file a document was read from. */
-  pathOf(ref?: string): string {
-    const doc = this.get(ref);
-    const path = this.paths().find((p) => {
-      try {
-        return this.load(p).id === doc.id;
-      } catch {
-        return false;
-      }
-    });
-    return path!;
-  }
-
   /** Find a document by id, by file name, or the only document when there is one. */
   get(ref?: string): ViewportDocument {
+    return this.load(this.pathOf(ref));
+  }
+
+  /** The file `ref` means. A file name wins over an id, so a copy of a file is edited as itself. */
+  pathOf(ref?: string): string {
     const paths = this.paths();
     if (!ref) {
-      if (paths.length === 1) return this.load(paths[0]!);
+      if (paths.length === 1) return paths[0]!;
       throw new Error(paths.length === 0 ? "No documents are available." : `Several documents are open; pass documentId. Use list_documents to see them.`);
     }
-    for (const p of paths) {
-      if (basename(p) === ref || basename(p, EXTENSION) === ref) return this.load(p);
+    const named = paths.find((p) => basename(p) === ref || basename(p, EXTENSION) === ref);
+    if (named) return named;
+    const byId = paths.find((p) => {
       try {
-        if (this.load(p).id === ref) return this.load(p);
+        return this.load(p).id === ref;
       } catch {
-        /* skip unreadable files */
+        return false; // skip unreadable files
       }
-    }
+    });
+    if (byId) return byId;
     throw new Error(`Document "${ref}" not found. Use list_documents to see available documents.`);
   }
 }

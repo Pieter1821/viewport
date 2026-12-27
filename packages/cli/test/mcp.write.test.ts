@@ -74,3 +74,15 @@ test("it cannot reach outside its folder or write over other people's pages", as
   expect(readFileSync(join(dir, "about.html"), "utf8")).toBe("<h1>hand written</h1>");
   expect((await call("update_layer", { nodeId: "nope", props: { x: 1 } })).isError).toBe(true);
 });
+
+test("animations, loose shapes and copied files work", async () => {
+  const { nodeId } = await ok("add_layer", { documentId: "bakery", type: "rectangle", props: { name: "Loose", enter: "rise" } });
+  await ok("update_layer", { documentId: "bakery", nodeId, props: { loop: "float", delay: 200 } });
+  expect((await call("add_picture", { documentId: "bakery", parentId: nodeId, file: "missing.png", source: "mine", width: 10 })).content[0]!.text).not.toContain(dir);
+  expect((await call("publish_site", { documentId: "bakery", file: "index.html:x" })).isError).toBe(true);
+
+  // A copy has the same document id; asking for it by name must change the copy, not the original.
+  writeFileSync(join(dir, "copy.viewport"), readFileSync(join(dir, "bakery.viewport")));
+  await ok("update_layer", { documentId: "copy", nodeId, props: { name: "Only in the copy" } });
+  expect(readFileSync(join(dir, "bakery.viewport"), "utf8")).not.toContain("Only in the copy");
+});

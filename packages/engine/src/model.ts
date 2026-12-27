@@ -260,6 +260,10 @@ export interface TokenGroup {
   [key: string]: TokenGroup | DesignToken | string | undefined;
 }
 
+/** What a document is for, which decides how it is published. Without one it is a website. */
+export const PURPOSES = ["post", "slides", "document", "story"] as const;
+export type Purpose = (typeof PURPOSES)[number];
+
 export interface ViewportDocument {
   format: typeof DOCUMENT_FORMAT;
   schemaVersion: number;
@@ -268,6 +272,7 @@ export interface ViewportDocument {
   createdAt: string;
   updatedAt: string;
   pageIds: NodeId[];
+  purpose?: Purpose;
   nodes: Record<NodeId, ViewportNode>;
   assets: Record<string, Asset>;
   tokens: TokenGroup;

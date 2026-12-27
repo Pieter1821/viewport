@@ -5,7 +5,6 @@ import * as z from "zod";
 import {
   behaviourOps,
   buildOps,
-  buildSite,
   buildTemplate,
   checkDesign,
   createNode,
@@ -17,6 +16,7 @@ import {
   STYLES,
   TEMPLATES,
   validateDocument,
+  publishDocument,
   type Op,
   type ViewportDocument,
   type ViewportNode,
@@ -34,7 +34,8 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /** A plain file name inside the folder: no paths, no way out. */
 function inside(dir: string, name: string, extension: string): string {
-  if (name !== basename(name) || name.startsWith(".")) throw new Error("Give a file name without folders.");
+  // ":" would name a stream of another file on Windows, and a few names are devices there.
+  if (name !== basename(name) || name.startsWith(".") || name.includes(":") || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name)) throw new Error("Give a file name without folders.");
   return join(dir, extname(name).toLowerCase() === extension ? name : `${name}${extension}`);
 }
 
@@ -93,7 +94,10 @@ function patch(n: ViewportNode, p: Props): Record<string, unknown> {
     out.layout = { ...l, direction: p.direction ?? l.direction, gap: p.gap ?? l.gap, padding: pad === undefined ? l.padding : { top: pad, right: pad, bottom: pad, left: pad }, primaryAlign: p.justify ?? l.primaryAlign, counterAlign: p.alignItems ?? l.counterAlign };
   }
   if (p.linkTo !== undefined) out.link = p.linkTo ? { to: p.linkTo, transition: "slide" } : undefined;
-  if (p.enter || p.loop) out.animation = { ...n.animation, ...(p.enter ? { enter: p.enter } : {}), ...(p.loop ? { loop: p.loop } : {}), ...(p.delay !== undefined ? { delay: p.delay } : {}) };
+  if (p.enter || p.loop || p.delay !== undefined) {
+    if (!p.enter && !p.loop && !n.animation) throw new Error("delay needs an enter or loop animation.");
+    out.animation = { delay: 0, speed: 1, ...n.animation, ...(p.enter ? { enter: p.enter } : {}), ...(p.loop ? { loop: p.loop } : {}), ...(p.delay !== undefined ? { delay: p.delay } : {}) };
+  }
   return out;
 }
 
@@ -158,7 +162,8 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
       const base = createNode(type, {
         parentId: parent.id,
         name: p.name ?? (screen ? "Screen" : type),
-        ...(screen ? { x: right + 120, width: 1440, height: 900, layout: { direction: "vertical", gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "center" } } : {}),
+        ...(screen ? { x: right + 120, width: 1440, height: 900 } : {}),
+        ...(screen && type === "frame" ? { layout: { direction: "vertical", gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "center" as const } } : {}),
         ...(type === "text" ? { characters: p.text ?? "Text" } : {}),
       });
       const node = { ...base, ...patch(base, p) } as ViewportNode;
@@ -206,6 +211,7 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
   tool("add_picture", "Add picture", "Place a PNG or JPEG that is in the project folder. You must have the right to use it: say where it came from.", z.object({ documentId: docId, parentId: z.string(), file: z.string(), source: z.string().describe("Where the picture came from and its licence."), width: z.number().positive(), height: z.number().positive().optional(), index: z.number().int().min(0).optional() }), ({ documentId, parentId, file, source: origin, width, height, index }) =>
     edit(documentId, (store) => {
       need(store, parentId);
+      if (!existsSync(resolve(root, file))) throw new Error("There is no such picture in the project folder.");
       const path = realpathSync(resolve(root, file));
       if (!path.startsWith(realpathSync(root) + sep)) throw new Error("The picture must be inside the project folder.");
       const data = readFileSync(path);
@@ -224,11 +230,11 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     return { fix: findings.filter((f) => f.severity === "fix").length, consider: findings.filter((f) => f.severity === "consider").length, findings: findings.slice(0, 60) };
   });
 
-  tool("publish_site", "Publish site", "Write the website to one HTML file in the project folder: semantic HTML and CSS with phone and tablet layouts, ready to host.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
+  tool("publish_site", "Publish site", "Write the design to one HTML file in the project folder, ready to host: a website as semantic HTML and CSS with phone and tablet layouts, and a presentation, document or 3D story as what it is.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
     const path = inside(root, file, ".html");
     // Replace only pages Viewport made, never one somebody wrote.
     if (existsSync(path) && !readFileSync(path, "utf8").includes('<meta name="generator" content="Viewport">')) throw new Error(`${basename(path)} already exists and was not made by Viewport. Choose another name.`);
-    const html = buildSite(source.get(documentId));
+    const html = publishDocument(source.get(documentId));
     writeFileAtomic(path, html);
     return { file: basename(path), bytes: Buffer.byteLength(html) };
   });

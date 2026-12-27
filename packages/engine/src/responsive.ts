@@ -3,7 +3,7 @@ import { remapInteractive } from "./states";
 import { glyph } from "./parts";
 import { buildOps } from "./library";
 import { box } from "./spec";
-import type { NodeId, ViewportDocument, ViewportNode } from "./model";
+import type { NodeId, ViewportDocument, ViewportNode, TextStyle } from "./model";
 import { applyOps, subtreeIds, type NodePatch, type Op } from "./ops";
 import { DocumentStore } from "./store";
 import { estimateMeasurer, type TextMeasurer } from "./text";
@@ -39,6 +39,12 @@ export function reflow(doc: Doc, id: NodeId, width: number, measurer: TextMeasur
 
 const flow = (doc: Doc, n: ViewportNode) => n.children.map((c) => doc.nodes[c]!).filter((c) => c.visible && c.positioning !== "absolute");
 
+/** A text style at another size, with its spacing in proportion. */
+function resized(s: TextStyle, fontSize: number): TextStyle {
+  const k = fontSize / s.fontSize;
+  return { ...s, fontSize, letterSpacing: s.letterSpacing * k, lineHeight: typeof s.lineHeight === "number" && s.lineHeight > 4 ? Math.round(s.lineHeight * k) : s.lineHeight };
+}
+
 function fitText(n: ViewportNode, avail: number, narrow: boolean) {
   const s = n.textStyle!;
   const limit = narrow ? 28 : 44;
@@ -46,8 +52,7 @@ function fitText(n: ViewportNode, avail: number, narrow: boolean) {
   if (!big && n.width <= avail) return;
   if (big) {
     const size = Math.min(narrow ? 40 : 64, Math.max(limit, Math.round(s.fontSize * (narrow ? 0.62 : 0.8))));
-    const k = size / s.fontSize;
-    n.textStyle = { ...s, fontSize: size, letterSpacing: s.letterSpacing * k, ...(typeof s.lineHeight === "number" && s.lineHeight > 4 ? { lineHeight: Math.round(s.lineHeight * k) } : {}) };
+    n.textStyle = resized(s, size);
   }
   // A one-line heading that still fits stays as wide as its words, so it stays centred.
   const shrunk = Math.round(n.width * (n.textStyle!.fontSize / s.fontSize));
@@ -90,7 +95,7 @@ function scale(doc: Doc, n: ViewportNode, k: number, dy: number) {
   n.y = Math.round(n.y * k + dy);
   n.width = Math.max(1, Math.round(n.width * k));
   n.height = Math.max(1, Math.round(n.height * k));
-  if (n.textStyle) n.textStyle = { ...n.textStyle, fontSize: Math.max(11, Math.round(n.textStyle.fontSize * k)) };
+  if (n.textStyle) n.textStyle = resized(n.textStyle, Math.max(11, Math.round(n.textStyle.fontSize * k)));
   for (const c of n.children) scale(doc, doc.nodes[c]!, k, 0);
 }
 

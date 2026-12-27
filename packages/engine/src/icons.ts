@@ -13,8 +13,11 @@ export interface IconArt {
   height: number;
 }
 
+/** A tag that only draws, with quoted attributes. Anything else leaves a "<" behind. */
+const DRAWING_TAG = /<\/?(?:path|circle|ellipse|rect|line|polyline|polygon|g|defs|linearGradient|radialGradient|stop|mask|clipPath|pattern|symbol|use|title|desc|animate|animateTransform|set)(?:\s+[\w:-]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'))*\s*\/?>/g;
+
 /** True if the drawing is only a drawing: no scripts, handlers or links out. */
-export const isSafeIcon = (body: string) => !/<\s*(script|foreignObject|style|image|a)[\s>/]|\son[a-z]+\s*=|href\s*=\s*["'](?!#)|url\((?!#)/i.test(body);
+export const isSafeIcon = (body: string) => !body.replace(DRAWING_TAG, "").includes("<") && !/\son[a-z]+\s*=|href\s*=\s*["'](?!#)|url\(\s*["']?(?!#)|javascript:|attributeName\s*=\s*["'](?:xlink:)?href/i.test(body);
 
 export function iconSvg(art: IconArt, color: string): string {
   if (!isSafeIcon(art.body)) throw new Error("That icon contains more than a drawing, so it was not added.");
