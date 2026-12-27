@@ -9,13 +9,13 @@ import { estimateMeasurer, type TextMeasurer } from "./text";
 /** Ready-made elements to drag onto the canvas, and templates to start from. */
 
 export { INSERTABLES };
-export type { Group, Insertable } from "./components";
+export { GROUPS, type Group, type Insertable, type Property, type Variant } from "./components";
 
 /** Operations that create an element (and its children). The first one creates the element itself. */
-export function buildOps(spec: Spec, parentId: NodeId, at: { x?: number; y?: number; index?: number } = {}): { id: NodeId; ops: Op[] } {
+export function buildOps(spec: Spec, parentId: NodeId, at: { x?: number; y?: number; index?: number; id?: NodeId } = {}): { id: NodeId; ops: Op[] } {
   const ops: Op[] = [];
   const add = (s: Spec, parent: NodeId, extra: Partial<ViewportNode>, index?: number) => {
-    const node = createNode(s.type, { ...structuredClone(s.props), ...extra, id: newId("n_"), parentId: parent });
+    const node = createNode(s.type, { ...structuredClone(s.props), id: newId("n_"), ...extra, parentId: parent });
     ops.push({ op: "create", node, ...(index === undefined ? {} : { index }) });
     for (const k of s.kids) add(k, node.id, {});
     return node.id;

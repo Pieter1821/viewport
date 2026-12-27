@@ -148,6 +148,9 @@ export interface ViewportNode {
   /** Image nodes. */
   assetId?: string;
 
+  /** Set on the outer layer of a ready-made component, so its variant and style can be changed later. */
+  component?: { key: string; variant: Record<string, string>; style: string };
+
   /** Free-form designer notes surfaced in developer inspect. */
   annotation?: string;
 }

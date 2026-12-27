@@ -80,6 +80,11 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
     if (n.textStyle?.underline !== undefined && !["solid", "dotted", "dashed"].includes(n.textStyle.underline))
       out.push({ path: `${path}.textStyle.underline`, message: "must be solid, dotted or dashed" });
   }
+  if (n.component) {
+    const c = n.component;
+    if (typeof c.key !== "string" || typeof c.style !== "string" || !c.variant || Object.values(c.variant).some((v) => typeof v !== "string"))
+      out.push({ path: `${path}.component`, message: "must name a component, a style and text values" });
+  }
   if (n.type === "vector" && typeof n.path !== "string") out.push({ path: `${path}.path`, message: "is required for vectors" });
   if (n.type === "image" && typeof n.assetId !== "string") out.push({ path: `${path}.assetId`, message: "is required for images" });
   if (n.layout) {

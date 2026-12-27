@@ -1,5 +1,6 @@
 import type { Color, Paint, ViewportNode } from "./model";
 import { colorToHex, hexToColor } from "./model";
+import { HOVER, PRESSED } from "./parts";
 import { ACCENT, BONE, CONTROL, INK, LINE, MUTED, PALE, PANEL, TINT, WHITE, type Spec } from "./spec";
 
 /**
@@ -42,6 +43,10 @@ export const STYLES: readonly ComponentStyle[] = [
   { ...clean, key: "signal", label: "Signal", soft: "#F4F2F0", line: "#E5E7EB", cardLine: "#E5E7EB", ink: "#0C0A08", muted: "#6D6C6B", dark: "#1A1919", pale: "#D3D3D3", accent: "#E4F222", onAccent: "#0C0A08", accentText: "#0C0A08", tint: "#F8FBD0", control: 6, panel: 16, weight: 400 },
 ];
 
+const shade = (hex: string, by: number) => {
+  const c = hexToColor(hex);
+  return colorToHex({ r: c.r * by, g: c.g * by, b: c.b * by, a: 1 }, false).toUpperCase();
+};
 const hexOf = (p: Paint) => (p.type === "solid" ? colorToHex(p.color as Color, false).toUpperCase() : "");
 const paint = (hex: string): Paint => ({ type: "solid", color: hexToColor(hex) });
 
@@ -64,6 +69,8 @@ export function restyle(spec: Spec, key = "clean"): Spec {
       [BONE]: style.soft,
       [TINT]: style.tint,
       [ACCENT]: isText ? style.accentText : style.accent,
+      [HOVER]: shade(style.accent, 0.86),
+      [PRESSED]: shade(style.accent, 0.74),
       [WHITE]: isText ? (onAccent ? style.onAccent : WHITE) : isCard ? style.card : s.type === "frame" && (props.width ?? 0) >= 1200 ? style.page : WHITE,
     };
     if (from && to[from]) props.fills = [paint(to[from])];
@@ -71,7 +78,7 @@ export function restyle(spec: Spec, key = "clean"): Spec {
     if (props.cornerRadius === CONTROL) props.cornerRadius = style.control;
     else if (props.cornerRadius === PANEL) props.cornerRadius = style.panel;
     if (props.textStyle && props.textStyle.fontSize > 32) props.textStyle.fontWeight = style.weight;
-    const nowOnAccent = s.type === "frame" && from ? from === ACCENT : onAccent;
+    const nowOnAccent = s.type === "frame" && from ? [ACCENT, HOVER, PRESSED].includes(from) : onAccent;
     return { type: s.type, props, kids: s.kids.map((k) => walk(k, nowOnAccent)) };
   };
   return walk(spec, false);
