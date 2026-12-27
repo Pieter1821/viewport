@@ -36,6 +36,7 @@ test("after saving a copy, later changes are written to that file by themselves"
     const written: string[] = ((window as any).__written = []);
     (window as any).showSaveFilePicker = async () => ({
       name: "shop.viewport",
+      getFile: async () => ({ lastModified: (window as any).__modified ?? written.length }),
       createWritable: async () => {
         let text = "";
         return { write: async (t: string) => (text = t), close: async () => written.push(text) };
@@ -60,6 +61,15 @@ test("after saving a copy, later changes are written to that file by themselves"
   await rename("Coffee shop");
   await expect.poll(written).toEqual(["Before any file", "Coffee shop"]);
   await expect(page.locator(".topbar").getByRole("status")).toHaveText("Saved");
+
+  // Someone else, such as an agent, changes the file: the app must not write over it.
+  await page.evaluate(() => ((window as any).__modified = 999));
+  await rename("Mine, later");
+  await expect(page.getByRole("alert")).toContainText("was changed outside Viewport");
+  await page.getByRole("button", { name: /Not saved to file/ }).click();
+  await page.waitForTimeout(500);
+  expect(await written()).toEqual(["Before any file", "Coffee shop"]);
+  await rename("Coffee shop");
 
   // A new project must not write over the old file.
   await page.getByRole("button", { name: "More" }).click();

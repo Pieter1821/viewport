@@ -1,0 +1,56 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+/** Set up a project folder so Claude Code and Codex can design in it. */
+
+const WORKFLOW = `# Designing websites with Viewport
+
+The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this folder.
+
+## Order of work
+1. Ask what the site is for and who it is for, unless the brief says.
+2. Decide an art direction before building: one idea taken from the subject, a type scale with two or
+   three sizes that do the work, one ground colour, one ink, one accent.
+3. create_document, then build each screen. Design the sections that carry the idea yourself with
+   add_layer; use add_component for ordinary parts (navigation, forms, footers) and restyle them.
+4. Replace every placeholder word. Use only pictures you have the right to use (add_picture).
+5. Look: get_screenshot of each screen with device "desktop", "tablet" and "phone". Judge the pictures,
+   not the node tree. Fix what looks wrong.
+6. check_quality until nothing is left to fix.
+7. publish_site, and tell the person the file name.
+
+## Rules
+- Do not ship a page that looks like the template it started from.
+- Screens stack down one published page in the order they sit, top to bottom then left to right.
+- Toggles, tabs, dropdowns and accordions work when published. theme-switch adds dark mode.
+
+## Limits to tell the person about
+- Published pages are drawn as vector graphics, not semantic HTML. They are weak for search engines and
+  screen readers, and visitors cannot type into fields.
+- If the design is open in the Viewport app, it must be opened again to show your changes.
+`;
+
+export function initAgentProject(dir: string, cli: string): { written: string[]; kept: string[] } {
+  const root = resolve(dir);
+  const args = [resolve(cli), "mcp", "--dir", root, "--write"];
+  const files: Record<string, string> = {
+    "AGENTS.md": WORKFLOW,
+    "CLAUDE.md": "@AGENTS.md\n",
+    ".mcp.json": `${JSON.stringify({ mcpServers: { viewport: { command: "node", args } } }, null, 2)}\n`,
+    ".codex/config.toml": `[mcp_servers.viewport]\ncommand = "node"\nargs = [${args.map((a) => JSON.stringify(a)).join(", ")}]\n`,
+    ".claude/skills/viewport-website/SKILL.md": `---\nname: viewport-website\ndescription: Design, check and publish a website with Viewport. Use when asked to make or change a website in this folder.\n---\n\n${WORKFLOW}`,
+  };
+  const written: string[] = [];
+  const kept: string[] = [];
+  for (const [name, text] of Object.entries(files)) {
+    const path = join(root, name);
+    // Never write over what is already there.
+    if (existsSync(path)) kept.push(name);
+    else {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+      written.push(name);
+    }
+  }
+  return { written, kept };
+}

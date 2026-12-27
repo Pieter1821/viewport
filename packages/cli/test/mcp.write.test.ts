@@ -1,0 +1,76 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+
+/** An agent's whole job over the real connection: set up, design, look, check, publish. */
+
+const CLI = resolve(__dirname, "../dist/viewport.js");
+let dir: string;
+let client: Client;
+
+type Result = { content: { type: string; text?: string; data?: string }[]; isError?: boolean };
+const call = async (name: string, args: Record<string, unknown> = {}) => (await client.callTool({ name, arguments: args })) as unknown as Result;
+const ok = async (name: string, args: Record<string, unknown> = {}) => {
+  const r = await call(name, args);
+  expect(r.isError, r.content[0]?.text).toBeFalsy();
+  return JSON.parse(r.content[0]!.text!);
+};
+
+beforeAll(async () => {
+  execFileSync(process.execPath, ["build.mjs"], { cwd: resolve(__dirname, "..") });
+  dir = mkdtempSync(join(tmpdir(), "viewport-agent-"));
+  execFileSync(process.execPath, [CLI, "agent", "init", dir]);
+  // Connect with exactly what was written for the agent.
+  const config = JSON.parse(readFileSync(join(dir, ".mcp.json"), "utf8")).mcpServers.viewport;
+  client = new Client({ name: "viewport-agent-test", version: "1.0.0" });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: config.args }));
+}, 60_000);
+
+afterAll(async () => {
+  await client?.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("setup writes instructions for both agents and keeps existing files", () => {
+  for (const f of ["AGENTS.md", "CLAUDE.md", ".mcp.json", ".codex/config.toml", ".claude/skills/viewport-website/SKILL.md"]) expect(existsSync(join(dir, f)), f).toBe(true);
+  writeFileSync(join(dir, "AGENTS.md"), "mine");
+  execFileSync(process.execPath, [CLI, "agent", "init", dir]);
+  expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toBe("mine");
+});
+
+test("an agent can design, look at, check and publish a website", async () => {
+  const made = await ok("create_document", { file: "bakery", name: "Oven Street" });
+  const { nodeId: screen } = await ok("add_layer", { type: "frame", props: { name: "Home", height: 800, fill: "#FFFFFF" } });
+  await ok("add_component", { parentId: screen, component: "navbar" });
+  const { nodeId: title } = await ok("add_layer", { parentId: screen, type: "text", props: { text: "Bread from five in the morning", fontSize: 64, fill: "#EEEEEE" } });
+
+  const before = await ok("check_quality");
+  expect(before.findings.map((f: { problem: string }) => f.problem).join("\n")).toMatch(/Low contrast[\s\S]*/);
+  await ok("update_layer", { nodeId: title, props: { fill: "#111111", width: 900 } });
+  const after = await ok("check_quality");
+  expect(after.findings.filter((f: { nodeId: string }) => f.nodeId === title)).toEqual([]);
+
+  for (const device of ["desktop", "phone"]) {
+    const shot = await call("get_screenshot", { nodeId: screen, device, maxSize: 2048 });
+    writeFileSync(join(process.env.SHOTS ?? dir, `agent-${device}.png`), Buffer.from(shot.content[0]!.data!, "base64"));
+    expect(shot.content[0]!.type).toBe("image");
+    expect(shot.content[1]!.text).toContain(device === "phone" ? "390x" : "1440x");
+  }
+
+  await ok("publish_site", { file: "index" });
+  expect(readFileSync(join(dir, "index.html"), "utf8")).toContain("Oven Street");
+  expect(made.file).toBe("bakery.viewport");
+}, 60_000);
+
+test("it cannot reach outside its folder or write over other people's pages", async () => {
+  expect((await call("create_document", { file: "../escape" })).isError).toBe(true);
+  expect((await call("publish_site", { file: "../escape" })).isError).toBe(true);
+  writeFileSync(join(dir, "about.html"), "<h1>hand written</h1>");
+  expect((await call("publish_site", { file: "about" })).isError).toBe(true);
+  expect(readFileSync(join(dir, "about.html"), "utf8")).toBe("<h1>hand written</h1>");
+  expect((await call("update_layer", { nodeId: "nope", props: { x: 1 } })).isError).toBe(true);
+});

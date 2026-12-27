@@ -168,6 +168,7 @@ export function shell(title: string, csp: string, css: string, body: string, scr
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="generator" content="Viewport">
 <title>${esc(title)}</title>
 ${doc ? creditsComment(doc) : ""}
 <style>${css}</style>

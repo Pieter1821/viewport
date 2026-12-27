@@ -2,7 +2,10 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
 import {
+  adapted,
+  BREAKPOINTS,
   compactNode,
+  darkened,
   documentTree,
   exportCssVariables,
   exportDtcgJson,
@@ -18,12 +21,13 @@ import {
 } from "@viewport/engine";
 import { DocumentSource } from "./files";
 import { renderNodePng } from "./render";
+import { registerWriteTools } from "./write";
 import { VERSION } from "./version";
 
 /**
  * Viewport MCP server.
  *
- * Read-only: tools inspect documents on disk and never modify them. Responses
+ * Read-only unless started with a folder to write in (--write). Responses
  * are bounded (depth, limit, max characters) and report what was left out so
  * agents can drill down instead of receiving thousands of nodes. Local file
  * paths are never returned, only file names.
@@ -61,8 +65,13 @@ Start with get_document_summary, then get_document_tree on a page or frame (keep
 Use get_screenshot to see a frame. Use generate_design_md for a design-system summary.
 Every tool is read-only. Values come straight from the document: sizes are CSS pixels, colours are hex, token references appear as CSS variables.`;
 
-export function buildServer(source: DocumentSource): McpServer {
-  const server = new McpServer({ name: "viewport", version: VERSION }, { instructions: INSTRUCTIONS });
+const WRITE_INSTRUCTIONS = `Viewport creates, edits, previews and publishes website designs (.viewport files) in one folder.
+Build with create_document, add_layer, add_component and update_layer. Look at your work with get_screenshot using device "desktop", "tablet" and "phone",
+run check_quality until nothing is left to fix, then publish_site. Published pages are vector graphics, not semantic HTML: say so if search or accessibility matters.`;
+
+export function buildServer(source: DocumentSource, writeDir?: string): McpServer {
+  const server = new McpServer({ name: "viewport", version: VERSION }, { instructions: writeDir ? WRITE_INSTRUCTIONS : INSTRUCTIONS });
+  if (writeDir) registerWriteTools(server, source, writeDir, json, fail);
 
   const tool = <S extends z.ZodObject>(
     name: string,
@@ -82,7 +91,7 @@ export function buildServer(source: DocumentSource): McpServer {
 
   tool("get_viewport_status", "Viewport status", "Server version, mode and number of available documents.", z.object({}), () => ({
     version: VERSION,
-    mode: "read-only",
+    mode: writeDir ? "read-write" : "read-only",
     documents: source.list().length,
   }));
 
@@ -219,10 +228,13 @@ export function buildServer(source: DocumentSource): McpServer {
   tool(
     "get_screenshot",
     "Screenshot",
-    "PNG image of a node (usually a frame), rendered from the document.",
-    z.object({ documentId: docId, nodeId: z.string(), maxSize: z.number().int().min(64).max(2048).default(1024), scale: z.number().min(0.1).max(4).default(1) }),
-    async ({ documentId, nodeId, maxSize, scale }) => {
-      const doc = source.get(documentId);
+    "PNG image of a node (usually a screen), rendered from the document. Set device to see its phone or tablet layout, or dark for dark mode.",
+    z.object({ documentId: docId, nodeId: z.string(), maxSize: z.number().int().min(64).max(2048).default(1024), scale: z.number().min(0.1).max(4).default(1), device: z.enum(["desktop", "tablet", "phone"]).default("desktop"), dark: z.boolean().default(false) }),
+    async ({ documentId, nodeId, maxSize, scale, device, dark }) => {
+      let doc = source.get(documentId);
+      node(doc, nodeId);
+      if (device !== "desktop") doc = adapted(doc, nodeId, BREAKPOINTS[device].width);
+      if (dark) doc = darkened(doc);
       const n = node(doc, nodeId);
       if (n.type === "page") return fail("Pick a frame or layer, not a page.");
       const { png, width, height } = await renderNodePng(doc, nodeId, { maxSize, scale });
@@ -311,7 +323,7 @@ export function buildServer(source: DocumentSource): McpServer {
   return server;
 }
 
-export function runMcp(source: DocumentSource) {
+export function runMcp(source: DocumentSource, writeDir?: string) {
   // serveStdio speaks both the 2025 and 2026 protocol eras.
-  serveStdio(() => buildServer(source), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
+  serveStdio(() => buildServer(source, writeDir), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
 }

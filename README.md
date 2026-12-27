@@ -23,7 +23,8 @@ Early software: the file format and features will change.
 - Work in dark or light, and change any keyboard shortcut.
 - Send a client a review page they can comment on and approve.
 - Publish your frames as a web page whose layers move in 3D as visitors scroll.
-- Hand off to developers with inspect, CSS, design tokens and a read-only MCP server.
+- Hand off to developers with inspect, CSS, design tokens and an MCP server.
+- Let Claude Code or Codex design, preview, check and publish a site (see below).
 
 ## Run it
 
@@ -69,3 +70,16 @@ Browser tests use Microsoft Edge locally and Chromium in CI. If a dev server is 
 | `apps/web` | The editor |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache-2.0](LICENSE).
+
+## Designing with Claude Code or Codex
+
+```sh
+pnpm install && pnpm build
+node packages/cli/dist/viewport.js agent init path/to/your-site
+cd path/to/your-site   # then run claude or codex and describe the website
+```
+
+`agent init` writes the agent instructions and the MCP setup for both tools, and keeps any file that is
+already there. The paths it writes are for your computer. Agents can only change files inside that
+folder, and publishing never replaces a page Viewport did not make. Published pages are currently
+vector graphics rather than semantic HTML, which limits search engines and screen readers.

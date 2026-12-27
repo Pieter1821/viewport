@@ -18,6 +18,7 @@ import {
   type TreeNode,
 } from "@viewport/engine";
 import { DocumentSource, readDocumentFile, saveDocumentFile, writeFileAtomic } from "./files";
+import { initAgentProject } from "./agent";
 import { runMcp } from "./mcp";
 import { renderNodePng } from "./render";
 import { createShareServer, reviewPath } from "./share";
@@ -99,6 +100,7 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       dir: { type: "string" },
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" },
+      write: { type: "boolean" },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -234,9 +236,17 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
         emit(io, r.markdown, values.out);
         return 0;
       }
+      case "agent": {
+        if (rest[0] !== "init") throw new CliError("Usage: viewport agent init [folder]", 2);
+        const r = initAgentProject(rest[1] ?? ".", process.argv[1]!);
+        for (const f of r.written) io.out(`wrote ${f}\n`);
+        for (const f of r.kept) io.err(`kept your existing ${f}; add the Viewport part by hand`);
+        return 0;
+      }
       case "mcp": {
         if (!values.doc?.length && !values.dir) throw new CliError("viewport mcp needs --doc <file> or --dir <folder>.", 2);
-        runMcp(new DocumentSource({ files: values.doc, dir: values.dir }));
+        if (values.write && !values.dir) throw new CliError("--write needs --dir <folder>: agents only change files in that folder.", 2);
+        runMcp(new DocumentSource({ files: values.doc, dir: values.dir }), values.write ? values.dir : undefined);
         return -1; // keep running
       }
       default:

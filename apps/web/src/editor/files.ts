@@ -38,6 +38,7 @@ export async function openDocumentFile(): Promise<OpenResult | null> {
       const [handle] = await w.showOpenFilePicker(PICKER);
       if (!handle) return null;
       const file = await handle.getFile();
+      seen.set(handle, file.lastModified);
       return { doc: parseDocument(await file.text()), handle, name: file.name };
     } catch (e) {
       if ((e as DOMException).name === "AbortError") return null;
@@ -69,11 +70,14 @@ export async function saveDocumentFile(doc: ViewportDocument, handle: FsHandle |
     try {
       let h = handle;
       if (!h || saveAs) h = await w.showSaveFilePicker({ ...PICKER, suggestedName: `${safeName(doc.name)}.viewport` });
+      // A plain save must not undo someone else's work either; saving a copy is always possible.
+      if (h === handle && !saveAs && seen.has(h) && (await h.getFile()).lastModified !== seen.get(h)) throw new ChangedElsewhere(h.name);
       if (h.queryPermission && (await h.queryPermission({ mode: "readwrite" })) !== "granted") await h.requestPermission?.({ mode: "readwrite" });
       // The browser writes to a temporary file and swaps it in on close(), so a crash mid-save keeps the old file.
       const writable = await h.createWritable();
       await writable.write(text);
       await writable.close();
+      await stamp(h);
       return h;
     } catch (e) {
       if ((e as DOMException).name === "AbortError") return "cancelled";
@@ -84,12 +88,32 @@ export async function saveDocumentFile(doc: ViewportDocument, handle: FsHandle |
   return null;
 }
 
+/** When each file was last read or written by this app. */
+const seen = new WeakMap<FsHandle, number>();
+/** Failing to note the time must never turn a write that worked into a failed save. */
+const stamp = async (handle: FsHandle) => {
+  try {
+    seen.set(handle, (await handle.getFile()).lastModified);
+  } catch {
+    seen.delete(handle);
+  }
+};
+
+export class ChangedElsewhere extends Error {
+  constructor(name: string) {
+    super(`${name} was changed outside Viewport, so it was not overwritten. Open it again to see those changes, or use More, Save a copy, to keep yours too.`);
+  }
+}
+
 /** Write to a file the person already chose. False when the browser needs them to allow it again. */
 export async function autosaveToHandle(doc: ViewportDocument, handle: FsHandle): Promise<boolean> {
   if (handle.queryPermission && (await handle.queryPermission({ mode: "readwrite" })) !== "granted") return false;
+  const before = seen.get(handle);
+  if (before !== undefined && (await handle.getFile()).lastModified !== before) throw new ChangedElsewhere(handle.name);
   const writable = await handle.createWritable();
   await writable.write(serializeDocument(doc));
   await writable.close();
+  await stamp(handle);
   return true;
 }
 

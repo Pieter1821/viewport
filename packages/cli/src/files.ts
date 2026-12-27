@@ -78,6 +78,19 @@ export class DocumentSource {
     });
   }
 
+  /** The file a document was read from. */
+  pathOf(ref?: string): string {
+    const doc = this.get(ref);
+    const path = this.paths().find((p) => {
+      try {
+        return this.load(p).id === doc.id;
+      } catch {
+        return false;
+      }
+    });
+    return path!;
+  }
+
   /** Find a document by id, by file name, or the only document when there is one. */
   get(ref?: string): ViewportDocument {
     const paths = this.paths();
