@@ -22,6 +22,7 @@ Preline (its terms restrict use in competing products).
 
 ## Icons
 
+The whole Lucide set (ISC) is bundled with the app through lucide-static and works offline.
 Icon search only offers collections licensed MIT, ISC, Apache-2.0, BSD or CC0, so nothing needs a
 visible credit. Each icon keeps its collection, author, licence and licence address in the document,
 and exported pages list them in an HTML comment. Searching sends the words typed to

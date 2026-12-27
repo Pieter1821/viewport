@@ -83,7 +83,7 @@ export function AddPanel({ onIcon, doc, onPlace, measurer, onAdd, onImage, onLog
   });
 
   return (
-    <section className="add-panel">
+    <section className={`add-panel${icons ? " tall" : ""}`}>
       <div className="panel-title">
         <span>Drag onto your design</span>
       </div>

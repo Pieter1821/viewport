@@ -45,6 +45,11 @@
     "homepage": "https://lucide.dev"
   },
   {
+    "name": "lucide-static",
+    "license": "ISC",
+    "homepage": "https://lucide.dev"
+  },
+  {
     "name": "motion",
     "license": "MIT",
     "homepage": "https://github.com/motiondivision/motion#readme"

@@ -1298,3 +1298,7 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .dark-row input { width: 34px; height: 26px; padding: 0; border: 0; background: none; }
 .hint.warn { color: var(--warn); }
 .file-btn { display: block; text-align: center; cursor: pointer; }
+
+.icon-count { margin: 6px 0; font-size: 11px; color: var(--muted); }
+.icon-tile { content-visibility: auto; contain-intrinsic-size: 36px 36px; }
+.add-panel.tall { max-height: 80%; height: 80%; }

@@ -3,12 +3,11 @@
  * fetched, and only collections whose licence the project accepts are shown.
  */
 import { ICON_LICENCES, isSafeIcon, type AssetCredit, type IconArt } from "@viewport/engine";
+import { loadLucide, lucideCredit } from "./lucide";
 
 const API = "https://api.iconify.design";
 /** Shown first: consistent, well drawn sets. */
 const PREFERRED = ["lucide", "tabler", "ph", "heroicons", "material-symbols"];
-/** Shown before anything has been typed. */
-export const STARTERS = ["house", "search", "user", "heart", "star", "mail", "phone", "menu", "x", "check", "arrow-right", "shopping-cart", "calendar", "bell", "settings", "camera", "map-pin", "lock"].map((n) => `lucide:${n}`);
 
 interface Collection {
   name: string;
@@ -42,6 +41,11 @@ export const iconUrl = (id: string, color: string) => `${API}/${id.replace(":", 
 export async function fetchIcon(id: string): Promise<{ art: IconArt; credit: AssetCredit }> {
   const [prefix = "", name = ""] = id.split(":");
   if (!/^[a-z0-9-]+$/.test(prefix) || !/^[a-z0-9-]+$/.test(name)) throw new Error("That is not an icon name.");
+  // Lucide ships with the app.
+  if (prefix === "lucide") {
+    const art = (await loadLucide()).art(name);
+    if (art) return { art, credit: lucideCredit(name) };
+  }
   const [sets, data] = await Promise.all([
     get<Record<string, Collection>>(`/collections?prefixes=${prefix}`),
     get<{ width?: number; height?: number; icons: Record<string, IconArt>; aliases?: Record<string, { parent: string }> }>(`/${prefix}.json?icons=${name}`),
