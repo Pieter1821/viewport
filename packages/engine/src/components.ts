@@ -96,8 +96,9 @@ function navbar(v: Variant): Spec {
   return bar([p.brand(ink), links(quiet), p.makeButton("Get started")]);
 }
 
+const NAV_ICONS: Record<string, string> = { Home: "Home", Projects: "Folder", Messages: "Chat", Settings: "Gear" };
 const navItem = (label: string, on = false) =>
-  box(label, { width: 224, stack: "horizontal", gap: 12, pad: [11, 14], radius: CONTROL, fill: on ? TINT : undefined, counter: "center" }, [circle("Icon", 16, on ? BLUE : p.GREY), text("Label", label, 15, on ? BLUE : INK, on ? 600 : 400)]);
+  box(label, { width: 224, stack: "horizontal", gap: 12, pad: [11, 14], radius: CONTROL, fill: on ? TINT : undefined, counter: "center" }, [p.glyph(NAV_ICONS[label] ?? "Star", 18, on ? BLUE : MUTED), text("Label", label, 15, on ? BLUE : INK, on ? 600 : 400)]);
 const sidebar = (on = "Home") => box("Sidebar", { width: 256, height: 800, stack: "vertical", gap: 6, pad: [24, 16], fill: SOFT }, [p.brand(INK), box("Space", { width: 224, height: 16 }), ...["Home", "Projects", "Messages", "Settings"].map((l) => navItem(l, l === on))]);
 
 const tabs = (v: Variant) => {
@@ -260,7 +261,7 @@ const accountForm = (heading: string, action: string, fields: Spec[]) => p.panel
 const menuItem = (label: string, on = false) => box(label, { width: 224, stack: "horizontal", pad: [10, 12], radius: 6, fill: on ? SOFT : undefined }, [text("Label", label, 15, INK)]);
 
 const widgets = [
-  part("Widgets", "search", "Search bar", (v) => box("Search bar", { width: 420, stack: "horizontal", gap: 12, pad: [14, 20], radius: CONTROL, fill: WHITE, line: v.State === "Focused" ? BLUE : LINE, counter: "center" }, [circle("Icon", 16, p.GREY), text("Hint", v.State === "Filled" ? "Your search" : "Search", 16, v.State === "Filled" ? INK : p.FAINT)]), { props: { State: ["Empty", "Focused", "Filled"] } }),
+  part("Widgets", "search", "Search bar", (v) => box("Search bar", { width: 420, stack: "horizontal", gap: 12, pad: [14, 20], radius: CONTROL, fill: WHITE, line: v.State === "Focused" ? BLUE : LINE, counter: "center" }, [p.glyph("Search", 18, MUTED), text("Hint", v.State === "Filled" ? "Your search" : "Search", 16, v.State === "Filled" ? INK : p.FAINT)]), { props: { State: ["Empty", "Focused", "Filled"] } }),
   part("Widgets", "field", "Input field", (v) => p.field("Label", "Type here", 320, v.State), { props: { State: ["Empty", "Filled", "Focused", "Error", "Disabled", "Read-only"] } }),
   part("Widgets", "checkbox", "Checkbox", checkbox, { props: { State: ["Unchecked", "Checked", "Mixed", "Error", "Disabled"] } }),
   part("Widgets", "toggle", "Toggle", (v) => box("Toggle", { width: 52, height: 30, radius: 999, fill: v.State === "On" ? BLUE : p.GREY }, [circle("Knob", 24, WHITE, v.State === "On" ? 25 : 3, 3)]), { props: { State: ["On", "Off"] } }),
@@ -273,9 +274,9 @@ const widgets = [
   part("Widgets", "tooltip", "Tooltip", () => box("Tooltip", { stack: "horizontal", pad: [8, 12], radius: 6, fill: INK }, [text("Label", "A short, helpful hint", 13, WHITE, 500)])),
   part("Widgets", "notice", "Alert", (v) => {
     const [ground, accent] = TONES[v.Tone!]!;
-    return box("Notice", { width: 460, stack: "horizontal", gap: 14, pad: 18, radius: CONTROL, fill: ground, counter: "center" }, [circle("Icon", 22, accent), text("Message", "Something your visitor should know.", 15, INK, 500)]);
+    return box("Notice", { width: 460, stack: "horizontal", gap: 14, pad: 18, radius: CONTROL, fill: ground, counter: "center" }, [p.glyph("Info", 22, accent), text("Message", "Something your visitor should know.", 15, INK, 500)]);
   }, { props: { Tone: tones } }),
-  part("Widgets", "toast", "Toast", (v) => box("Toast", { width: 360, stack: "horizontal", gap: 14, pad: 16, radius: CONTROL, fill: INK, counter: "center" }, [circle("Icon", 20, TONES[v.Tone!]![1]), text("Message", "Your changes were saved.", 15, WHITE, 500)]), { props: { Tone: ["Success", "Info", "Warning", "Error"] } }),
+  part("Widgets", "toast", "Toast", (v) => box("Toast", { width: 360, stack: "horizontal", gap: 14, pad: 16, radius: CONTROL, fill: INK, counter: "center" }, [p.glyph(v.Tone === "Success" ? "Check" : "Info", 20, TONES[v.Tone!]![1]), text("Message", "Your changes were saved.", 15, WHITE, 500)]), { props: { Tone: ["Success", "Info", "Warning", "Error"] } }),
   part("Widgets", "progress", "Progress bar", (v) => box("Progress bar", { width: 360, height: 10, radius: 999, fill: SOFT }, Number(v.Value) ? [box("Done", { width: (360 * Number(v.Value)) / 100, height: 10, radius: 999, fill: BLUE })] : []), { props: { Value: ["50", "0", "25", "75", "100"] } }),
   part("Widgets", "carousel", "Carousel", () => box("Carousel", { stack: "vertical", gap: 16, counter: "center" }, [p.row("Slides", 20, [p.picture(160, 300), p.picture(640, 360), p.picture(160, 300)]), p.row("Dots", 8, [circle("Dot 1", 8, BLUE), circle("Dot 2", 8, p.GREY), circle("Dot 3", 8, p.GREY)])])),
   part("Widgets", "player", "Video player", () => box("Video player", { width: 720, height: 450, radius: PANEL, fill: INK }, [circle("Play button", 88, WHITE, 316, 160), p.glyph("Play", 32, INK, 348, 188), box("Track", { x: 24, y: 416, width: 672, height: 4, radius: 2, fill: "#585E69" }), box("Played", { x: 24, y: 416, width: 220, height: 4, radius: 2, fill: BLUE })])),

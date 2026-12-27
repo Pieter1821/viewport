@@ -15,7 +15,11 @@ export const link = (label: string, color = MUTED) => text(label, label, 16, col
 export const row = (name: string, gap: number, kids: Spec[]) => box(name, { stack: "horizontal", gap, counter: "center" }, kids);
 export const column = (name: string, gap: number, kids: Spec[]) => box(name, { stack: "vertical", gap }, kids);
 export const brand = (color: string) => row("Brand", 10, [box("Logo", { width: 28, height: 28, radius: CONTROL, fill: BLUE }), text("Name", "Your brand", 20, color, 700)]);
-export const picture = (width: number, height: number, name = "Picture goes here", radius = PANEL) => box(name, { width, height, radius, fill: LINE }, [circle("Sun", Math.round(Math.min(width, height) * 0.18), GREY, Math.round(width * 0.68), Math.round(height * 0.18))]);
+/** An empty picture: a soft field with a small photo mark in the middle, ready for a file to be dropped on it. */
+export const picture = (width: number, height: number, name = "Picture goes here", radius = PANEL) => {
+  const mark = Math.max(20, Math.min(56, Math.round(Math.min(width, height) * 0.22)));
+  return box(name, { width, height, radius, fill: SOFT, line: LINE }, [glyph("Image", mark, GREY, Math.round((width - mark) / 2), Math.round((height - mark) / 2))]);
+};
 
 const SIZES = { Small: { pad: [8, 14] as [number, number], font: 13 }, Medium: { pad: [13, 22] as [number, number], font: 15 }, Large: { pad: [17, 30] as [number, number], font: 17 } };
 
@@ -40,6 +44,13 @@ const GLYPHS: Record<string, (s: number) => string> = {
   Heart: (s) => poly(s, [[50, 90], [8, 46], [8, 24], [24, 10], [38, 12], [50, 26], [62, 12], [76, 10], [92, 24], [92, 46]]),
   Plus: (s) => poly(s, [[40, 8], [60, 8], [60, 40], [92, 40], [92, 60], [60, 60], [60, 92], [40, 92], [40, 60], [8, 60], [8, 40], [40, 40]]),
   Play: (s) => poly(s, [[22, 10], [90, 50], [22, 90]]),
+  Image: (s) => poly(s, [[0, 86], [32, 36], [52, 66], [66, 48], [100, 86]]) + poly(s, [[66, 14], [76, 10], [86, 14], [90, 24], [86, 34], [76, 38], [66, 34], [62, 24]]),
+  Home: (s) => poly(s, [[50, 8], [96, 48], [82, 48], [82, 92], [60, 92], [60, 64], [40, 64], [40, 92], [18, 92], [18, 48], [4, 48]]),
+  Folder: (s) => poly(s, [[6, 18], [40, 18], [50, 30], [94, 30], [94, 82], [6, 82]]),
+  Chat: (s) => poly(s, [[8, 14], [92, 14], [92, 70], [46, 70], [22, 90], [24, 70], [8, 70]]),
+  Gear: (s) => poly(s, [[42, 6], [58, 6], [61, 20], [73, 14], [86, 27], [80, 39], [94, 42], [94, 58], [80, 61], [86, 73], [73, 86], [61, 80], [58, 94], [42, 94], [39, 80], [27, 86], [14, 73], [20, 61], [6, 58], [6, 42], [20, 39], [14, 27], [27, 14], [39, 20]]),
+  Search: (s) => poly(s, [[28, 6], [52, 6], [70, 20], [76, 40], [70, 58], [96, 84], [84, 96], [58, 70], [40, 76], [20, 70], [6, 52], [6, 30], [16, 14], [28, 6], [30, 20], [20, 30], [20, 50], [30, 60], [50, 62], [60, 50], [62, 32], [50, 20], [30, 20]]),
+  Info: (s) => poly(s, [[40, 8], [60, 8], [60, 26], [40, 26]]) + poly(s, [[40, 36], [60, 36], [60, 92], [40, 92]]),
 };
 export const GLYPH_NAMES = Object.keys(GLYPHS);
 function poly(size: number, points: number[][]) {
