@@ -44,6 +44,52 @@ for (const tile of all<HTMLElement>(".tile")) {
   });
 }
 
+// The window: the page inside is laid out at the width chosen, then shrunk to fit if it must.
+const frame = document.querySelector<HTMLIFrameElement>(".screen iframe")!;
+const pane = document.querySelector<HTMLElement>(".screen")!;
+const grip = document.querySelector<HTMLButtonElement>(".grip")!;
+const stage = document.querySelector<HTMLElement>(".stage")!;
+const readout = document.querySelector<HTMLOutputElement>("#size")!;
+const presets = all<HTMLButtonElement>(".sizes button");
+const [NARROW, WIDE] = [390, 1280];
+let width = WIDE;
+function size(next: number) {
+  width = Math.round(Math.min(WIDE, Math.max(NARROW, next)));
+  const scale = Math.min(1, stage.clientWidth / width);
+  const height = pane.clientHeight;
+  pane.style.width = `${width * scale}px`;
+  frame.style.width = `${width}px`;
+  frame.style.height = `${height / scale}px`;
+  frame.style.scale = String(scale);
+  readout.textContent = `${width} wide`;
+  grip.setAttribute("aria-valuenow", String(width));
+  for (const p of presets) p.setAttribute("aria-pressed", String(Number(p.dataset.width) === width));
+}
+for (const p of presets) p.addEventListener("click", () => size(Number(p.dataset.width)));
+grip.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault();
+  size(width + (e.key === "ArrowLeft" ? -40 : 40));
+});
+grip.addEventListener("pointerdown", (down) => {
+  grip.setPointerCapture(down.pointerId);
+  stage.classList.add("resizing");
+  // The window stays centred, so its edge moves half as far as its width changes.
+  const from = pane.getBoundingClientRect().width;
+  const scale = from / width;
+  const move = (e: PointerEvent) => size((from + (e.clientX - down.clientX) * 2) / scale);
+  const drop = () => {
+    stage.classList.remove("resizing");
+    grip.removeEventListener("pointermove", move);
+    grip.removeEventListener("lostpointercapture", drop);
+  };
+  grip.addEventListener("pointermove", move);
+  grip.addEventListener("lostpointercapture", drop);
+});
+addEventListener("resize", () => size(width));
+// A phone opens on the phone layout, where the words can be read.
+size(stage.clientWidth < 600 ? NARROW : WIDE);
+
 // The poster turns towards the pointer.
 const tilt = document.querySelector<HTMLElement>(".tilt")!;
 tilt.addEventListener("pointermove", (e) => {

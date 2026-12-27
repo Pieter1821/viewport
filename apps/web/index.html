@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Viewport: design it, publish it. Free and open source.</title>
+    <title>Viewport: design once, fit every screen. Free and open source.</title>
     <meta name="description" content="A free design tool that runs in your browser and publishes real websites. No account." />
-    <meta property="og:title" content="Viewport: design it, publish it" />
+    <meta property="og:title" content="Viewport: design once, fit every screen" />
     <meta property="og:description" content="A free, open-source design tool that publishes real websites. No account." />
     <meta property="og:image" content="https://viewport-design.vercel.app/site/editor.jpg" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#0a4fe0" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/site/site.css" />
@@ -27,7 +27,27 @@
     </header>
 
     <main>
-      <section class="hero">
+      <section class="hero" aria-labelledby="hero-title">
+        <h1 id="hero-title">Design once.<br />Fits every screen.</h1>
+        <p>Resize this window. It is a real website, published from Viewport.</p>
+        <a class="button big" href="/app/">Start designing</a>
+        <div class="stage">
+          <div class="sizes" role="group" aria-label="Screen size">
+            <button type="button" data-width="390">Phone</button>
+            <button type="button" data-width="834">Tablet</button>
+            <button type="button" data-width="1280">Desktop</button>
+            <output id="size" aria-live="polite">1280 wide</output>
+          </div>
+          <div class="window">
+            <div class="screen"><iframe src="/site/demo/index.html" title="A made-up bakery's website, published from Viewport"></iframe></div>
+            <button type="button" class="grip" role="slider" aria-label="Width of the window" aria-valuemin="390" aria-valuemax="1280" aria-valuenow="1280"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="make" id="make" aria-labelledby="make-title">
+        <h2 id="make-title">Posters, apps, decks, whole websites.</h2>
+        <p>All made in Viewport. Pick one up and move it.</p>
         <div class="wall">
           <figure class="tile" style="--x:-3%;--y:9%;--w:25vw;--d:0.0s"><img src="/site/art/surf.jpg" width="960" height="600" alt="Surf school website" draggable="false" /><figcaption>960 × 600</figcaption></figure>
           <figure class="tile" style="--x:24%;--y:6%;--w:13vw;--d:0.7s"><img src="/site/art/market.jpg" width="600" height="760" alt="Night market poster" draggable="false" /><figcaption>600 × 760</figcaption></figure>
@@ -42,18 +62,6 @@
           <figure class="tile" style="--x:-4%;--y:79%;--w:13vw;--d:2.0s"><img src="/site/art/type.jpg" width="520" height="520" alt="Type specimen" draggable="false" /><figcaption>520 × 520</figcaption></figure>
           <figure class="tile" style="--x:91%;--y:38%;--w:12vw;--d:2.7s"><img src="/site/art/field.jpg" width="600" height="600" alt="Field notes cover" draggable="false" /><figcaption>600 × 600</figcaption></figure>
         </div>
-        <div class="card">
-          <h1>Design it.<br />Publish it.<span class="caret" aria-hidden="true"></span></h1>
-          <p>Free, in your browser, no account.</p>
-          <a class="button big" href="/app/">Start designing</a>
-        </div>
-        <p class="hint">Go on, drag something.</p>
-      </section>
-
-      <section class="make" id="make" aria-labelledby="make-title">
-        <h2 id="make-title">Posters, apps, decks, whole websites.</h2>
-        <div class="row"><div class="track"><img src="/site/art/market.jpg" width="600" height="760" alt="Night market poster" draggable="false" loading="lazy" /><img src="/site/art/surf.jpg" width="960" height="600" alt="Surf school website" draggable="false" loading="lazy" /><img src="/site/art/bank.jpg" width="390" height="760" alt="Banking app screen" draggable="false" loading="lazy" /><img src="/site/art/slide.jpg" width="960" height="540" alt="Annual review slide" draggable="false" loading="lazy" /><img src="/site/art/proposal.jpg" width="560" height="760" alt="Garden proposal cover" draggable="false" loading="lazy" /><img src="/site/art/club.jpg" width="760" height="480" alt="Run club banner" draggable="false" loading="lazy" /><img src="/site/art/player.jpg" width="390" height="760" alt="Music player screen" draggable="false" loading="lazy" /><span aria-hidden="true"><img src="/site/art/market.jpg" width="600" height="760" alt="" data-was="Night market poster" draggable="false" loading="lazy" /><img src="/site/art/surf.jpg" width="960" height="600" alt="" data-was="Surf school website" draggable="false" loading="lazy" /><img src="/site/art/bank.jpg" width="390" height="760" alt="" data-was="Banking app screen" draggable="false" loading="lazy" /><img src="/site/art/slide.jpg" width="960" height="540" alt="" data-was="Annual review slide" draggable="false" loading="lazy" /><img src="/site/art/proposal.jpg" width="560" height="760" alt="" data-was="Garden proposal cover" draggable="false" loading="lazy" /><img src="/site/art/club.jpg" width="760" height="480" alt="" data-was="Run club banner" draggable="false" loading="lazy" /><img src="/site/art/player.jpg" width="390" height="760" alt="" data-was="Music player screen" draggable="false" loading="lazy" /></span></div></div>
-        <div class="row"><div class="track"><img src="/site/art/studio.jpg" width="600" height="760" alt="Open studio poster" draggable="false" loading="lazy" /><img src="/site/art/stats.jpg" width="640" height="420" alt="Visitor dashboard" draggable="false" loading="lazy" /><img src="/site/art/sun.jpg" width="640" height="640" alt="Summer social post" draggable="false" loading="lazy" /><img src="/site/art/lamp.jpg" width="520" height="640" alt="Lamp product card" draggable="false" loading="lazy" /><img src="/site/art/type.jpg" width="520" height="520" alt="Type specimen" draggable="false" loading="lazy" /><img src="/site/art/coffee.jpg" width="390" height="560" alt="Coffee shop card" draggable="false" loading="lazy" /><img src="/site/art/field.jpg" width="600" height="600" alt="Field notes cover" draggable="false" loading="lazy" /><span aria-hidden="true"><img src="/site/art/studio.jpg" width="600" height="760" alt="" data-was="Open studio poster" draggable="false" loading="lazy" /><img src="/site/art/stats.jpg" width="640" height="420" alt="" data-was="Visitor dashboard" draggable="false" loading="lazy" /><img src="/site/art/sun.jpg" width="640" height="640" alt="" data-was="Summer social post" draggable="false" loading="lazy" /><img src="/site/art/lamp.jpg" width="520" height="640" alt="" data-was="Lamp product card" draggable="false" loading="lazy" /><img src="/site/art/type.jpg" width="520" height="520" alt="" data-was="Type specimen" draggable="false" loading="lazy" /><img src="/site/art/coffee.jpg" width="390" height="560" alt="" data-was="Coffee shop card" draggable="false" loading="lazy" /><img src="/site/art/field.jpg" width="600" height="600" alt="" data-was="Field notes cover" draggable="false" loading="lazy" /></span></div></div>
       </section>
 
       <section class="watch" aria-labelledby="watch-title">
@@ -107,9 +115,7 @@
         <h2 id="faq-title">Fair questions</h2>
         <details><summary>Is it really free?</summary><p>Yes. The code is open under the Apache 2.0 licence. There is nothing to pay and no account to make.</p></details>
         <details><summary>Where is my work kept?</summary><p>In your browser, on your computer. Save it as a file to keep a copy. Searching the extra icon libraries sends your search words to Iconify.</p></details>
-        <details><summary>Does it replace Figma?</summary><p>Not for a design team. It is early software for getting from an idea to a published page without code.</p></details>
-        <details><summary>Which browsers work?</summary><p>It is tested in Edge and Chrome's engine. Safari and Firefox have not been tested yet. The editor needs a computer; published pages work on phones.</p></details>
-        <details><summary>Do forms send messages?</summary><p>No. Fields and buttons show how a form will look, and nothing is sent.</p></details>
+        <details><summary>Where does it run?</summary><p>The editor runs on a computer, tested in Edge and Chrome's engine. The pages you publish work on phones too.</p></details>
       </section>
 
       <section class="close" aria-labelledby="close-title">

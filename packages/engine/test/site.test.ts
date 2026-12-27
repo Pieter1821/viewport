@@ -71,6 +71,23 @@ it("links menu words whatever the frame holding them is usually called", () => {
   expect(buildSiteFiles(doc)[0]!.html).toMatch(/<a [^>]*href="work\.html"[^>]*>Work<\/a>/);
 });
 
+it("folds a menu into a button on a phone, in the colour of its words", () => {
+  const doc = buildTemplate("blank");
+  const bar = box("Navbar", { width: 1280, height: 100, stack: "horizontal", primary: "space-between", pad: 40 }, [
+    box("Name", { width: 200, height: 30 }, []),
+    box("Menu", { width: 420, height: 30, stack: "horizontal", gap: 20 }, []),
+  ]);
+  applyOps(doc, buildOps(bar, doc.pageIds[0]!).ops);
+  const id = doc.nodes[doc.pageIds[0]!]!.children.at(-1)!;
+  const menu = doc.nodes[id]!.children[1]!;
+  for (const w of ["Home", "Bread", "Visit"]) applyOps(doc, [{ op: "create", node: createNode("text", { parentId: menu, characters: w, width: 120, fills: [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }] }) }]);
+  const phone = adapted(doc, id, 390);
+  const nodes = Object.values(phone.nodes);
+  expect(phone.nodes[menu]!.visible).toBe(false);
+  const icon = nodes.find((n) => n.name === "Menu icon")!;
+  expect(JSON.stringify(phone.nodes[icon.children[0]!])).toContain('"r":1,"g":1,"b":1');
+});
+
 it("keeps a stacked header to the left on a phone when it was not centred", () => {
   const doc = buildTemplate("blank");
   const bar = box("Bar", { width: 1280, height: 120, stack: "horizontal", primary: "space-between", counter: "center", pad: 40 }, [

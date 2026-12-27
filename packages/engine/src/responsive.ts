@@ -3,7 +3,7 @@ import { remapInteractive } from "./states";
 import { glyph } from "./parts";
 import { buildOps } from "./library";
 import { box } from "./spec";
-import type { NodeId, ViewportDocument, ViewportNode, TextStyle } from "./model";
+import { colorToHex, type NodeId, type ViewportDocument, type ViewportNode, type TextStyle } from "./model";
 import { applyOps, subtreeIds, type NodePatch, type Op } from "./ops";
 import { DocumentStore } from "./store";
 import { estimateMeasurer, type TextMeasurer } from "./text";
@@ -118,13 +118,15 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
   const need = () => kids.reduce((sum, c) => sum + c.width, 0) + Math.max(0, kids.length - 1) * l.gap;
 
   if (l.direction === "horizontal" && need() > inner) {
-    const links = kids.find((c) => c.name === "Links");
+    const links = kids.find((c) => c.type === "frame" && /^(links|menu|nav)$/i.test(c.name));
     if (links && n.height <= 140) {
       // A navbar folds its links away behind a menu button.
       links.visible = false;
+      // The folded bar is one button tall, and the menu opens right under it.
+      for (const k of ["top", "bottom"] as const) l.padding[k] = Math.min(l.padding[k], 12);
+      n.height = Math.min(n.height, 64);
       addMenu(doc, n, links, width);
       kids = flow(doc, n);
-      n.height = Math.min(n.height, 64);
       // With no room to breathe, the bar's button goes into the menu too.
       const button = kids.find((c) => c.name === "Button");
       const panel = n.children.map((c) => doc.nodes[c]!).find((c) => c.name === "Menu panel");
@@ -181,11 +183,13 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
 
 function addMenu(doc: Doc, bar: ViewportNode, links: ViewportNode, width: number) {
   if (bar.children.some((c) => doc.nodes[c]!.name === "Menu icon")) return;
-  const icon = box("Menu icon", { width: 40, height: 40 }, [glyph("Menu", 22, "#111827", 9, 9)]);
+  const items = links.children.map((c) => doc.nodes[c]!).filter((c) => c.type === "text");
+  // The button is drawn in the colour of the words it stands in for, so it shows on a dark bar too.
+  const ink = items[0]?.fills[0];
+  const icon = box("Menu icon", { width: 40, height: 40 }, [glyph("Menu", 22, ink?.type === "solid" ? colorToHex(ink.color) : "#111827", 9, 9)]);
   const button = buildOps(icon, bar.id);
   applyOps(doc, button.ops);
 
-  const items = links.children.map((c) => doc.nodes[c]!).filter((c) => c.type === "text");
   if (!items.length) return;
   const height = 40 + items.length * 20 + (items.length - 1) * 20;
   const spec = box("Menu panel", { width, height, stack: "vertical", gap: 20, pad: 20, fill: "#FFFFFF", line: "#E5E7EB" }, []);
