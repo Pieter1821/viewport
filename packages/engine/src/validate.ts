@@ -1,3 +1,4 @@
+import { ENTRANCES, LOOPS } from "./motion";
 import {
   CONTAINER_TYPES,
   DOCUMENT_FORMAT,
@@ -80,6 +81,9 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
     if (n.textStyle?.underline !== undefined && !["solid", "dotted", "dashed"].includes(n.textStyle.underline))
       out.push({ path: `${path}.textStyle.underline`, message: "must be solid, dotted or dashed" });
   }
+  const a = n.animation;
+  if (a && !((!a.enter || ENTRANCES.some((e) => e.key === a.enter)) && (!a.loop || LOOPS.some((l) => l.key === a.loop)) && finite(a.delay) && a.delay >= 0 && finite(a.speed) && a.speed > 0))
+    out.push({ path: `${path}.animation`, message: "needs a known preset, a delay and a speed" });
   if (n.link && !(typeof n.link.to === "string" && ["instant", "fade", "slide"].includes(n.link.transition)))
     out.push({ path: `${path}.link`, message: "needs a screen to go to and a known transition" });
   if (n.tilt && !(finite(n.tilt.x) && finite(n.tilt.y) && finite(n.tilt.perspective) && n.tilt.perspective > 0))

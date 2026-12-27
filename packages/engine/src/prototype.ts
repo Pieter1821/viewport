@@ -1,6 +1,7 @@
 import { worldBounds, type Rect } from "./geometry";
 import type { NodeId, ViewportDocument, ViewportNode } from "./model";
-import { BASE_CSS, esc, frameArt, num, publishableFrames, shell, type PublishOptions } from "./publish";
+import { motionCss } from "./motion";
+import { BASE_CSS, GROUP_CSS, esc, frameArt, num, publishableFrames, shell, type PublishOptions } from "./publish";
 import { isTilted, project } from "./tilt";
 
 /**
@@ -80,6 +81,8 @@ main{flex:1;display:grid;place-items:center;width:100%;padding:8px}
 .screen.device{width:min(var(--w),100%,calc((100svh - 72px) * var(--ratio)))}
 .screen>svg{width:100%;height:auto;overflow:hidden}
 .over{position:absolute;pointer-events:none;container-type:inline-size}.over svg,.tilt{width:100%;height:100%}
+${GROUP_CSS}
+${motionCss()}
 .hot{position:absolute;display:block;border-radius:4px}
 .hint .hot{background:rgba(0,102,255,.25);outline:2px solid #0099ff}
 [hidden]{display:none!important}

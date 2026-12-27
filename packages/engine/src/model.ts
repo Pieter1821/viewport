@@ -116,6 +116,18 @@ export interface Link {
   transition: "instant" | "fade" | "slide";
 }
 
+export type Entrance = "fade" | "rise" | "drop" | "pop" | "left" | "right" | "spin";
+export type Loop = "float" | "pulse" | "wiggle" | "turn";
+/** How a layer arrives and what it keeps doing. */
+export interface Animation {
+  enter?: Entrance;
+  loop?: Loop;
+  /** Milliseconds to wait after the screen appears. */
+  delay: number;
+  /** 1 is normal; 2 is twice as fast. */
+  speed: number;
+}
+
 export interface ViewportNode {
   id: NodeId;
   type: NodeType;
@@ -131,6 +143,7 @@ export interface ViewportNode {
   height: number;
   rotation: number;
   link?: Link;
+  animation?: Animation;
   /** The screen a prototype opens on. */
   startScreen?: boolean;
   /** 3D tilt. Children tilt with their parent, as one flat plane. */

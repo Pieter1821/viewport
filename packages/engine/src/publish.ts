@@ -1,4 +1,5 @@
 import { worldBounds } from "./geometry";
+import { animated, isAnimated, motionCss } from "./motion";
 import { isTilted, tiltTransform } from "./tilt";
 import { colorToHex, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
 import { exportSvg } from "./svg";
@@ -58,7 +59,8 @@ interface Layer {
   shell: boolean;
 }
 
-const hasTiltInside = (doc: ViewportDocument, n: ViewportNode): boolean => n.children.some((id) => isTilted(doc.nodes[id]!) || hasTiltInside(doc, doc.nodes[id]!));
+const isLifted = (n: ViewportNode) => isTilted(n) || isAnimated(n);
+const hasLiftedInside = (doc: ViewportDocument, n: ViewportNode): boolean => n.children.some((id) => isLifted(doc.nodes[id]!) || hasLiftedInside(doc, doc.nodes[id]!));
 
 /** A drawn layer, tilted in 3D when the design says so. The layer box must be a size container. */
 function tilted(n: ViewportNode, outerWidth: number, svg: string): string {
@@ -67,27 +69,32 @@ function tilted(n: ViewportNode, outerWidth: number, svg: string): string {
   return `<div class="tilt" style="transform:${tiltTransform(n.tilt!, `${num((n.tilt!.perspective / outerWidth) * 100)}cqw`)}">${svg}</div>`;
 }
 
-/** Every tilted layer of a frame that is not inside another tilted one. */
-function tiltedIn(doc: ViewportDocument, id: NodeId): NodeId[] {
-  const n = doc.nodes[id]!;
-  if (!n.visible) return [];
-  return isTilted(n) ? [id] : n.children.flatMap((c) => tiltedIn(doc, c));
+/** Every tilted or animated layer under `id` that is not inside another one. */
+function liftedIn(doc: ViewportDocument, id: NodeId): NodeId[] {
+  return doc.nodes[id]!.children.flatMap((c) => {
+    const n = doc.nodes[c]!;
+    return !n.visible ? [] : isLifted(n) ? [c] : liftedIn(doc, c);
+  });
 }
 
-/** A frame as a flat drawing, with its tilted layers laid back over it in 3D. */
-export function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: string, measurer?: TextMeasurer): string {
-  const ids = tiltedIn(doc, frame.id);
-  if (!ids.length) return render(doc, frame.id, prefix, measurer);
+/** A frame or layer as a flat drawing, with its tilted and animated layers laid back over it. */
+export function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: string, measurer?: TextMeasurer, padding = 0): string {
+  const ids = liftedIn(doc, frame.id);
+  if (!ids.length) return render(doc, frame.id, prefix, measurer, padding);
   const nodes = { ...doc.nodes };
   for (const id of ids) nodes[id] = { ...nodes[id]!, visible: false };
-  const origin = worldBounds(doc, frame.id);
+  const box = worldBounds(doc, frame.id);
+  const origin = { x: box.x - padding, y: box.y - padding, width: box.width + padding * 2, height: box.height + padding * 2 };
   const over = ids.map((id, i) => {
+    const n = doc.nodes[id]!;
     const b = worldBounds(doc, id);
     const width = b.width + BLEED * 2;
     const style = `left:${num(((b.x - origin.x - BLEED) / origin.width) * 100)}%;top:${num(((b.y - origin.y - BLEED) / origin.height) * 100)}%;width:${num((width / origin.width) * 100)}%;height:${num(((b.height + BLEED * 2) / origin.height) * 100)}%`;
-    return `<div class="over" style="${style}">${tilted(doc.nodes[id]!, width, render(doc, id, `${prefix}t${i}`, measurer, BLEED))}</div>`;
+    return `<div class="over" style="${style}">${animated(n, width, tilted(n, width, frameArt(doc, n, `${prefix}t${i}`, measurer, BLEED)))}</div>`;
   });
-  return render({ ...doc, nodes }, frame.id, prefix, measurer) + over.join("");
+  // Nested overlays are positioned against this box, so it needs to be one.
+  const art = render({ ...doc, nodes }, frame.id, prefix, measurer, padding) + over.join("");
+  return padding ? `<div class="group">${art}</div>` : art;
 }
 
 function splitLayers(doc: ViewportDocument, frame: ViewportNode): Layer[] {
@@ -97,7 +104,7 @@ function splitLayers(doc: ViewportDocument, frame: ViewportNode): Layer[] {
       const child = doc.nodes[id]!;
       if (!child.visible) continue;
       // A tilted layer stays whole; a parent of one is split however deep it is.
-      const split = child.type === "frame" && child.children.length > 0 && (depth < SPLIT_DEPTH || hasTiltInside(doc, child)) && !child.rotation && child.opacity === 1 && !isTilted(child);
+      const split = child.type === "frame" && child.children.length > 0 && (depth < SPLIT_DEPTH || hasLiftedInside(doc, child)) && !child.rotation && child.opacity === 1 && !isLifted(child);
       out.push({ id, depth, shell: split });
       if (split) walk(child, depth + 1);
     }
@@ -136,6 +143,8 @@ ${body}
 
 export const BASE_CSS = `*{box-sizing:border-box}html,body{margin:0;background:#050506;color:#fff;font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}svg{display:block;overflow:visible}`;
 
+export const GROUP_CSS = ".group{position:relative;width:100%;height:100%;container-type:inline-size}.group>svg{width:100%;height:100%}";
+
 // ---------- 3D website
 
 const SITE_CSS = `${BASE_CSS}
@@ -143,12 +152,18 @@ const SITE_CSS = `${BASE_CSS}
 .stage{position:relative;width:min(100%,calc(88svh * var(--ratio)),var(--w));aspect-ratio:var(--ratio);transform-style:preserve-3d;transform:rotateX(calc(var(--p,0) * 14deg + var(--my,0) * -4deg)) rotateY(calc(var(--mx,0) * 7deg))}
 .base,.layer{position:absolute;pointer-events:none}
 .layer{container-type:inline-size}.tilt{width:100%;height:100%}
+.over{position:absolute;pointer-events:none;container-type:inline-size}
+${GROUP_CSS}
+.scene:not(.seen) :is(.enter,.loop){animation-play-state:paused}
+${motionCss()}
 .base{inset:0}
 .base svg,.layer svg,.tilt svg{width:100%;height:100%}
 .layer{transform:translate3d(0,calc(var(--p,0) * var(--z) * 1.4px),calc((1 - var(--p,0) * var(--p,0)) * var(--z) * 1px + var(--p,0) * var(--p,0) * var(--z) * 3px))}
 @media (prefers-reduced-motion:reduce){.stage,.layer{transform:none}}`;
 
-const SITE_JS = `(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+const SITE_JS = `(()=>{const seen=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add("seen")),{threshold:.25});
+document.querySelectorAll(".scene").forEach(s=>seen.observe(s));
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 const scenes=[...document.querySelectorAll(".scene")];let mx=0,my=0,queued=false;
 const clamp=v=>Math.max(-1,Math.min(1,v));
 function draw(){queued=false;const h=innerHeight;for(const s of scenes){const r=s.getBoundingClientRect();if(r.bottom<0||r.top>h)continue;
@@ -210,7 +225,7 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
       const height = ((b.height + BLEED * 2) / origin.height) * 100;
       // Depth in px: deeper nesting and later siblings sit closer to the viewer.
       const z = layer.depth * 34 + i * 3;
-      return `<div class="layer" style="left:${num(left)}%;top:${num(top)}%;width:${num(width)}%;height:${num(height)}%;--z:${z}">${tilted(src.nodes[layer.id]!, b.width + BLEED * 2, render(src, layer.id, `s${f}l${i}`, opts.measurer, BLEED))}</div>`;
+      return `<div class="layer" style="left:${num(left)}%;top:${num(top)}%;width:${num(width)}%;height:${num(height)}%;--z:${z}">${animated(src.nodes[layer.id]!, b.width + BLEED * 2, tilted(src.nodes[layer.id]!, b.width + BLEED * 2, frameArt(src, src.nodes[layer.id]!, `s${f}l${i}`, opts.measurer, BLEED)))}</div>`;
     });
     const tint = frameColor(frame);
     return `<section class="scene"${tint ? ` style="background:color-mix(in srgb,${tint} 12%,#050506)"` : ""}><div class="stage" style="--w:${num(origin.width)}px;--ratio:${num(origin.width / origin.height)}"><div class="base">${base}</div>${layers.join("")}</div></section>`;
@@ -229,6 +244,7 @@ h1{font-size:22px;margin:0;letter-spacing:-.02em}h2{font-size:14px;margin:0 0 10
 .art{position:relative;cursor:crosshair}
 .art>svg{width:100%;height:auto;overflow:hidden}
 .over{position:absolute;pointer-events:none;container-type:inline-size}.over svg,.tilt{width:100%;height:100%}
+${GROUP_CSS}
 .pin{position:absolute;width:26px;height:26px;margin:-26px 0 0 0;border:0;border-radius:13px 13px 13px 2px;background:#0066ff;color:#fff;padding:0;font-size:12px;font-weight:600;line-height:26px;cursor:pointer}
 aside{position:sticky;top:0;height:100svh;background:#0f1011;padding:24px;display:flex;flex-direction:column;gap:16px;overflow:auto}
 input,textarea,button{font:inherit;color:inherit}
