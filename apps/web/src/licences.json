@@ -30,14 +30,64 @@
     "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react"
   },
   {
+    "name": "@vercel/blob",
+    "license": "Apache-2.0",
+    "homepage": "https://vercel.com/storage/blob"
+  },
+  {
+    "name": "@vercel/cli-config",
+    "license": "Apache-2.0",
+    "homepage": "https://vercel.com/docs/projects/project-configuration/global-configuration"
+  },
+  {
+    "name": "@vercel/cli-exec",
+    "license": "Apache-2.0",
+    "homepage": "https://vercel.com"
+  },
+  {
+    "name": "@vercel/oidc",
+    "license": "Apache-2.0",
+    "homepage": "https://vercel.com"
+  },
+  {
+    "name": "cross-spawn",
+    "license": "MIT",
+    "homepage": "https://github.com/moxystudio/node-cross-spawn"
+  },
+  {
     "name": "csstype",
     "license": "MIT",
     "homepage": "https://github.com/frenic/csstype#readme"
   },
   {
+    "name": "execa",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/execa#readme"
+  },
+  {
     "name": "framer-motion",
     "license": "MIT",
     "homepage": "https://github.com/motiondivision/motion#readme"
+  },
+  {
+    "name": "get-stream",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/get-stream#readme"
+  },
+  {
+    "name": "human-signals",
+    "license": "Apache-2.0",
+    "homepage": "https://git.io/JeluP"
+  },
+  {
+    "name": "is-stream",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/is-stream#readme"
+  },
+  {
+    "name": "isexe",
+    "license": "ISC",
+    "homepage": "https://github.com/isaacs/isexe#readme"
   },
   {
     "name": "lucide-react",
@@ -48,6 +98,16 @@
     "name": "lucide-static",
     "license": "ISC",
     "homepage": "https://lucide.dev"
+  },
+  {
+    "name": "merge-stream",
+    "license": "MIT",
+    "homepage": "https://github.com/grncdr/merge-stream#readme"
+  },
+  {
+    "name": "mimic-fn",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/mimic-fn#readme"
   },
   {
     "name": "motion",
@@ -65,6 +125,26 @@
     "homepage": "https://github.com/motiondivision/motion#readme"
   },
   {
+    "name": "npm-run-path",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/npm-run-path#readme"
+  },
+  {
+    "name": "onetime",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/onetime#readme"
+  },
+  {
+    "name": "os-paths",
+    "license": "MIT",
+    "homepage": "https://github.com/rivy/js.os-paths#readme"
+  },
+  {
+    "name": "path-key",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/path-key#readme"
+  },
+  {
     "name": "react",
     "license": "MIT",
     "homepage": "https://react.dev/"
@@ -78,6 +158,41 @@
     "name": "scheduler",
     "license": "MIT",
     "homepage": "https://react.dev/"
+  },
+  {
+    "name": "shebang-command",
+    "license": "MIT",
+    "homepage": "https://github.com/kevva/shebang-command#readme"
+  },
+  {
+    "name": "shebang-regex",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/shebang-regex#readme"
+  },
+  {
+    "name": "signal-exit",
+    "license": "ISC",
+    "homepage": "https://github.com/tapjs/signal-exit"
+  },
+  {
+    "name": "strip-final-newline",
+    "license": "MIT",
+    "homepage": "https://github.com/sindresorhus/strip-final-newline#readme"
+  },
+  {
+    "name": "which",
+    "license": "ISC",
+    "homepage": "https://github.com/isaacs/node-which#readme"
+  },
+  {
+    "name": "xdg-app-paths",
+    "license": "MIT",
+    "homepage": "https://github.com/rivy/js.xdg-app-paths#readme"
+  },
+  {
+    "name": "xdg-portable",
+    "license": "MIT",
+    "homepage": "https://github.com/rivy/js.xdg-portable#readme"
   },
   {
     "name": "zod",

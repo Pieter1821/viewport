@@ -31,6 +31,8 @@ export interface PublishOptions {
 export interface ReviewOptions extends PublishOptions {
   /** URL that accepts and returns feedback. Without it, feedback stays in the client's browser. */
   feedbackUrl?: string;
+  /** The page is shown inside another that saves the feedback, and talks to it by message. */
+  bridge?: boolean;
 }
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -342,6 +344,7 @@ function render(){
 function note(t){$("note").textContent=t}
 async function push(entry){
  if(entry.type==="comment")state.comments.push(entry);else state.decision=entry;render();
+ if(cfg.bridge){parent.postMessage({viewport:"entry",entry},"*");note("Sending.");return}
  if(!cfg.url){localStorage.setItem(key,JSON.stringify(state));note("Saved in this browser. Use Copy feedback to send it back.");return}
  try{const r=await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(entry)});
   if(!r.ok)throw new Error();state=await r.json();render();note("Sent.")}
@@ -354,6 +357,7 @@ $("cancel").onclick=()=>{$("compose").hidden=true;draft=null};
 $("approve").onclick=()=>push({type:"decision",approved:true,author:name(),at:new Date().toISOString()});
 $("changes").onclick=()=>push({type:"decision",approved:false,author:name(),at:new Date().toISOString()});
 if(cfg.url){$("copy").hidden=true;fetch(cfg.url).then(r=>r.ok?r.json():state).then(s=>{state=s;render()}).catch(()=>note("Could not load earlier feedback."))}
+else if(cfg.bridge){$("copy").hidden=true;addEventListener("message",e=>{if(e.source!==parent||e.data?.viewport!=="feedback")return;if(e.data.state){state=e.data.state;render()}note(e.data.note||"")});parent.postMessage({viewport:"ready"},"*")}
 else{try{state=JSON.parse(localStorage.getItem(key))||state}catch{}}
 $("copy").onclick=()=>navigator.clipboard.writeText(JSON.stringify({document:cfg.id,...state},null,2)).then(()=>note("Copied. Paste it into an email to your designer."),()=>note("Could not copy."));
 render()})();`;
@@ -368,7 +372,7 @@ export function buildReviewPage(doc: ViewportDocument, opts: ReviewOptions = {})
     )
     .join("\n");
   // "<" is escaped so the JSON cannot close its own script element.
-  const cfg = JSON.stringify({ id: doc.id, url: opts.feedbackUrl ?? null }).replace(/</g, "\\u003c");
+  const cfg = JSON.stringify({ id: doc.id, url: opts.feedbackUrl ?? null, bridge: !!opts.bridge }).replace(/</g, "\\u003c");
   const body = `<main><h1>${esc(doc.name)}</h1>
 ${figures}
 </main>

@@ -10,17 +10,20 @@
     "dev": "pnpm --filter @viewport/web dev",
     "build": "pnpm -r build",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/engine && tsc -p packages/cli && tsc -p apps/web",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/cli && tsc -p apps/web && tsc -p server",
     "e2e": "pnpm --filter @viewport/web e2e",
     "hooks": "git config core.hooksPath .githooks",
     "licences": "node scripts/check-licences.mjs",
     "check": "pnpm licences && pnpm typecheck && pnpm --filter @viewport/cli build && pnpm test && pnpm e2e && pnpm build"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
     "typescript": "7.1.2",
-    "vitest": "5.1.2",
-    "@types/node": "26.6.12"
+    "vitest": "5.1.2"
   },
   "description": "Free, open-source, local-first design tool with developer inspect and an MCP server for AI agents.",
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@vercel/blob": "^3.0.1"
+  }
 }

@@ -26,7 +26,13 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 ## Try it
 
-<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer.
+<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer, except for the pages you share with a client link.
+
+## Client links
+
+**Share** uploads a copy of the current page, without hidden layers or designer notes, and gives a link such as `/r/<code>`. A client can view it, pin comments and approve, with no account. The link never expires. The maker can update or delete it from the same dialog, in the same browser.
+
+Online, the links are served by `server/share.ts` and kept in a private Vercel Blob store. When developing, they are kept in memory.
 
 ## Run it
 

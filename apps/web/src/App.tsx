@@ -9,6 +9,7 @@ import { useShortcuts } from "./editor/useShortcuts";
 import { zip } from "./editor/zip";
 import { Canvas } from "./canvas/Canvas";
 import { createCanvasMeasurer } from "./canvas/renderer";
+import { ShareDialog } from "./panels/ShareDialog";
 import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
 import { DevPanel } from "./panels/DevPanel";
@@ -239,6 +240,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   };
 
   const [showLicences, setShowLicences] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
   const stopPlaying = useCallback(() => setPlaying(null), []);
   const prototype = (then: (html: string) => void) => {
@@ -265,7 +267,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   }, [theme, editor]);
 
   const showKeys = useCallback(() => setShowShortcuts(true), []);
-  useShortcuts({ editor, overrides, blocked: showShortcuts || showLicences || !!starting || !!playing, viewport, open, save, showKeys });
+  useShortcuts({ editor, overrides, blocked: showShortcuts || showLicences || sharing || !!starting || !!playing, viewport, open, save, showKeys });
 
   const nodeCount = Object.keys(editor.doc.nodes).length;
   const saveLabel = { saved: "Saved", unsaved: "Not saved to file", saving: "Saving", local: "Saved" }[saveState];
@@ -283,7 +285,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         { label: "Project settings", run: () => editor.set({ mode: "design", selection: [] }) },
       ],
     },
-    { title: "Share", items: [{ label: "Client review", run: () => publish("review") }, { label: "3D scroll showcase", run: () => publish("showcase") }] },
+    { title: "Share", items: [{ label: "Client link", run: () => setSharing(true) }, { label: "Client review", run: () => publish("review") }, { label: "3D scroll showcase", run: () => publish("showcase") }] },
     {
       title: "View and help",
       items: [
@@ -328,6 +330,9 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
             Prototype
           </button>
         </div>
+        <button className="text-btn" onClick={() => setSharing(true)} title="Get a link to send to a client">
+          Share
+        </button>
         <button className="text-btn" onClick={() => publish("preview")} title="Open it in a new tab, as others will see it">
           Preview
         </button>
@@ -337,6 +342,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         <TopMenu groups={menu} />
       </header>
 
+      {sharing && <ShareDialog doc={editor.store.doc} pageId={st.pageId} onClose={() => setSharing(false)} />}
       {error && (
         <div className="toast" role="alert">
           {error}

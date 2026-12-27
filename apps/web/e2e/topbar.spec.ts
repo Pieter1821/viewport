@@ -6,7 +6,7 @@ test("the top bar keeps only what is used all the time", async ({ page }, info) 
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   await expect(page.locator("#splash")).toHaveCount(0);
   const bar = page.locator(".topbar");
-  await expect(bar.getByRole("button")).toHaveText(["", "", "Preview", "Publish", ""]);
+  await expect(bar.getByRole("button")).toHaveText(["", "", "Share", "Preview", "Publish", ""]);
   await expect(bar.getByRole("status")).toHaveText("Saved");
 
   await bar.getByRole("textbox", { name: "Project name" }).fill("Coffee shop");

@@ -3,5 +3,14 @@
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter @viewport/web build",
-  "outputDirectory": "apps/web/dist"
+  "outputDirectory": "apps/web/dist",
+  "regions": [
+    "cpt1"
+  ],
+  "rewrites": [
+    {
+      "source": "/r/:id",
+      "destination": "/r/index.html"
+    }
+  ]
 }

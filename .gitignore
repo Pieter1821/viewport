@@ -13,3 +13,5 @@ test-results/
 playwright-report/
 .taste-skill/
 .vercel
+.env*
+server-dist
