@@ -1,0 +1,14 @@
+{
+  "name": "@viewport/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Viewport document engine: model, transactions, geometry, layout, inspect and export.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "license": "Apache-2.0"
+}
