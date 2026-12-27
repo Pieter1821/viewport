@@ -14,18 +14,18 @@ async function download(page: import("@playwright/test").Page, button: string, p
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.evaluate(() => indexedDB.deleteDatabase("viewport"));
-  await page.goto("/");
+  await page.goto("/app/");
   await page.waitForFunction(() => (window as any).__viewport);
   await page.getByRole("button", { name: "Just look around" }).click();
   await expect(page.locator("dialog.start")).toHaveCount(0);
 });
 
 test("publish: a real web page with headings, buttons and fields", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.evaluate(() => indexedDB.deleteDatabase("viewport"));
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   await page.evaluate(() => {

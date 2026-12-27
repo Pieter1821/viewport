@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 test("a splash screen shows while loading, then leaves", async ({ page }) => {
-  await page.goto("/", { waitUntil: "commit" });
+  await page.goto("/app/", { waitUntil: "commit" });
   await expect(page.getByRole("status", { name: "Loading Viewport" })).toBeVisible();
   await expect(page.locator("#splash")).toHaveCount(0);
 });
 
 test("a card can be tilted in 3D, lined up, and a frame sized to a phone", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await page.getByRole("button", { name: "Add button" }).click();

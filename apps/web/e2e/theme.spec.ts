@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("light mode covers the chrome and canvas and is remembered", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   const canvasPixel = () => page.evaluate(() => [...document.querySelector("canvas")!.getContext("2d")!.getImageData(4, 4, 1, 1).data.slice(0, 3)]);

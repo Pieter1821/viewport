@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** What a first-time person does: pick a starting point, drag things in, adjust them. */
 async function start(page: Page, choice: RegExp) {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: choice }).click();
   await page.waitForFunction(() => (window as any).__viewport);
 }
@@ -11,7 +11,7 @@ const count = (page: Page, type: string) => page.evaluate((type) => Object.value
 test("start a website, drag a section in, then undo", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/app/");
   await expect(page.getByRole("heading", { name: "What do you want to make?" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("start.png"), animations: "disabled" });
   await start(page, /A website/);

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("two screens can be linked and clicked through", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await expect(page.locator("#splash")).toHaveCount(0);

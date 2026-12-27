@@ -13,11 +13,11 @@ async function boot(page: Page, fresh = true) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   if (fresh) {
-    await page.goto("/");
+    await page.goto("/app/");
     await expect(page.locator("#splash")).toHaveCount(0);
     await page.evaluate(() => indexedDB.deleteDatabase("viewport"));
   }
-  await page.goto("/");
+  await page.goto("/app/");
   await expect(page.locator("#splash")).toHaveCount(0);
   await page.waitForFunction(() => (window as unknown as Win).__viewport && (window as unknown as Win).__viewportEngine);
   if (fresh) {

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("text can be underlined and the canvas draws it", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await page.getByRole("button", { name: "Add Heading" }).click();

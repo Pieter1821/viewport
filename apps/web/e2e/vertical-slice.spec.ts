@@ -56,10 +56,10 @@ test("vertical slice: create, edit, save, reopen, inspect, export, MCP", async (
   page.on("pageerror", (e) => errors.push(e.message));
 
   // 1-2. Open Viewport with a new local document.
-  await page.goto("/?new");
+  await page.goto("/app/?new");
   await expect(page.locator("#splash")).toHaveCount(0);
   await page.evaluate(() => indexedDB.deleteDatabase("viewport"));
-  await page.goto("/?new");
+  await page.goto("/app/?new");
   await expect(page.locator("#splash")).toHaveCount(0);
   await page.waitForFunction(() => (window as unknown as Win).__viewport);
   await expect(page.locator(".layer-row")).toHaveCount(0);

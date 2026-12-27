@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   await expect(page.locator("#splash")).toHaveCount(0);

@@ -19,7 +19,7 @@ test("make a second page, preview it and publish both", async ({ page, context }
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: /A website/ }).click();
   await expect(page.locator("#splash")).toHaveCount(0);
 

@@ -10,5 +10,6 @@ export default defineConfig({
     // until the server restarts, and the app shows a blank page (seen on Windows).
     watch: { awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 20 } },
   },
-  build: { target: "es2022", sourcemap: true },
+  // The landing page is at the root; the editor is at /app/.
+  build: { target: "es2022", sourcemap: true, rollupOptions: { input: { site: "index.html", app: "app/index.html" } } },
 });
