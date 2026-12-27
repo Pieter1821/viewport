@@ -1,0 +1,235 @@
+import { worldBounds } from "./geometry";
+import { colorToHex, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
+import { exportSvg } from "./svg";
+import type { TextMeasurer } from "./text";
+
+/**
+ * Turn a document into standalone web pages:
+ *
+ *  - buildSite: every top-level frame becomes a full-screen section whose
+ *    layers separate in 3D as the visitor scrolls and moves the pointer.
+ *  - buildReviewPage: a client link. Frames, pinned comments, approve or
+ *    request changes.
+ *
+ * Both are one HTML file with no external requests. Only what is visible is
+ * written out: hidden layers, designer notes, tokens and layer names are not.
+ */
+
+export interface PublishOptions {
+  measurer?: TextMeasurer;
+  /** Defaults to the first page. */
+  pageId?: NodeId;
+}
+
+export interface ReviewOptions extends PublishOptions {
+  /** URL that accepts and returns feedback. Without it, feedback stays in the client's browser. */
+  feedbackUrl?: string;
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const num = (v: number) => String(+v.toFixed(3));
+/** Padding around a layer's SVG so shadows and blurs are not cut off. */
+const BLEED = 48;
+/** How deep nested frames are split into separate 3D layers. */
+const SPLIT_DEPTH = 2;
+
+/** The visible frames of a page, in reading order (top to bottom, then left to right). */
+export function publishableFrames(doc: ViewportDocument, pageId: NodeId = doc.pageIds[0]!): ViewportNode[] {
+  const page = doc.nodes[pageId];
+  if (!page) throw new Error(`Page ${pageId} does not exist`);
+  return page.children
+    .map((id) => doc.nodes[id]!)
+    .filter((n) => n.visible && n.type === "frame" && n.width > 0 && n.height > 0)
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+function render(doc: ViewportDocument, id: NodeId, prefix: string, measurer: TextMeasurer | undefined, padding = 0): string {
+  return exportSvg(doc, id, { measurer, padding, idPrefix: prefix })
+    .replace(/ data-name="[^"]*"/g, "")
+    .replace(/font-family="([^",]+)"/g, 'font-family="$1, system-ui, sans-serif"')
+    .trim();
+}
+
+interface Layer {
+  id: NodeId;
+  depth: number;
+  /** Draw the node without its children; they get their own layers. */
+  shell: boolean;
+}
+
+function splitLayers(doc: ViewportDocument, frame: ViewportNode): Layer[] {
+  const out: Layer[] = [];
+  const walk = (n: ViewportNode, depth: number) => {
+    for (const id of n.children) {
+      const child = doc.nodes[id]!;
+      if (!child.visible) continue;
+      const split = child.type === "frame" && child.children.length > 0 && depth < SPLIT_DEPTH && !child.rotation && child.opacity === 1;
+      out.push({ id, depth, shell: split });
+      if (split) walk(child, depth + 1);
+    }
+  };
+  walk(frame, 1);
+  return out;
+}
+
+function withoutChildren(doc: ViewportDocument, id: NodeId): ViewportDocument {
+  return { ...doc, nodes: { ...doc.nodes, [id]: { ...doc.nodes[id]!, children: [] } } };
+}
+
+/** The first solid fill of a frame, used to tint the section around it. */
+function frameColor(n: ViewportNode): string | null {
+  const p = n.fills.find((f) => f.type === "solid" && f.visible !== false);
+  return p?.type === "solid" ? colorToHex(p.color, false) : null;
+}
+
+function shell(title: string, csp: string, css: string, body: string, script: string): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<title>${esc(title)}</title>
+<style>${css}</style>
+</head>
+<body>
+${body}
+<script>${script}</script>
+</body>
+</html>
+`;
+}
+
+const BASE_CSS = `*{box-sizing:border-box}html,body{margin:0;background:#050506;color:#fff;font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}svg{display:block;overflow:visible}`;
+
+// ---------- 3D website
+
+const SITE_CSS = `${BASE_CSS}
+.scene{min-height:100svh;display:grid;place-items:center;padding:6vh 4vw;perspective:1400px;overflow:clip}
+.stage{position:relative;width:min(100%,calc(88svh * var(--ratio)),var(--w));aspect-ratio:var(--ratio);transform-style:preserve-3d;transform:rotateX(calc(var(--p,0) * 14deg + var(--my,0) * -4deg)) rotateY(calc(var(--mx,0) * 7deg))}
+.base,.layer{position:absolute;pointer-events:none}
+.base{inset:0}
+.base svg,.layer svg{width:100%;height:100%}
+.layer{transform:translate3d(0,calc(var(--p,0) * var(--z) * 1.4px),calc((1 - var(--p,0) * var(--p,0)) * var(--z) * 1px + var(--p,0) * var(--p,0) * var(--z) * 3px))}
+@media (prefers-reduced-motion:reduce){.stage,.layer{transform:none}}`;
+
+const SITE_JS = `(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+const scenes=[...document.querySelectorAll(".scene")];let mx=0,my=0,queued=false;
+const clamp=v=>Math.max(-1,Math.min(1,v));
+function draw(){queued=false;const h=innerHeight;for(const s of scenes){const r=s.getBoundingClientRect();if(r.bottom<0||r.top>h)continue;
+const st=s.firstElementChild;st.style.setProperty("--p",clamp((r.top+r.height/2-h/2)/h).toFixed(4));st.style.setProperty("--mx",mx.toFixed(3));st.style.setProperty("--my",my.toFixed(3))}}
+const queue=()=>{if(!queued){queued=true;requestAnimationFrame(draw)}};
+addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);
+addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;mx=clamp(e.clientX/innerWidth*2-1);my=clamp(e.clientY/innerHeight*2-1);queue()},{passive:true});
+draw()})();`;
+
+export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): string {
+  const frames = publishableFrames(doc, opts.pageId);
+  if (!frames.length) throw new Error("Add a frame to the page before publishing.");
+  const scenes = frames.map((frame, f) => {
+    const origin = worldBounds(doc, frame.id);
+    const base = render(withoutChildren(doc, frame.id), frame.id, `s${f}b`, opts.measurer);
+    const layers = splitLayers(doc, frame).map((layer, i) => {
+      const src = layer.shell ? withoutChildren(doc, layer.id) : doc;
+      const b = worldBounds(src, layer.id);
+      const left = ((b.x - origin.x - BLEED) / origin.width) * 100;
+      const top = ((b.y - origin.y - BLEED) / origin.height) * 100;
+      const width = ((b.width + BLEED * 2) / origin.width) * 100;
+      const height = ((b.height + BLEED * 2) / origin.height) * 100;
+      // Depth in px: deeper nesting and later siblings sit closer to the viewer.
+      const z = layer.depth * 34 + i * 3;
+      return `<div class="layer" style="left:${num(left)}%;top:${num(top)}%;width:${num(width)}%;height:${num(height)}%;--z:${z}">${render(src, layer.id, `s${f}l${i}`, opts.measurer, BLEED)}</div>`;
+    });
+    const tint = frameColor(frame);
+    return `<section class="scene"${tint ? ` style="background:color-mix(in srgb,${tint} 12%,#050506)"` : ""}><div class="stage" style="--w:${num(origin.width)}px;--ratio:${num(origin.width / origin.height)}"><div class="base">${base}</div>${layers.join("")}</div></section>`;
+  });
+  const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
+  return shell(doc.name, csp, SITE_CSS, `<main>${scenes.join("\n")}</main>`, SITE_JS);
+}
+
+// ---------- client review
+
+const REVIEW_CSS = `${BASE_CSS}
+body{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:100svh}
+main{padding:32px;display:flex;flex-direction:column;gap:48px}
+h1{font-size:22px;margin:0;letter-spacing:-.02em}h2{font-size:14px;margin:0 0 10px;font-weight:600;color:#b4b6bc}
+.frame{width:100%;max-width:var(--w);margin:0 auto}
+.art{position:relative;cursor:crosshair}
+.art>svg{width:100%;height:auto;overflow:hidden}
+.pin{position:absolute;width:26px;height:26px;margin:-26px 0 0 0;border:0;border-radius:13px 13px 13px 2px;background:#0066ff;color:#fff;padding:0;font-size:12px;font-weight:600;line-height:26px;cursor:pointer}
+aside{position:sticky;top:0;height:100svh;background:#0f1011;padding:24px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+input,textarea,button{font:inherit;color:inherit}
+input,textarea{width:100%;background:#161718;border:1px solid #2c2e34;border-radius:8px;padding:9px 11px}
+textarea{min-height:76px;resize:vertical}
+button{background:#1d1e22;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+button:hover{background:#27292e}button.primary{background:#0066ff}button.primary:hover{background:#1a75ff}
+:focus-visible{outline:2px solid #0099ff;outline-offset:2px}
+.decide{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+li{background:#161718;border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+li b{display:block;font-size:12px;color:#8f939c;font-weight:500}
+.status{margin:0;color:#b4b6bc}.status.approved{color:#3fc07a}.status.changes{color:#e8b04a}
+form{display:flex;flex-direction:column;gap:8px}[hidden]{display:none!important}
+@media (max-width:860px){body{display:block}main{padding:16px}aside{position:static;height:auto}}`;
+
+const REVIEW_JS = `(()=>{const cfg=JSON.parse(document.getElementById("cfg").textContent);
+const $=id=>document.getElementById(id);const key="viewport-review:"+cfg.id;
+let state={comments:[],decision:null};let draft=null;
+const name=()=>$("who").value.trim()||"Client";
+function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+function render(){
+ document.querySelectorAll(".pin").forEach(p=>p.remove());const list=$("list");list.replaceChildren();
+ state.comments.forEach((c,i)=>{const art=document.querySelector('[data-frame="'+CSS.escape(c.frame)+'"]');
+  const li=el("li");li.append(el("b",(i+1)+". "+c.author),document.createTextNode(c.text));list.append(li);
+  if(!art)return;const pin=el("button",String(i+1),"pin");pin.style.left=c.x*100+"%";pin.style.top=c.y*100+"%";pin.title=c.text;
+  pin.onclick=e=>{e.stopPropagation();li.scrollIntoView({block:"nearest",behavior:"smooth"})};art.append(pin)});
+ const d=state.decision,s=$("status");s.className="status"+(d?(d.approved?" approved":" changes"):"");
+ s.textContent=d?(d.approved?"Approved by ":"Changes requested by ")+d.author:"Waiting for your decision."}
+function note(t){$("note").textContent=t}
+async function push(entry){
+ if(entry.type==="comment")state.comments.push(entry);else state.decision=entry;render();
+ if(!cfg.url){localStorage.setItem(key,JSON.stringify(state));note("Saved in this browser. Use Copy feedback to send it back.");return}
+ try{const r=await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(entry)});
+  if(!r.ok)throw new Error();state=await r.json();render();note("Sent.")}
+ catch{note("Could not send. Check your connection and try again.")}}
+document.querySelectorAll(".art").forEach(art=>art.addEventListener("click",e=>{const r=art.getBoundingClientRect();
+ draft={frame:art.dataset.frame,x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};$("compose").hidden=false;$("text").focus()}));
+$("compose").addEventListener("submit",e=>{e.preventDefault();const text=$("text").value.trim();if(!text||!draft)return;
+ push({type:"comment",...draft,author:name(),text,at:new Date().toISOString()});$("text").value="";$("compose").hidden=true;draft=null});
+$("cancel").onclick=()=>{$("compose").hidden=true;draft=null};
+$("approve").onclick=()=>push({type:"decision",approved:true,author:name(),at:new Date().toISOString()});
+$("changes").onclick=()=>push({type:"decision",approved:false,author:name(),at:new Date().toISOString()});
+if(cfg.url){$("copy").hidden=true;fetch(cfg.url).then(r=>r.ok?r.json():state).then(s=>{state=s;render()}).catch(()=>note("Could not load earlier feedback."))}
+else{try{state=JSON.parse(localStorage.getItem(key))||state}catch{}}
+$("copy").onclick=()=>navigator.clipboard.writeText(JSON.stringify({document:cfg.id,...state},null,2)).then(()=>note("Copied. Paste it into an email to your designer."),()=>note("Could not copy."));
+render()})();`;
+
+export function buildReviewPage(doc: ViewportDocument, opts: ReviewOptions = {}): string {
+  const frames = publishableFrames(doc, opts.pageId);
+  if (!frames.length) throw new Error("Add a frame to the page before sharing.");
+  const figures = frames
+    .map(
+      (frame, i) =>
+        `<section class="frame" style="--w:${num(frame.width)}px"><h2>${esc(frame.name)}</h2><div class="art" data-frame="${esc(frame.id)}">${render(doc, frame.id, `f${i}`, opts.measurer)}</div></section>`,
+    )
+    .join("\n");
+  // "<" is escaped so the JSON cannot close its own script element.
+  const cfg = JSON.stringify({ id: doc.id, url: opts.feedbackUrl ?? null }).replace(/</g, "\\u003c");
+  const body = `<main><h1>${esc(doc.name)}</h1>
+${figures}
+</main>
+<aside>
+<p class="status" id="status" aria-live="polite"></p>
+<label>Your name<input id="who" autocomplete="name" maxlength="80"></label>
+<div class="decide"><button class="primary" id="approve">Approve</button><button id="changes">Request changes</button></div>
+<form id="compose" hidden><textarea id="text" maxlength="2000" aria-label="Comment" placeholder="What should change here?"></textarea><button class="primary">Add comment</button><button type="button" id="cancel">Cancel</button></form>
+<h2>Comments</h2>
+<p class="status">Click anywhere on a design to pin a comment.</p>
+<ol id="list"></ol>
+<button id="copy">Copy feedback</button>
+<p class="status" id="note" aria-live="polite"></p>
+</aside>
+<script type="application/json" id="cfg">${cfg}</script>`;
+  const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:${opts.feedbackUrl ? "; connect-src 'self'" : ""}`;
+  return shell(`${doc.name}: review`, csp, REVIEW_CSS, body, REVIEW_JS);
+}
