@@ -1,5 +1,5 @@
-/* Viewport UI. Near-black surfaces, one blue accent; the gradient lives on the logo only.
-   Dark only: the logo artwork is drawn for a dark ground. */
+/* Viewport UI. Neutral surfaces, one blue accent; the gradient lives on the logo only.
+   Dark by default, with a light theme. */
 :root {
   --bg: #08090a;
   --panel: #0f1011;
@@ -24,6 +24,32 @@
   --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #eef0f3;
+  --panel: #ffffff;
+  --panel-2: #f1f2f4;
+  --raised: #e4e6ea;
+  --line: #dfe1e5;
+  --line-soft: #ebedf0;
+  --text: #14161a;
+  --text-2: #3d424b;
+  --muted: #646a74;
+  --accent: #0066ff;
+  --accent-strong: #005ce6;
+  --accent-soft: rgba(0, 102, 255, 0.12);
+  --dev: #13784a;
+  --dev-soft: rgba(19, 120, 74, 0.12);
+  --ok: #13784a;
+  --warn: #8a5a00;
+  /* Mid-light, so both black and white artwork stay visible on it. */
+  --canvas-bg: #d5d8de;
+  color-scheme: light;
+}
+/* The wordmark is drawn in white; on a light ground it is shown in black. */
+:root[data-theme="light"] .logo-word {
+  filter: brightness(0);
 }
 
 * {

@@ -243,7 +243,7 @@ export class Editor {
       at = { index: before < 0 ? parent.children.length : before };
     } else at = { x: Math.round(local.x - (spec.props.width ?? 120) / 2), y: Math.round(local.y - (spec.props.height ?? 40) / 2) };
     // Dark text would vanish on the dark canvas, so loose text outside any page is light.
-    if (parentId === this._state.pageId && spec.type === "text") spec.props.fills = [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }];
+    if (parentId === this._state.pageId && spec.type === "text" && document.documentElement.dataset.theme !== "light") spec.props.fills = [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }];
     const { id, ops } = buildOps(spec, parentId, at);
     this.transact(`Add ${item.label.toLowerCase()}`, ops);
     this.set({ selection: [id], tool: "move", mode: "design", editingTextId: null });

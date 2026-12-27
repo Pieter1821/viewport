@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
@@ -212,6 +212,14 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     setOverrides(next);
   }, []);
 
+  const [theme, setTheme] = useState(() => (localStorage.getItem("viewport.theme") === "light" ? "light" : "dark"));
+  // Before paint, so the canvas reads the new colours when it redraws.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("viewport.theme", theme);
+    editor.set({});
+  }, [theme, editor]);
+
   // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -328,6 +336,9 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         </div>
         <button className="text-btn" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts">
           Keys
+        </button>
+        <button className="text-btn" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-pressed={theme === "light"} title="Switch between light and dark">
+          {theme === "light" ? "Dark" : "Light"}
         </button>
         <div className="mode-switch" role="tablist" aria-label="Workspace">
           <button role="tab" aria-selected={st.mode === "design"} className={st.mode === "design" ? "on" : ""} onClick={() => editor.set({ mode: "design" })}>

@@ -56,7 +56,6 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   const frameReq = useRef(0);
   const [cursor, setCursor] = useState("default");
   const state = useEditorState(editor);
-  const bgRef = useRef<string>("");
 
   // ---------- drawing
 
@@ -70,8 +69,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const st = editor.state;
     const cam = st.camera;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!bgRef.current) bgRef.current = getComputedStyle(canvas).getPropertyValue("--canvas-bg").trim() || "#08090a";
-    ctx.fillStyle = bgRef.current;
+    ctx.fillStyle = getComputedStyle(canvas).getPropertyValue("--canvas-bg").trim() || "#08090a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const base = new DOMMatrix([dpr * cam.zoom, 0, 0, dpr * cam.zoom, -cam.x * dpr * cam.zoom, -cam.y * dpr * cam.zoom]);
     const viewport = { x: cam.x, y: cam.y, width: w / cam.zoom, height: h / cam.zoom };
@@ -101,7 +99,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       if (n.type !== "frame" || !n.visible) continue;
       const p = toScreen({ x: n.x, y: n.y });
       if (p.x > w || p.y < -20 || p.y > h + 20) continue;
-      ctx.fillStyle = st.selection.includes(id) ? ACCENT : "rgba(170,175,185,0.9)";
+      ctx.fillStyle = st.selection.includes(id) ? ACCENT : document.documentElement.dataset.theme === "light" ? "#4b515c" : "rgba(170,175,185,0.9)";
       ctx.fillText(n.name, p.x, p.y - 4);
     }
 
