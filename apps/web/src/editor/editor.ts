@@ -222,19 +222,36 @@ export class Editor {
    * Add a ready-made element at a page point. Sections join the web page under
    * the point; other elements go into the frame under it.
    */
-  insert(key: string, p: { x: number; y: number }): NodeId {
+  insert(key: string, p: { x: number; y: number }, pointed = true): NodeId {
     const item = INSERTABLES.find((i) => i.key === key)!;
     const spec = item.spec();
     let parentId = this.containerAt(p);
-    if (item.section) {
+    // Added with a click: navbars, sidebars and footers go where they belong.
+    const place = pointed ? undefined : item.place;
+    if (item.section || place) {
       // Climb to the top-level frame; only a stacked page can take a section.
       while (parentId !== this._state.pageId && this.doc.nodes[parentId]!.parentId !== this._state.pageId) parentId = this.doc.nodes[parentId]!.parentId!;
-      if (this.doc.nodes[parentId]!.layout?.direction !== "vertical") parentId = this._state.pageId;
+      const top = this.doc.nodes[parentId]!;
+      if (top.layout && top.layout.direction !== "vertical") parentId = this._state.pageId;
+      // Navbars and sidebars belong to a frame even when the middle of the view misses it.
+      if (parentId === this._state.pageId && place) {
+        parentId = this.doc.nodes[parentId]!.children.find((c) => this.doc.nodes[c]!.type === "frame") ?? parentId;
+      }
     }
+    const target = this.doc.nodes[parentId]!;
     const parent = this.doc.nodes[parentId]!;
     const local = this.toLocal(parentId, p);
     let at: { x?: number; y?: number; index?: number };
-    if (parent.type === "frame" && parent.layout) {
+    if (parent.type === "frame" && !parent.layout && (item.section || place)) {
+      // A plain frame: fit the part to it and set it against the matching edge.
+      const height = spec.props.height ?? 100;
+      if (item.section) spec.props.width = parent.width;
+      else spec.props.height = parent.height;
+      const y = item.place === "top" || place === "left" ? 0 : item.place === "bottom" ? parent.height - height : Math.round(local.y - height / 2);
+      at = { x: 0, y: Math.max(0, y) };
+    } else if (parent.type === "frame" && parent.layout && (place === "top" || place === "bottom")) {
+      at = { index: place === "top" ? 0 : parent.children.length };
+    } else if (parent.type === "frame" && parent.layout) {
       const down = parent.layout.direction === "vertical";
       const before = parent.children.findIndex((c) => {
         const n = this.doc.nodes[c]!;

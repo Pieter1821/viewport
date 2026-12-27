@@ -16,6 +16,7 @@ test("start a website, drag a section in, then undo", async ({ page }, info) => 
   await page.screenshot({ path: info.outputPath("start.png"), animations: "disabled" });
   await start(page, /A website/);
   const before = await count(page, "frame");
+  await page.getByRole("tab", { name: "Sections" }).click();
   await page.getByRole("button", { name: "Add big intro" }).dragTo(page.locator("canvas"));
   expect(await count(page, "frame")).toBeGreaterThan(before);
   await page.screenshot({ path: info.outputPath("website.png") });

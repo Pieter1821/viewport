@@ -361,7 +361,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       )}
 
       <aside className="left">
-        {st.mode === "design" && <AddPanel onAdd={(key) => (editor.insert(key, pagePoint()), undefined)} onImage={(files) => addImages(files)} />}
+        {st.mode === "design" && <AddPanel measurer={measurer} onAdd={(key) => (editor.insert(key, pagePoint(), false), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
