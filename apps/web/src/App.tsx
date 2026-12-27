@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildSampleDocument, buildStressDocument, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
+import { buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
-import { loadWorkingCopy, openDocumentFile, requestPersistentStorage, saveDocumentFile, saveWorkingCopy, supportsFileSystem } from "./editor/files";
+import { downloadBlob, loadWorkingCopy, openDocumentFile, safeName, requestPersistentStorage, saveDocumentFile, saveWorkingCopy, supportsFileSystem } from "./editor/files";
 import { Canvas, isTyping } from "./canvas/Canvas";
 import { createCanvasMeasurer } from "./canvas/renderer";
 import { LayersPanel } from "./panels/Layers";
@@ -139,6 +139,20 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
     replaceEditor(new Editor(new DocumentStore(createDocument("Untitled"), measurer)));
   };
 
+  /** Build a web page from the frames on the current page: preview it, or download it. */
+  const publish = (kind: "preview" | "site" | "review") => {
+    try {
+      const build = kind === "review" ? buildReviewPage : buildSite;
+      const blob = new Blob([build(editor.doc, { measurer, pageId: st.pageId })], { type: "text/html" });
+      if (kind !== "preview") return downloadBlob(blob, `${safeName(editor.doc.name)}${kind === "review" ? " review" : ""}.html`);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -262,6 +276,17 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
         <div className="doc-title" title={fileName ?? "Not saved to a file yet"}>
           <span className="doc-name">{editor.doc.name}</span>
           <span className={`save-state ${saveState}`}>{saveLabel}</span>
+        </div>
+        <div className="publish-actions" role="group" aria-label="Publish">
+          <button className="text-btn" onClick={() => publish("review")} title="Download a page your client can comment on and approve">
+            Client review
+          </button>
+          <button className="text-btn" onClick={() => publish("preview")} title="Open these frames as an animated 3D web page">
+            Preview
+          </button>
+          <button className="primary-btn" onClick={() => publish("site")} title="Download the web page, ready to host">
+            Publish
+          </button>
         </div>
         <div className="mode-switch" role="tablist" aria-label="Workspace">
           <button role="tab" aria-selected={st.mode === "design"} className={st.mode === "design" ? "on" : ""} onClick={() => editor.set({ mode: "design" })}>
