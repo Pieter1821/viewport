@@ -144,6 +144,8 @@ export interface ViewportNode {
   rotation: number;
   link?: Link;
   animation?: Animation;
+  /** This screen is the phone or tablet version of another; publishing shows it on those devices. */
+  breakpointOf?: NodeId;
   /** This layer is the original of a reusable component. */
   reusable?: boolean;
   /** On a copy: the layer of the original that this one mirrors. */

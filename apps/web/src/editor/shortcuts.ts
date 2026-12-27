@@ -6,23 +6,45 @@ export const ACTIONS = [
   { id: "open", label: "Open", keys: ["Mod+O"] },
   { id: "save", label: "Save", keys: ["Mod+S"] },
   { id: "saveAs", label: "Save as", keys: ["Mod+Shift+S"] },
+  { id: "copy", label: "Copy", keys: ["Mod+C"] },
+  { id: "cut", label: "Cut", keys: ["Mod+X"] },
+  { id: "paste", label: "Paste", keys: ["Mod+V"] },
+  { id: "pasteOver", label: "Paste in the same place", keys: ["Mod+Shift+V"] },
+  { id: "copyProps", label: "Copy look", keys: ["Mod+Alt+C"] },
+  { id: "pasteProps", label: "Paste look", keys: ["Mod+Alt+V"] },
   { id: "duplicate", label: "Duplicate", keys: ["Mod+D"] },
   { id: "group", label: "Group", keys: ["Mod+G"] },
   { id: "ungroup", label: "Ungroup", keys: ["Mod+Shift+G"] },
   { id: "selectAll", label: "Select all", keys: ["Mod+A"] },
   { id: "autoLayout", label: "Arrange (auto layout)", keys: ["Shift+A"] },
   { id: "devMode", label: "Switch Design and Dev", keys: ["Shift+D"] },
-  { id: "forward", label: "Bring forward", keys: ["]"] },
-  { id: "backward", label: "Send backward", keys: ["["] },
-  { id: "front", label: "Bring to front", keys: ["Alt+]"] },
-  { id: "back", label: "Send to back", keys: ["Alt+["] },
-  { id: "zoomIn", label: "Zoom in", keys: ["Mod+=", "Mod++"] },
-  { id: "zoomOut", label: "Zoom out", keys: ["Mod+-"] },
-  { id: "zoomReset", label: "Zoom to 100%", keys: ["Mod+0"] },
+  { id: "frameSelection", label: "Frame selection", keys: ["Mod+Alt+G"] },
+  { id: "removeAutoLayout", label: "Remove auto layout", keys: ["Alt+Shift+A"] },
+  { id: "component", label: "Create component", keys: ["Mod+Alt+K"] },
+  { id: "detach", label: "Detach copy", keys: ["Mod+Alt+B"] },
+  { id: "hide", label: "Show or hide", keys: ["Mod+Shift+H"] },
+  { id: "lock", label: "Lock or unlock", keys: ["Mod+Shift+L"] },
+  { id: "selectParent", label: "Select parent", keys: ["Shift+Enter"] },
+  { id: "alignLeft", label: "Align left", keys: ["Alt+A"] },
+  { id: "alignRight", label: "Align right", keys: ["Alt+D"] },
+  { id: "alignTop", label: "Align top", keys: ["Alt+W"] },
+  { id: "alignBottom", label: "Align bottom", keys: ["Alt+S"] },
+  { id: "alignCentre", label: "Align centre across", keys: ["Alt+H"] },
+  { id: "alignMiddle", label: "Align centre down", keys: ["Alt+V"] },
+  { id: "spaceAcross", label: "Space out across", keys: ["Alt+Shift+H"] },
+  { id: "spaceDown", label: "Space out down", keys: ["Alt+Shift+V"] },
+  { id: "forward", label: "Bring forward", keys: ["Mod+]"] },
+  { id: "backward", label: "Send backward", keys: ["Mod+["] },
+  { id: "front", label: "Bring to front", keys: ["]", "Alt+]"] },
+  { id: "back", label: "Send to back", keys: ["[", "Alt+["] },
+  { id: "zoomIn", label: "Zoom in", keys: ["Mod+=", "Mod++", "=", "+"] },
+  { id: "zoomOut", label: "Zoom out", keys: ["Mod+-", "-"] },
+  { id: "zoomReset", label: "Zoom to 100%", keys: ["Shift+0", "Mod+0"] },
+  { id: "keys", label: "Keyboard shortcuts", keys: ["Mod+?"] },
   { id: "zoomFit", label: "Zoom to fit", keys: ["Shift+1"] },
   { id: "zoomSelection", label: "Zoom to selection", keys: ["Shift+2"] },
   { id: "move", label: "Move tool", keys: ["V"] },
-  { id: "frame", label: "Frame tool", keys: ["F"] },
+  { id: "frame", label: "Frame tool", keys: ["F", "A"] },
   { id: "rectangle", label: "Rectangle tool", keys: ["R"] },
   { id: "ellipse", label: "Ellipse tool", keys: ["O"] },
   { id: "text", label: "Text tool", keys: ["T"] },
@@ -33,7 +55,7 @@ export type ActionId = (typeof ACTIONS)[number]["id"];
 export type Overrides = Partial<Record<ActionId, string[]>>;
 
 /** Keys that always do the same thing, so they cannot be taken over. */
-const RESERVED = new Set(["Escape", "Enter", "Delete", "Backspace", "Tab", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const RESERVED = new Set(["Escape", "Delete", "Backspace", "Tab", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const MODIFIERS = new Set(["Control", "Meta", "Shift", "Alt", "AltGraph", "CapsLock"]);
 
 /**
@@ -42,7 +64,8 @@ const MODIFIERS = new Set(["Control", "Meta", "Shift", "Alt", "AltGraph", "CapsL
  * Greek, Hebrew…) fall back to the physical key.
  */
 export function comboOf(e: KeyboardEvent): string | null {
-  if (MODIFIERS.has(e.key) || RESERVED.has(e.key)) return null;
+  // Enter alone steps into a layer; only Shift+Enter can be a shortcut.
+  if (MODIFIERS.has(e.key) || RESERVED.has(e.key) || (e.key === "Enter" && !e.shiftKey)) return null;
   // AltGr types characters such as ] or @ on many layouts: it is not Ctrl+Alt.
   const altGraph = e.getModifierState?.("AltGraph") ?? false;
   const physical = /^(?:Key([A-Z])|Digit(\d))$/.exec(e.code);

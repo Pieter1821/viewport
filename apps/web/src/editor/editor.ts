@@ -20,6 +20,13 @@ import {
   type Link,
   unionRects,
   restyle,
+  copyLayers,
+  pasteOps,
+  fitOps,
+  versionOps,
+  BREAKPOINTS,
+  type Breakpoint,
+  type Clip,
   ungroupOps,
   INSERTABLES,
   worldBounds,
@@ -77,6 +84,21 @@ export const MAX_ZOOM = 64;
  * class only adds UI state (selection, tool, camera) and user-level commands
  * built from engine ops. React subscribes; the canvas redraws on change.
  */
+/** Kept outside the editor, so layers can be pasted into another document. */
+let clipboard: Clip | null = null;
+let copiedLook: Partial<ViewportNode> | null = null;
+const LOOK = ["fills", "strokes", "effects", "cornerRadius", "opacity", "textStyle"] as const;
+
+/** Ready-made sizes for a new screen or card. */
+export const PRESETS = [
+  { id: "phone", label: "Phone", width: 390, height: 844 },
+  { id: "tablet", label: "Tablet", width: 834, height: 1194 },
+  { id: "desktop", label: "Desktop", width: 1440, height: 1024 },
+  { id: "phoneCard", label: "Phone card", width: 358, height: 0 },
+  { id: "tabletCard", label: "Tablet card", width: 394, height: 0 },
+] as const;
+export type PresetId = (typeof PRESETS)[number]["id"];
+
 export class Editor {
   readonly store: DocumentStore;
   private _state: EditorState;
@@ -301,6 +323,7 @@ export class Editor {
     const merge = `insert-${id}`;
     this.transact(`Add ${item.label.toLowerCase()}`, ops, merge);
     this.dressLogo(id, merge);
+    this.fitToParent(id, merge);
     this.set({ selection: [id], tool: "move", mode: "design", editingTextId: null });
     return id;
   }
@@ -662,6 +685,181 @@ export class Editor {
     if (freed.length) this.select(freed);
   }
   private ungroups = 0;
+
+  // ---------- screens and narrow layouts
+
+  /** Where the next screen goes: to the right of everything on the page. */
+  private nextSpot() {
+    const nodes = this.doc.nodes[this.state.pageId]!.children.map((id) => this.doc.nodes[id]!);
+    const right = nodes.reduce((max, n) => Math.max(max, n.x + n.width), -120);
+    return { x: Math.round(right + 120), y: Math.round(nodes[0]?.y ?? 0) };
+  }
+
+  /** A new phone, tablet or desktop screen, or a card, beside what is there. */
+  addPreset(preset: PresetId): NodeId {
+    const { label, width, height } = PRESETS.find((p) => p.id === preset)!;
+    const at = this.nextSpot();
+    if (!height) {
+      const id = this.insert("card", at, true);
+      this.transact(`Add ${label.toLowerCase()}`, [{ op: "update", id, set: { x: at.x, y: at.y, width, name: label, horizontalSizing: "fixed" } }], `insert-${id}`);
+      return id;
+    }
+    const node = createNode("frame", {
+      parentId: this.state.pageId,
+      name: label,
+      ...at,
+      width,
+      height,
+      fills: [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }],
+      // Things dropped on the screen stack down it, as they do on a real page.
+      layout: { direction: "vertical", gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "center" },
+    });
+    this.transact(`Add ${label.toLowerCase()} screen`, [{ op: "create", node }]);
+    this.set({ selection: [node.id], tool: "move", mode: "design" });
+    return node.id;
+  }
+
+  /** An editable phone or tablet version of a screen. */
+  makeVersion(id: NodeId, breakpoint: Breakpoint) {
+    const version = versionOps(this.doc, id, breakpoint, this.nextSpot(), this.store.measurer);
+    this.transact(`Make ${BREAKPOINTS[breakpoint].label.toLowerCase()} version`, version.ops);
+    this.set({ selection: [version.id] });
+  }
+
+  /** Something wider than the screen or card it was put in shrinks to fit it. */
+  private fitToParent(id: NodeId, merge: string) {
+    const node = this.doc.nodes[id];
+    const parent = node?.parentId ? this.doc.nodes[node.parentId] : null;
+    if (!node || !parent || parent.type !== "frame") return;
+    const pad = parent.layout?.padding;
+    const room = parent.width - (pad ? pad.left + pad.right : 0);
+    if (node.width <= room + 0.5) return;
+    const ops = fitOps(this.doc, id, room, this.store.measurer);
+    if (ops.length) this.transact("Fit to screen", ops, merge);
+  }
+
+  // ---------- clipboard
+
+  copy(): boolean {
+    const ids = this.topLevelSelection();
+    if (!ids.length) return false;
+    clipboard = copyLayers(this.doc, ids);
+    return true;
+  }
+
+  cut() {
+    if (this.copy()) this.deleteSelection();
+  }
+
+  /** Into the selected frame, else beside the selection, else where it was copied from. */
+  paste(inPlace = false) {
+    const clip = clipboard;
+    if (!clip) return;
+    const first = clip.nodes[clip.roots[0]!]!;
+    const picked = this.selectedNodes()[0];
+    const into = !inPlace && picked?.type === "frame" && !clip.roots.includes(picked.id) && first.width <= picked.width ? picked : null;
+    let parentId = into?.id ?? picked?.parentId ?? (first.parentId && this.doc.nodes[first.parentId] ? first.parentId : this.state.pageId);
+    if (!this.doc.nodes[parentId]) parentId = this.state.pageId;
+    let dx = 0;
+    let dy = 0;
+    if (into) {
+      dx = Math.round((into.width - first.width) / 2) - first.x;
+      dy = Math.round(Math.min(Math.max(first.y, 0), Math.max(0, into.height - first.height))) - first.y;
+    } else if (!inPlace && parentId === this.state.pageId) dx = this.nextSpot().x - first.x;
+    else if (!inPlace && !(this.doc.nodes[parentId] as ViewportNode).layout) dx = dy = 16;
+    const { ids, ops } = pasteOps(this.doc, clip, parentId, dx, dy);
+    if (!ids.length) return;
+    const merge = `paste-${ids[0]}`;
+    this.transact("Paste", ops, merge);
+    for (const id of ids) this.fitToParent(id, merge);
+    this.select(ids);
+  }
+
+  copyLook() {
+    const n = this.selectedNodes()[0];
+    if (n) copiedLook = structuredClone(Object.fromEntries(LOOK.filter((k) => n[k] !== undefined).map((k) => [k, n[k]])));
+  }
+
+  pasteLook() {
+    const look = copiedLook;
+    if (!look) return;
+    this.updateNodes("Paste look", this.state.selection, (n) => {
+      const patch = structuredClone(look);
+      if (n.type !== "text") delete patch.textStyle;
+      return patch as NodePatch;
+    });
+    this.store.breakMerge();
+  }
+
+  // ---------- arranging
+
+  setOpacity(opacity: number) {
+    if (this.state.selection.length) this.updateNodes("Opacity", this.state.selection, { opacity }, "opacity-key");
+    this.store.breakMerge();
+  }
+
+  toggle(key: "visible" | "locked") {
+    const nodes = this.selectedNodes();
+    if (!nodes.length) return;
+    const value = !nodes[0]![key];
+    this.updateNodes(key === "visible" ? "Show or hide" : "Lock or unlock", nodes.map((n) => n.id), { [key]: value } as NodePatch);
+    this.store.breakMerge();
+  }
+
+  /** Equal gaps between three or more freely placed layers. */
+  distribute(axis: "x" | "y") {
+    const size = axis === "x" ? "width" : "height";
+    const nodes = this.topLevelSelection().map((id) => this.doc.nodes[id]!);
+    if (nodes.length < 3 || nodes.some((n) => n.parentId !== nodes[0]!.parentId) || (this.doc.nodes[nodes[0]!.parentId!] as ViewportNode).layout) return;
+    nodes.sort((a, b) => a[axis] - b[axis]);
+    const last = nodes[nodes.length - 1]!;
+    const gap = (last[axis] + last[size] - nodes[0]![axis] - nodes.reduce((s, n) => s + n[size], 0)) / (nodes.length - 1);
+    let at = nodes[0]![axis];
+    this.transact(
+      "Space out",
+      nodes.map((n): Op => {
+        const set = { [axis]: Math.round(at) };
+        at += n[size] + gap;
+        return { op: "update", id: n.id, set };
+      }),
+    );
+  }
+
+  /** Put the selection inside a new frame of the same size. */
+  frameSelection() {
+    const sel = this.topLevelSelection();
+    if (!sel.length) return;
+    const nodes = sel.map((id) => this.doc.nodes[id]!);
+    const parentId = nodes[0]!.parentId!;
+    const parent = this.doc.nodes[parentId]!;
+    if (nodes.some((n) => n.parentId !== parentId) || parent.layout) return;
+    const x = Math.min(...nodes.map((n) => n.x));
+    const y = Math.min(...nodes.map((n) => n.y));
+    const frame = createNode("frame", { parentId, name: "Frame", x, y, width: Math.max(...nodes.map((n) => n.x + n.width)) - x, height: Math.max(...nodes.map((n) => n.y + n.height)) - y, fills: [] });
+    const ordered = [...sel].sort((a, b) => parent.children.indexOf(a) - parent.children.indexOf(b));
+    this.transact("Frame selection", [
+      { op: "create", node: frame, index: parent.children.indexOf(ordered[0]!) },
+      ...ordered.flatMap((id): Op[] => [{ op: "move", id, parentId: frame.id }, { op: "update", id, set: { x: this.doc.nodes[id]!.x - x, y: this.doc.nodes[id]!.y - y } }]),
+    ]);
+    this.select([frame.id]);
+  }
+
+  removeAutoLayout() {
+    const ids = this.selectedNodes().filter((n) => n.layout).map((n) => n.id);
+    if (ids.length) this.updateNodes("Remove auto layout", ids, { layout: undefined, horizontalSizing: "fixed", verticalSizing: "fixed" });
+    this.store.breakMerge();
+  }
+
+  selectParent() {
+    const parent = this.selectedNodes()[0]?.parentId;
+    if (parent && this.doc.nodes[parent]!.type !== "page") this.select([parent]);
+  }
+
+  selectSibling(by: 1 | -1) {
+    const n = this.selectedNodes()[0];
+    const all = this.doc.nodes[n?.parentId ?? this.state.pageId]!.children;
+    if (all.length) this.select([all[((n ? all.indexOf(n.id) : -1) + by + all.length) % all.length]!]);
+  }
 
   addPage() {
     const page = createNode("page", { parentId: null, name: `Page ${this.doc.pageIds.length + 1}` });

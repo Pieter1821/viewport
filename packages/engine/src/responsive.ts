@@ -1,0 +1,216 @@
+import { newId } from "./factory";
+import { glyph } from "./parts";
+import { buildOps } from "./library";
+import type { NodeId, ViewportDocument, ViewportNode } from "./model";
+import { applyOps, subtreeIds, type NodePatch, type Op } from "./ops";
+import { DocumentStore } from "./store";
+import { estimateMeasurer, type TextMeasurer } from "./text";
+
+/**
+ * Making a design fit a narrower screen.
+ *
+ * The rules are the ones a designer would reach for first: rows that no longer
+ * fit become columns, spacing tightens, big headings shrink, and a navbar's
+ * links fold into a menu button. The result is ordinary layers that can be
+ * adjusted by hand.
+ */
+
+export const BREAKPOINTS = {
+  phone: { label: "Phone", width: 390, upTo: 600 },
+  tablet: { label: "Tablet", width: 834, upTo: 1100 },
+} as const;
+export type Breakpoint = keyof typeof BREAKPOINTS;
+
+type Doc = ViewportDocument;
+
+/** Reshape the layer `id`, in place, to be no wider than `width`. */
+export function reflow(doc: Doc, id: NodeId, width: number, measurer: TextMeasurer = estimateMeasurer): void {
+  const root = doc.nodes[id]!;
+  if (root.width <= width) return;
+  const narrow = width <= BREAKPOINTS.phone.width + 60;
+  fit(doc, root, width, narrow);
+  // Fixing the root's width lets everything inside settle around it.
+  root.width = width;
+  if (root.layout) root.horizontalSizing = "fixed";
+  new DocumentStore(doc, measurer).relayoutAll();
+}
+
+const flow = (doc: Doc, n: ViewportNode) => n.children.map((c) => doc.nodes[c]!).filter((c) => c.visible && c.positioning !== "absolute");
+
+function fitText(n: ViewportNode, avail: number, narrow: boolean) {
+  const s = n.textStyle!;
+  const limit = narrow ? 28 : 44;
+  const big = s.fontSize > limit;
+  if (!big && n.width <= avail) return;
+  if (big) {
+    const size = Math.min(narrow ? 40 : 64, Math.max(limit, Math.round(s.fontSize * (narrow ? 0.62 : 0.8))));
+    const k = size / s.fontSize;
+    n.textStyle = { ...s, fontSize: size, letterSpacing: s.letterSpacing * k, ...(typeof s.lineHeight === "number" && s.lineHeight > 4 ? { lineHeight: Math.round(s.lineHeight * k) } : {}) };
+  }
+  // A one-line heading that still fits stays as wide as its words, so it stays centred.
+  const shrunk = Math.round(n.width * (n.textStyle!.fontSize / s.fontSize));
+  if (n.textAutoResize === "width-and-height" && shrunk <= avail) {
+    n.width = shrunk;
+    return;
+  }
+  n.textAutoResize = "height";
+  n.width = Math.min(n.width, avail);
+  if (n.horizontalSizing === "hug") n.horizontalSizing = "fixed";
+}
+
+function fit(doc: Doc, n: ViewportNode, avail: number, narrow: boolean): void {
+  if (!n.visible) return;
+  if (n.type === "text") return fitText(n, avail, narrow);
+  if (n.type === "frame" && n.layout) return fitStack(doc, n, avail, narrow);
+  if (n.width <= avail) return;
+  const k = avail / n.width;
+  if (n.type === "frame" || n.type === "group") {
+    // Freely placed layers keep their arrangement, scaled down. Pictures stay tall enough to see.
+    const height = Math.round(Math.max(n.height * k, Math.min(n.height, 200)));
+    const dy = (height - n.height * k) / 2;
+    for (const c of n.children) scale(doc, doc.nodes[c]!, k, dy);
+    n.width = avail;
+    n.height = height;
+  } else {
+    n.height = Math.max(1, Math.round(n.height * (n.type === "rectangle" && n.height < 8 ? 1 : k)));
+    n.width = avail;
+  }
+}
+
+function scale(doc: Doc, n: ViewportNode, k: number, dy: number) {
+  // Drawn shapes keep their size, so only their middle moves.
+  if (n.type === "vector") {
+    n.x = Math.round((n.x + n.width / 2) * k - n.width / 2);
+    n.y = Math.round((n.y + n.height / 2) * k - n.height / 2 + dy);
+    return;
+  }
+  n.x = Math.round(n.x * k);
+  n.y = Math.round(n.y * k + dy);
+  n.width = Math.max(1, Math.round(n.width * k));
+  n.height = Math.max(1, Math.round(n.height * k));
+  if (n.textStyle) n.textStyle = { ...n.textStyle, fontSize: Math.max(11, Math.round(n.textStyle.fontSize * k)) };
+  for (const c of n.children) scale(doc, doc.nodes[c]!, k, 0);
+}
+
+function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
+  const l = { ...n.layout!, padding: { ...n.layout!.padding } };
+  n.layout = l;
+  const was = n.width;
+  const width = Math.min(n.width, avail);
+  const side = narrow ? 20 : 40;
+  const end = narrow ? 48 : 72;
+  if (was > avail) {
+    for (const k of ["left", "right"] as const) l.padding[k] = Math.min(l.padding[k], side);
+    for (const k of ["top", "bottom"] as const) l.padding[k] = Math.min(l.padding[k], end);
+    l.gap = Math.min(l.gap, narrow ? 24 : 32);
+    n.width = width;
+    if (n.horizontalSizing === "hug") n.horizontalSizing = "fixed";
+  }
+  const inner = Math.max(40, width - l.padding.left - l.padding.right);
+  let kids = flow(doc, n);
+  const need = () => kids.reduce((sum, c) => sum + c.width, 0) + Math.max(0, kids.length - 1) * l.gap;
+
+  if (l.direction === "horizontal" && need() > inner) {
+    const links = kids.find((c) => c.name === "Links");
+    if (links && n.height <= 140) {
+      // A navbar folds its links away behind a menu button.
+      links.visible = false;
+      addMenu(doc, n);
+      kids = flow(doc, n);
+      n.height = Math.min(n.height, 64);
+    }
+    if (need() > inner) {
+      const share = Math.floor((inner - (kids.length - 1) * l.gap) / kids.length);
+      const cards = kids.length > 1 && kids.length <= 4 && share >= 220 && kids.every((c) => c.type === "frame");
+      if (cards) {
+        for (const c of kids) {
+          fit(doc, c, share, narrow);
+          c.width = share;
+        }
+        return;
+      }
+      l.counterAlign = l.primaryAlign === "center" || l.counterAlign === "center" ? "center" : "start";
+      l.primaryAlign = "start";
+      l.direction = "vertical";
+      l.gap = Math.min(l.gap, 24);
+      n.verticalSizing = "hug";
+      for (const c of kids) {
+        if (c.verticalSizing === "fill") c.verticalSizing = "fixed";
+        // Cards and columns take the whole width once they are stacked.
+        if (c.type === "frame" && c.layout && c.width >= 200) c.horizontalSizing = "fill";
+      }
+    }
+  }
+
+  if (l.direction === "vertical") {
+    if (was > width && n.verticalSizing !== "hug" && n.height > 120 && kids.length) n.verticalSizing = "hug";
+    for (const c of kids) {
+      const wide = c.width > inner || c.horizontalSizing === "fill";
+      const wrapped = c.type === "text" && c.width > inner;
+      fit(doc, c, inner, narrow);
+      if (wrapped && l.counterAlign === "center") c.textStyle = { ...c.textStyle!, textAlign: "center" };
+      if (wide && c.type !== "text") c.width = inner;
+    }
+  } else {
+    // Still a row: each piece may only be as wide as what the others leave it.
+    for (const c of kids) fit(doc, c, Math.max(40, inner - (need() - c.width)), narrow);
+  }
+  for (const id of n.children) {
+    const c = doc.nodes[id]!;
+    if (c.positioning !== "absolute") continue;
+    fit(doc, c, inner, narrow);
+    c.x = Math.min(c.x, Math.max(0, width - c.width));
+  }
+}
+
+function addMenu(doc: Doc, bar: ViewportNode) {
+  if (bar.children.some((c) => doc.nodes[c]!.name === "Menu icon")) return;
+  const spec = glyph("Menu", 22, "#111827");
+  spec.props.name = "Menu icon";
+  applyOps(doc, buildOps(spec, bar.id).ops);
+}
+
+/** A copy of the document with one screen reshaped for a narrower device. */
+export function adapted(doc: Readonly<Doc>, screenId: NodeId, width: number, measurer?: TextMeasurer): Doc {
+  const copy = structuredClone(doc) as Doc;
+  reflow(copy, screenId, width, measurer);
+  return copy;
+}
+
+/** The ops that reshape a placed layer so it fits `width`. */
+export function fitOps(doc: Readonly<Doc>, id: NodeId, width: number, measurer?: TextMeasurer): Op[] {
+  const next = adapted(doc, id, width, measurer);
+  const ops: Op[] = [];
+  for (const nid of subtreeIds(next, id)) {
+    const before = doc.nodes[nid] as unknown as Record<string, unknown> | undefined;
+    const after = next.nodes[nid]!;
+    if (!before) {
+      ops.push({ op: "create", node: { ...after, children: [] }, index: next.nodes[after.parentId!]!.children.indexOf(nid) });
+      continue;
+    }
+    const set: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(after)) if (k !== "children" && JSON.stringify(v) !== JSON.stringify(before[k])) set[k] = v;
+    if (Object.keys(set).length) ops.push({ op: "update", id: nid, set: set as NodePatch });
+  }
+  return ops;
+}
+
+/** An editable phone or tablet version of a screen, placed where `x`,`y` say. */
+export function versionOps(doc: Readonly<Doc>, screenId: NodeId, breakpoint: Breakpoint, at: { x: number; y: number }, measurer?: TextMeasurer): { id: NodeId; ops: Op[] } {
+  const { width, label } = BREAKPOINTS[breakpoint];
+  const next = adapted(doc, screenId, width, measurer);
+  const ids = new Map<NodeId, NodeId>();
+  const ops: Op[] = subtreeIds(next, screenId).map((from) => {
+    const n = next.nodes[from]!;
+    const id = newId("n_");
+    ids.set(from, id);
+    const node: ViewportNode = { ...structuredClone(n), id, parentId: from === screenId ? n.parentId : ids.get(n.parentId!)!, children: [] };
+    delete node.source;
+    delete node.overrides;
+    delete node.reusable;
+    delete node.startScreen;
+    if (from === screenId) Object.assign(node, { x: at.x, y: at.y, name: `${n.name} (${label.toLowerCase()})`, breakpointOf: screenId });
+    return { op: "create", node };
+  });
+  return { id: ids.get(screenId)!, ops };
+}

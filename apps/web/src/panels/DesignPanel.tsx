@@ -14,6 +14,7 @@ import {
 } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
+import { PRESETS as SCREENS } from "../editor/editor";
 import { DEVICES } from "./devices";
 import { copiesOf, copyOf } from "@viewport/engine";
 import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
@@ -72,6 +73,15 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         )}
       </div>
 
+      {editor.state.tool === "frame" && <NewScreenSection editor={editor} />}
+      {single?.type === "frame" && editor.doc.nodes[single.parentId!]?.type === "page" && single.width > 600 && (
+        <Section title="Phones and tablets">
+          <div className="preset-grid">
+            <button className="preset" onClick={() => editor.makeVersion(single.id, "phone")}>Make phone version</button>
+            <button className="preset" onClick={() => editor.makeVersion(single.id, "tablet")}>Make tablet version</button>
+          </div>
+        </Section>
+      )}
       {single && <ComponentSection editor={editor} id={single.id} />}
       {single && editor.doc.assets[single.assetId ?? ""]?.icon && (
         <Section title="Icon">
@@ -620,6 +630,21 @@ function EffectsSection({ editor, node }: { editor: Editor; node: ViewportNode }
 }
 
 /** Nothing selected: document settings and colour tokens. */
+function NewScreenSection({ editor }: { editor: Editor }) {
+  return (
+    <Section title="New screen or card">
+      <div className="preset-grid">
+        {SCREENS.map((p) => (
+          <button key={p.id} className="preset" onClick={() => editor.addPreset(p.id)}>
+            {p.label}
+            <span>{p.height ? `${p.width}×${p.height}` : `${p.width} wide`}</span>
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function DocumentPanel({ editor }: { editor: Editor }) {
   const tokens = colorTokens(editor);
   const updateToken = (path: string, hex: string) => {
@@ -638,6 +663,7 @@ function DocumentPanel({ editor }: { editor: Editor }) {
   };
   return (
     <div className="panel-scroll">
+      <NewScreenSection editor={editor} />
       <Section title="Document">
         <label className="select">
           <span className="field-label static">Name</span>

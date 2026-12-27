@@ -1,5 +1,6 @@
 import { worldBounds } from "./geometry";
 import { creditsComment } from "./icons";
+import { adapted, BREAKPOINTS, type Breakpoint } from "./responsive";
 import { animated, isAnimated, motionCss } from "./motion";
 import { isTilted, tiltTransform } from "./tilt";
 import { colorToHex, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
@@ -157,6 +158,9 @@ const SITE_CSS = `${BASE_CSS}
 .over{position:absolute;pointer-events:none;container-type:inline-size}
 ${GROUP_CSS}
 .scene:not(.seen) :is(.enter,.loop){animation-play-state:paused}
+.flow{display:none}.flow .group{margin:0 auto;height:auto}.flow .group>svg{width:100%;height:auto;overflow:hidden}
+@media (max-width:1100px){.bp-desktop{display:none}.bp-tablet{display:block}}
+@media (max-width:600px){.bp-tablet{display:none}.bp-phone{display:block}}
 ${motionCss()}
 .base{inset:0}
 .base svg,.layer svg,.tilt svg{width:100%;height:100%}
@@ -204,8 +208,26 @@ function joined(doc: ViewportDocument, parent: ViewportNode, group: ViewportNode
   return { doc: { ...doc, nodes }, frame };
 }
 
+/** Phone and tablet layouts: versions made by hand where there are some, worked out otherwise. */
+function narrowLayouts(doc: ViewportDocument, frames: ViewportNode[], opts: PublishOptions): string {
+  return (Object.keys(BREAKPOINTS) as Breakpoint[])
+    .map((key) => {
+      const { width, upTo } = BREAKPOINTS[key];
+      const below = key === "phone" ? 0 : BREAKPOINTS.phone.upTo;
+      const sections = frames.map((frame, i) => {
+        const made = publishableFrames(doc, opts.pageId).find((n) => n.breakpointOf === frame.id && n.width > below && n.width <= upTo);
+        const source = made || frame.width <= width ? doc : adapted(doc, frame.id, width, opts.measurer);
+        const node = source.nodes[(made ?? frame).id]!;
+        const tint = frameColor(node);
+        return `<section${tint ? ` style="background:${tint}"` : ""}><div class="group" style="max-width:${num(node.width)}px">${frameArt(source, node, `${key[0]}${i}`, opts.measurer)}</div></section>`;
+      });
+      return `<div class="flow bp-${key}">${sections.join("\n")}</div>`;
+    })
+    .join("\n");
+}
+
 export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): string {
-  const frames = publishableFrames(doc, opts.pageId);
+  const frames = publishableFrames(doc, opts.pageId).filter((n) => !n.breakpointOf);
   if (!frames.length) throw new Error("Add a frame to the page before publishing.");
   // Full-width sections stacked in a frame make a website: each gets its own screen.
   const screens = frames.flatMap((frame) => {
@@ -233,7 +255,8 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
     return `<section class="scene"${tint ? ` style="background:color-mix(in srgb,${tint} 12%,#050506)"` : ""}><div class="stage" style="--w:${num(origin.width)}px;--ratio:${num(origin.width / origin.height)}"><div class="base">${base}</div>${layers.join("")}</div></section>`;
   });
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
-  return shell(doc.name, csp, SITE_CSS, `<main>${scenes.join("\n")}</main>`, SITE_JS, doc);
+  return shell(doc.name, csp, SITE_CSS, `<main class="bp-desktop">${scenes.join("\n")}</main>
+${narrowLayouts(doc, frames, opts)}`, SITE_JS, doc);
 }
 
 // ---------- client review
