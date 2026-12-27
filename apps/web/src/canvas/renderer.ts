@@ -1,5 +1,6 @@
 import {
   layoutText,
+  underlineMetrics,
   lineHeightPx,
   localMatrix,
   multiply,
@@ -334,6 +335,21 @@ function drawText(ctx: CanvasRenderingContext2D, n: ViewportNode, doc: ViewportD
   for (const p of n.fills) {
     if (!setPaint(ctx, p, n, doc, "fill")) continue;
     t.lines.forEach((line, i) => ctx.fillText(line, x, i * lh + lh / 2));
+    if (!s.underline) continue;
+    const u = underlineMetrics(s);
+    const widths = (cached.widths ??= t.lines.map((line) => measurer.measure(line, s)));
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = u.width;
+    ctx.setLineDash(u.dash);
+    ctx.beginPath();
+    widths.forEach((w, i) => {
+      if (!w) return;
+      const from = s.textAlign === "center" ? (n.width - w) / 2 : s.textAlign === "right" ? n.width - w : 0;
+      ctx.moveTo(from, i * lh + lh / 2 + u.offset);
+      ctx.lineTo(from + w, i * lh + lh / 2 + u.offset);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 }
 

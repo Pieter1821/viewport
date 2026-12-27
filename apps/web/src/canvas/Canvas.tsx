@@ -744,6 +744,7 @@ function TextEditor({ editor, id }: { editor: Editor; id: NodeId }) {
         lineHeight: `${(s.lineHeight === "auto" ? s.fontSize * 1.2 : s.lineHeight) * z}px`,
         letterSpacing: `${s.letterSpacing * z}px`,
         textAlign: s.textAlign,
+        textDecoration: s.underline ? `underline ${s.underline}` : undefined,
         color,
         transform: n.rotation ? `rotate(${n.rotation}deg)` : undefined,
         transformOrigin: "top left",

@@ -260,6 +260,18 @@ function TextSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] 
         ]}
         onChange={(v) => style({ textAlign: v })}
       />
+      <Select
+        label="Underline"
+        value={(s((t) => t.underline ?? "none") as string) ?? null}
+        options={[
+          { value: "none", label: "None" },
+          { value: "solid", label: "Solid" },
+          { value: "dotted", label: "Dotted" },
+          { value: "dashed", label: "Dashed" },
+        ]}
+        // Leaves the rest of the text style, and its token, as it was.
+        onChange={(v) => commit("Underline", ids, (n) => ({ textStyle: { ...n.textStyle!, underline: v === "none" ? undefined : (v as "solid" | "dotted" | "dashed") } }))}
+      />
     </Section>
   );
 }
