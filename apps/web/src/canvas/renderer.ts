@@ -14,6 +14,7 @@ import {
   type Matrix,
   type NodeId,
   type Paint,
+  type Pose,
   type Rect,
   type TextMeasurer,
   type ViewportDocument,
@@ -136,6 +137,8 @@ export interface RenderOptions {
   measurer: TextMeasurer;
   /** Text node being edited: drawn by the DOM editor instead. */
   hiddenId?: NodeId | null;
+  /** Where animated layers are right now, while previewing. */
+  poses?: Map<NodeId, Pose>;
   /** A tilted node being drawn flat, on its way to being bent. */
   flat?: NodeId;
   /** Cache small top-level frames as bitmaps. Call invalidateFrames on every document change. */
@@ -179,7 +182,15 @@ function scaleOf(base: DOMMatrix) {
 function drawNode(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: NodeId, parentM: Matrix, base: DOMMatrix, opts: RenderOptions, stats: RenderStats) {
   const n = doc.nodes[id]!;
   if (!n.visible) return;
-  const m = multiply(parentM, localMatrix(n));
+  const pose = opts.poses?.get(id);
+  let m = multiply(parentM, localMatrix(n));
+  if (pose) {
+    // Move, and grow and turn about the layer's middle.
+    const r = (pose.rotate * Math.PI) / 180;
+    const cos = Math.cos(r) * pose.scale, sin = Math.sin(r) * pose.scale;
+    const cx = n.width / 2, cy = n.height / 2;
+    m = multiply(multiply(m, [cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy]), [1, 0, 0, 1, pose.x, pose.y]);
+  }
   const bounds = boundsOfPoints(cornersOf(n, m));
   const clips = n.type === "frame" && n.clipContent !== false;
   const isLeaf = n.children.length === 0;
@@ -201,6 +212,7 @@ function drawNode(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: Node
   ctx.save();
   applyMatrix(ctx, base, m);
   if (n.opacity < 1) ctx.globalAlpha *= n.opacity;
+  if (pose) ctx.globalAlpha *= pose.opacity;
   const blur = n.effects.find((e) => e.type === "layer-blur" && e.visible !== false);
   if (blur && blur.type === "layer-blur") ctx.filter = `blur(${blur.radius}px)`;
 

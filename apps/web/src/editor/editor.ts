@@ -4,6 +4,8 @@ import {
   newId,
   subtreeIds,
   buildOps,
+  isAnimated,
+  type Animation,
   publishableFrames,
   type Link,
   unionRects,
@@ -40,6 +42,8 @@ export interface EditorState {
   hover: NodeId | null;
   tool: Tool;
   mode: Mode;
+  /** Animations being previewed on the canvas. */
+  playing: { ids: NodeId[]; start: number } | null;
   camera: Camera;
   editingTextId: NodeId | null;
   marquee: Rect | null;
@@ -72,6 +76,7 @@ export class Editor {
       hover: null,
       tool: "move",
       mode: "design",
+      playing: null,
       camera: { x: -80, y: -80, zoom: 1 },
       editingTextId: null,
       marquee: null,
@@ -314,6 +319,32 @@ export class Editor {
     const node = createNode("image", { parentId, name: "Logo", assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });
     this.transact("Add logo", [{ op: "putAsset", asset }, { op: "create", node }]);
     this.set({ selection: [node.id], tool: "move" });
+  }
+
+  /** Set how layers arrive or keep moving, then show it. */
+  animate(ids: NodeId[], patch: Partial<Animation>, merge?: string) {
+    // Several layers given an entrance arrive one after another.
+    const step = patch.enter && ids.length > 1 ? 120 : 0;
+    this.updateNodes("Animate", ids, (n) => {
+      const next: Animation = { delay: 0, speed: 1, ...n.animation, ...patch };
+      if (step) next.delay = ids.indexOf(n.id) * step;
+      return { animation: next.enter || next.loop ? next : undefined };
+    }, merge);
+    if (!merge) this.store.breakMerge();
+    this.preview(ids);
+  }
+
+  /** Play the animations of these layers on the canvas. */
+  preview(ids: NodeId[]) {
+    const all: NodeId[] = [];
+    const walk = (id: NodeId) => {
+      const n = this.doc.nodes[id];
+      if (!n) return;
+      if (isAnimated(n)) all.push(id);
+      n.children.forEach(walk);
+    };
+    ids.forEach(walk);
+    this.set({ playing: all.length ? { ids: all, start: performance.now() } : null });
   }
 
   /** Make a layer go somewhere when tapped in the prototype, or stop it doing so. */

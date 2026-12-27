@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   apply,
   cornersOf,
+  entranceEnd,
+  poseAt,
+  type Pose,
   hotspots,
   isTilted,
   project,
@@ -112,7 +115,18 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const base = new DOMMatrix([dpr * cam.zoom, 0, 0, dpr * cam.zoom, -cam.x * dpr * cam.zoom, -cam.y * dpr * cam.zoom]);
     const viewport = { x: cam.x, y: cam.y, width: w / cam.zoom, height: h / cam.zoom };
-    const stats = renderPage(ctx, editor.doc, st.pageId, base, { viewport, measurer, hiddenId: st.editingTextId, cache: true });
+    // While previewing, work out where every animated layer is right now.
+    let poses: Map<NodeId, Pose> | undefined;
+    if (st.playing) {
+      const ms = performance.now() - st.playing.start;
+      const live = st.playing.ids.filter((id) => editor.doc.nodes[id]?.animation);
+      const going = live.some((id) => editor.doc.nodes[id]!.animation!.loop || ms < entranceEnd(editor.doc.nodes[id]!.animation!));
+      if (going) {
+        poses = new Map(live.map((id) => [id, poseAt(editor.doc.nodes[id]!.animation!, ms)]));
+        requestDraw();
+      }
+    }
+    const stats = renderPage(ctx, editor.doc, st.pageId, base, { viewport, measurer, hiddenId: st.editingTextId, cache: !poses, poses });
 
     // ---------- overlays in screen space (crisp at any zoom)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -344,6 +358,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   const onPointerDown = (e: React.PointerEvent) => {
     const canvas = canvasRef.current!;
     canvas.focus({ preventScroll: true });
+    if (editor.state.playing) editor.set({ playing: null });
     canvas.setPointerCapture(e.pointerId);
     const s = local(e);
     const p = editor.screenToPage(s.x, s.y);

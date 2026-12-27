@@ -39,8 +39,10 @@ export function variantOps(doc: Doc, id: NodeId, change: { variant?: Record<stri
   walkSpec(item.spec(meta.variant), (path, s) => s.props.characters !== undefined && before.set(path, s.props.characters));
   const typed = new Map<string, string>();
   const links = new Map<string, ViewportNode["link"]>();
+  const moves = new Map<string, ViewportNode["animation"]>();
   walk<ViewportNode>(node, (n) => n.name, (n) => n.children.map((c) => doc.nodes[c]!), (path, n) => {
     if (n.link) links.set(path, n.link);
+    if (n.animation) moves.set(path, n.animation);
     if (n.characters !== undefined && n.characters !== before.get(path)) typed.set(path, n.characters);
   });
 
@@ -48,6 +50,7 @@ export function variantOps(doc: Doc, id: NodeId, change: { variant?: Record<stri
   walkSpec(spec, (path, s) => {
     if (typed.has(path)) s.props.characters = typed.get(path);
     if (links.has(path)) s.props.link = links.get(path);
+    if (moves.has(path)) s.props.animation = moves.get(path);
   });
   spec.props.startScreen = node.startScreen;
   spec.props.component = next;
@@ -75,7 +78,7 @@ export function brandLogo(doc: Doc): Asset | null {
 /** A layer standing where another one stood, showing a picture. */
 function replace(doc: Doc, old: ViewportNode, assetId: string, width: number, height: number, cornerRadius: ViewportNode["cornerRadius"] = 0): Op[] {
   const index = doc.nodes[old.parentId!]!.children.indexOf(old.id);
-  const node = createNode("image", { id: old.id, parentId: old.parentId, name: old.name, x: old.x, y: old.y, width, height, assetId, cornerRadius, positioning: old.positioning, link: old.link });
+  const node = createNode("image", { id: old.id, parentId: old.parentId, name: old.name, x: old.x, y: old.y, width, height, assetId, cornerRadius, positioning: old.positioning, link: old.link, animation: old.animation });
   return [{ op: "delete", id: old.id }, { op: "create", node, index }];
 }
 

@@ -14,6 +14,7 @@ import {
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
 import { DEVICES } from "./devices";
+import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
 import { FLAT, STYLES, type Tilt } from "@viewport/engine";
 import { Icon } from "./Icon";
 import { componentOf } from "../editor/parts";
@@ -153,6 +154,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         )}
       </Section>
 
+      {nodes.every((n) => n.type !== "page") && <AnimateSection editor={editor} nodes={nodes} />}
       {nodes.every((n) => n.type !== "page") && <TiltSection editor={editor} nodes={nodes} />}
       {texts.length > 0 && <TextSection editor={editor} nodes={texts} />}
       {shapes.length > 0 && <FillSection editor={editor} nodes={shapes} />}
@@ -253,6 +255,42 @@ function ComponentSection({ editor, id }: { editor: Editor; id: string }) {
         <Select key={p.name} label={p.name} value={meta.variant[p.name] ?? p.values[0]!} options={p.values.map((v) => ({ value: v, label: v }))} onChange={(v) => editor.setVariant(id, { variant: { [p.name]: v } })} />
       ))}
       <Select label="Style" value={meta.style} options={STYLES.map((s) => ({ value: s.key, label: s.label }))} onChange={(style) => editor.setVariant(id, { style })} />
+    </Section>
+  );
+}
+
+/** Make things move: pick how it arrives and what it keeps doing. It plays straight away. */
+function AnimateSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {
+  const ids = nodes.map((n) => n.id);
+  const enter = common(nodes, (n) => n.animation?.enter ?? "");
+  const loop = common(nodes, (n) => n.animation?.loop ?? "");
+  const moving = nodes.some(isAnimated);
+  const chips = <T extends string>(label: string, current: string | null, options: readonly { key: T; label: string }[], pick: (key: T | undefined) => void) => (
+    <div className="presets" role="radiogroup" aria-label={label}>
+      <span className="presets-label">{label}</span>
+      {[{ key: "" as const, label: "None" }, ...options].map((o) => (
+        <button key={o.key} role="radio" aria-checked={current === o.key} className={current === o.key ? "on" : ""} onClick={() => pick(o.key || undefined)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <Section title="Animate">
+      {chips("Arrives", enter, ENTRANCES, (key) => editor.animate(ids, { enter: key }))}
+      {chips("Keeps moving", loop, LOOPS, (key) => editor.animate(ids, { loop: key }))}
+      {moving && (
+        <>
+          <div className="grid2">
+            <NumberField label="Wait" suffix="ms" min={0} step={100} value={common(nodes, (n) => n.animation?.delay ?? 0)} onChange={(v, live) => editor.animate(ids, { delay: Math.max(0, v) }, live ? "animate-delay" : undefined)} title="How long after the screen appears" />
+            <Select label="Speed" value={common(nodes, (n) => String(n.animation?.speed ?? 1))} options={[{ value: "0.5", label: "Slow" }, { value: "1", label: "Normal" }, { value: "2", label: "Fast" }]} onChange={(v) => editor.animate(ids, { speed: Number(v) })} />
+          </div>
+          <button className="primary-btn wide" onClick={() => editor.preview(ids)}>
+            Play animation
+          </button>
+        </>
+      )}
+      {ids.length > 1 && <p className="hint">Picked together, they arrive one after another.</p>}
     </Section>
   );
 }
