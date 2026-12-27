@@ -12,6 +12,7 @@ export * from "./inspect";
 export * from "./svg";
 export * from "./publish";
 export * from "./library";
+export * from "./snap";
 export * from "./query";
 export * from "./designmd";
 export * from "./sample";
