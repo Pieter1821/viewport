@@ -1,0 +1,60 @@
+<p align="center"><img src="apps/web/public/brand/icon-192.png" width="96" alt="Viewport logo"></p>
+
+# Viewport
+
+A free, open-source design tool that runs in your browser and keeps your work on your computer. No account.
+
+Early software: the file format and features will change.
+
+## What you can do
+
+- Start from a template: website, social post, presentation, client document, 3D scroll story or a blank page.
+- Drag text, buttons, cards, sections and pictures onto your design.
+- Send a client a review page they can comment on and approve.
+- Publish your frames as a web page whose layers move in 3D as visitors scroll.
+- Hand off to developers with inspect, CSS, design tokens and a read-only MCP server.
+
+## Run it
+
+Needs [Node 22+](https://nodejs.org) and [pnpm](https://pnpm.io).
+
+```sh
+pnpm install
+pnpm dev          # http://localhost:5199
+```
+
+## Share with a client
+
+In the app, **Client review** downloads one HTML file. The client's comments stay in their browser until they send them back to you.
+
+For a link that saves their feedback for you:
+
+```sh
+pnpm --filter @viewport/cli build
+node packages/cli/dist/viewport.js share my-design.viewport        # this computer only
+node packages/cli/dist/viewport.js share my-design.viewport --lan  # your local network
+```
+
+To reach a client over the internet you need to put this behind your own HTTPS hosting or tunnel. Anyone with the link can view and comment.
+
+## Publish a website
+
+Press **Publish** to download a single HTML file and put it on any static host. It draws your design as SVG, so it is not yet responsive or search-friendly.
+
+## Develop
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm --filter @viewport/cli build && pnpm e2e
+```
+
+Browser tests use Microsoft Edge locally and Chromium in CI. If a dev server is already on port 5199, set `E2E_PORT=5210`.
+
+| Folder | What it holds |
+| --- | --- |
+| `packages/engine` | Document model, layout, undo, templates, export and publishing |
+| `packages/cli` | Command line, share server and MCP server |
+| `apps/web` | The editor |
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache-2.0](LICENSE).
