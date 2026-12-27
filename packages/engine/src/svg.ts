@@ -1,6 +1,6 @@
 import { worldBounds, worldMatrix, type Matrix } from "./geometry";
 import { colorToHex, type Color, type NodeId, type Paint, type ViewportDocument, type ViewportNode } from "./model";
-import { estimateMeasurer, layoutText, type TextMeasurer } from "./text";
+import { estimateMeasurer, layoutText, underlineMetrics, type TextMeasurer } from "./text";
 
 /**
  * Export a node (and its subtree) as a standalone SVG. The output is the
@@ -130,6 +130,19 @@ class SvgWriter {
       body.push(
         `<text font-family="${esc(s.fontFamily)}" font-size="${num(s.fontSize)}" font-weight="${esc(String(s.fontWeight))}"${s.letterSpacing ? ` letter-spacing="${num(s.letterSpacing)}"` : ""} text-anchor="${anchor}" dominant-baseline="central" ${fill}${filter}>${tspans}</text>`,
       );
+      if (s.underline) {
+        // Drawn as lines: SVG viewers do not all support dotted or dashed text decoration.
+        const u = underlineMetrics(s);
+        const stroke = this.paintAttr(n.fills[0], "stroke", n);
+        const dash = u.dash.length ? ` stroke-dasharray="${u.dash.map(num).join(" ")}"` : "";
+        t.lines.forEach((line, i) => {
+          const w = this.measurer.measure(line, s);
+          if (!w) return;
+          const x = s.textAlign === "center" ? (n.width - w) / 2 : s.textAlign === "right" ? n.width - w : 0;
+          const y = num(i * t.lineHeight + t.lineHeight / 2 + u.offset);
+          body.push(`<line x1="${num(x)}" y1="${y}" x2="${num(x + w)}" y2="${y}" stroke-width="${num(u.width)}"${dash} ${stroke}/>`);
+        });
+      }
     } else if (n.type === "image") {
       const asset = n.assetId ? this.doc.assets[n.assetId] : undefined;
       if (asset) body.push(`<image href="data:${esc(asset.mime)};base64,${esc(asset.data)}" width="${num(n.width)}" height="${num(n.height)}" preserveAspectRatio="xMidYMid slice"${filter}/>`);

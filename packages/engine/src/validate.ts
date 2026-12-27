@@ -76,6 +76,9 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
     if (!n.textStyle) out.push({ path: `${path}.textStyle`, message: "is required for text" });
     else if (!finite(n.textStyle.fontSize) || n.textStyle.fontSize <= 0)
       out.push({ path: `${path}.textStyle.fontSize`, message: "must be > 0" });
+    // It ends up in generated CSS, so nothing else is allowed through.
+    if (n.textStyle?.underline !== undefined && !["solid", "dotted", "dashed"].includes(n.textStyle.underline))
+      out.push({ path: `${path}.textStyle.underline`, message: "must be solid, dotted or dashed" });
   }
   if (n.type === "vector" && typeof n.path !== "string") out.push({ path: `${path}.path`, message: "is required for vectors" });
   if (n.type === "image" && typeof n.assetId !== "string") out.push({ path: `${path}.assetId`, message: "is required for images" });

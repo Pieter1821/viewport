@@ -84,6 +84,8 @@ export interface AutoLayout {
 /** How a node sizes itself on one axis. "fill" only applies inside an auto layout parent. */
 export type Sizing = "fixed" | "hug" | "fill";
 
+export type Underline = "solid" | "dotted" | "dashed";
+
 export interface TextStyle {
   fontFamily: string;
   fontSize: number;
@@ -92,6 +94,8 @@ export interface TextStyle {
   lineHeight: number | "auto";
   letterSpacing: number;
   textAlign: "left" | "center" | "right";
+  /** Underline, independent of the rest of the style. Absent means none. */
+  underline?: Underline;
   /** Token path for the whole style, if the style comes from a typography token. */
   token?: string;
 }

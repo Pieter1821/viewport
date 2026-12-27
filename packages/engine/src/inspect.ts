@@ -156,6 +156,7 @@ export function nodeCss(doc: ViewportDocument, id: NodeId): Record<string, strin
     css["line-height"] = px(lineHeightPx(s));
     if (s.letterSpacing) css["letter-spacing"] = px(s.letterSpacing);
     if (s.textAlign !== "left") css["text-align"] = s.textAlign;
+    if (s.underline) css["text-decoration"] = s.underline === "solid" ? "underline" : `underline ${s.underline}`;
     if (n.textAutoResize === "width-and-height") css["white-space"] = "pre";
   } else if (n.type === "ellipse") {
     if (fills.length) css.background = fills.reverse().join(", ");

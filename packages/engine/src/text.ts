@@ -62,3 +62,14 @@ export function measureTextNode(n: ViewportNode, measurer: TextMeasurer): { widt
   }
   return { width: n.width, height: n.height };
 }
+
+/** Geometry of an underline, shared by the canvas and SVG export so they match. */
+export function underlineMetrics(style: { fontSize: number; underline?: "solid" | "dotted" | "dashed" }) {
+  const width = Math.max(1, style.fontSize / 16);
+  return {
+    /** Distance below the middle of the line box. */
+    offset: style.fontSize * 0.42,
+    width,
+    dash: style.underline === "dotted" ? [width, width * 1.5] : style.underline === "dashed" ? [width * 4, width * 2.5] : [],
+  };
+}
