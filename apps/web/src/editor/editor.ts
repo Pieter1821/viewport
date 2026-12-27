@@ -4,6 +4,7 @@ import {
   newId,
   subtreeIds,
   buildOps,
+  restyle,
   ungroupOps,
   INSERTABLES,
   worldBounds,
@@ -222,9 +223,9 @@ export class Editor {
    * Add a ready-made element at a page point. Sections join the web page under
    * the point; other elements go into the frame under it.
    */
-  insert(key: string, p: { x: number; y: number }, pointed = true): NodeId {
+  insert(key: string, p: { x: number; y: number }, pointed = true, style?: string): NodeId {
     const item = INSERTABLES.find((i) => i.key === key)!;
-    const spec = item.spec();
+    const spec = restyle(item.spec(), style);
     let parentId = this.containerAt(p);
     // Added with a click: navbars, sidebars and footers go where they belong.
     const place = pointed ? undefined : item.place;

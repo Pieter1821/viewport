@@ -187,7 +187,10 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     setDropping(false);
     editor.set({ hover: null });
     const key = e.dataTransfer.getData(DRAG_TYPE);
-    if (key) editor.insert(key, pagePoint(e));
+    if (key) {
+      const [style, part] = key.split("/");
+      editor.insert(part!, pagePoint(e), true, style);
+    }
     else if (e.dataTransfer.files.length) addImages(e.dataTransfer.files, pagePoint(e));
   };
 
@@ -361,7 +364,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       )}
 
       <aside className="left">
-        {st.mode === "design" && <AddPanel measurer={measurer} onAdd={(key) => (editor.insert(key, pagePoint(), false), undefined)} onImage={(files) => addImages(files)} />}
+        {st.mode === "design" && <AddPanel measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>

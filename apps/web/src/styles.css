@@ -1040,6 +1040,21 @@ button:active:not(:disabled) {
   background: var(--raised);
   color: var(--text);
 }
+.add-style {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 12px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.add-style select {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+}
 .add-scroll {
   overflow-y: auto;
   padding-bottom: 4px;

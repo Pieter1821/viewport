@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { buildOps, createDocument, DocumentStore, exportSvg, INSERTABLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
+import { buildOps, createDocument, DocumentStore, exportSvg, INSERTABLES, restyle, STYLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
 import { Icon } from "./Icon";
 
 /** MIME type used while an element is dragged from this panel to the canvas. */
@@ -19,22 +19,27 @@ const ICONS: Record<string, string> = {
 
 /** A small drawing of the component itself, so what you see is what you get. */
 const previews = new Map<string, string>();
-function preview(item: Insertable, measurer: TextMeasurer) {
-  let url = previews.get(item.key);
+function preview(item: Insertable, style: string, measurer: TextMeasurer) {
+  let url = previews.get(`${style}/${item.key}`);
   if (!url) {
     const store = new DocumentStore(createDocument("preview"), measurer);
-    const { id, ops } = buildOps(item.spec(), store.doc.pageIds[0]!);
+    const { id, ops } = buildOps(restyle(item.spec(), style), store.doc.pageIds[0]!);
     store.transact("Preview", ops);
     url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(exportSvg(store.doc, id, { measurer }))}`;
-    previews.set(item.key, url);
+    previews.set(`${style}/${item.key}`, url);
   }
   return url;
 }
 
-export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer; onAdd: (key: string) => void; onImage: (files: FileList) => void }) {
+export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer; onAdd: (key: string, style: string) => void; onImage: (files: FileList) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState<Group>("Basics");
   const [query, setQuery] = useState("");
+  const [style, setStyle] = useState(() => localStorage.getItem("viewport.componentStyle") ?? "clean");
+  const chooseStyle = (next: string) => {
+    localStorage.setItem("viewport.componentStyle", next);
+    setStyle(next);
+  };
   const wanted = query.trim().toLowerCase();
   // A search looks everywhere; otherwise one group shows at a time.
   const items = INSERTABLES.filter((i) => (wanted ? `${i.label} ${i.group}`.toLowerCase().includes(wanted) : i.group === group));
@@ -45,10 +50,10 @@ export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer;
   const draggable = (item: Insertable) => ({
     draggable: true,
     onDragStart: (e: React.DragEvent) => {
-      e.dataTransfer.setData(DRAG_TYPE, item.key);
+      e.dataTransfer.setData(DRAG_TYPE, `${style}/${item.key}`);
       e.dataTransfer.effectAllowed = "copy" as const;
     },
-    onClick: () => onAdd(item.key),
+    onClick: () => onAdd(item.key, style),
     "aria-label": `Add ${item.label.toLowerCase()}`,
     title: "Drag onto your design, or click to add",
   });
@@ -68,6 +73,16 @@ export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer;
           ))}
         </div>
       )}
+      <label className="add-style">
+        Style
+        <select value={style} onChange={(e) => chooseStyle(e.target.value)}>
+          {STYLES.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="add-scroll">
         {(basics.length > 0 || picture) && (
           <div className="add-grid">
@@ -88,7 +103,7 @@ export function AddPanel({ measurer, onAdd, onImage }: { measurer: TextMeasurer;
         {parts.map((i) => (
           <button key={i.key} className="add-part" {...draggable(i)}>
             <span className="add-preview">
-              <img src={preview(i, measurer)} alt="" draggable={false} />
+              <img src={preview(i, style, measurer)} alt="" draggable={false} />
             </span>
             {i.label}
           </button>
