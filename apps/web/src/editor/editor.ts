@@ -4,6 +4,7 @@ import {
   newId,
   subtreeIds,
   buildOps,
+  unionRects,
   restyle,
   ungroupOps,
   INSERTABLES,
@@ -311,6 +312,24 @@ export class Editor {
     const node = createNode("image", { parentId, name: "Logo", assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });
     this.transact("Add logo", [{ op: "putAsset", asset }, { op: "create", node }]);
     this.set({ selection: [node.id], tool: "move" });
+  }
+
+  /** Line layers up: several against each other, one against the frame that holds it. */
+  align(edge: "left" | "centre" | "right" | "top" | "middle" | "bottom") {
+    const ids = this.topLevelSelection();
+    const doc = this.doc;
+    if (!ids.length) return;
+    const boxes = ids.map((id) => worldBounds(doc, id));
+    const parentId = doc.nodes[ids[0]!]!.parentId!;
+    const area = ids.length > 1 ? unionRects(boxes)! : doc.nodes[parentId]!.type === "page" ? null : worldBounds(doc, parentId);
+    if (!area) return;
+    const across = edge === "left" || edge === "centre" || edge === "right";
+    const at = edge === "left" || edge === "top" ? 0 : edge === "right" || edge === "bottom" ? 1 : 0.5;
+    this.updateNodes("Align", ids, (n) => {
+      const b = boxes[ids.indexOf(n.id)]!;
+      return across ? { x: Math.round(n.x + area.x + (area.width - b.width) * at - b.x) } : { y: Math.round(n.y + area.y + (area.height - b.height) * at - b.y) };
+    });
+    this.store.breakMerge();
   }
 
   /** Make the logo bigger or smaller everywhere at once. */

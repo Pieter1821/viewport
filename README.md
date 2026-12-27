@@ -12,6 +12,8 @@ Early software: the file format and features will change.
 - Upload your logo once and it appears on every navbar, sidebar and footer.
 - Start from a template: website, social post, presentation, client document, 3D scroll story or a blank page.
 - Drag text, buttons, cards, sections and pictures onto your design.
+- Size a frame to a phone, tablet or desktop screen from a list.
+- Tilt and turn any layer in 3D with adjustable perspective.
 - Line things up with snapping and alignment guides. Hold Ctrl to place freely.
 - Ungroup without losing how it looks, and underline text in solid, dotted or dashed.
 - Work in dark or light, and change any keyboard shortcut.

@@ -13,7 +13,9 @@ import {
 } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
-import { STYLES } from "@viewport/engine";
+import { DEVICES } from "./devices";
+import { FLAT, STYLES, type Tilt } from "@viewport/engine";
+import { Icon } from "./Icon";
 import { componentOf } from "../editor/parts";
 import { ColorField, IconButton, NumberField, Section, Segmented, Select } from "./controls";
 
@@ -87,6 +89,16 @@ export function DesignPanel({ editor }: { editor: Editor }) {
       )}
 
       <Section title="Position and size">
+        {frames.length === nodes.length && <DevicePicker editor={editor} nodes={frames} />}
+        {!inFlow && (
+          <div className="align-row" role="group" aria-label="Align">
+            {ALIGN.map(([edge, label, path]) => (
+              <button key={edge} onClick={() => editor.align(edge)} aria-label={label} title={ids.length > 1 ? `${label}, against each other` : `${label} in the frame`}>
+                <Icon d={path} size={15} />
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid2">
           <NumberField label="X" value={inFlow ? null : common(nodes, (n) => n.x)} onChange={(v, live) => commit("Move", ids, { x: v }, live)} />
           <NumberField label="Y" value={inFlow ? null : common(nodes, (n) => n.y)} onChange={(v, live) => commit("Move", ids, { y: v }, live)} />
@@ -141,6 +153,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         )}
       </Section>
 
+      {nodes.every((n) => n.type !== "page") && <TiltSection editor={editor} nodes={nodes} />}
       {texts.length > 0 && <TextSection editor={editor} nodes={texts} />}
       {shapes.length > 0 && <FillSection editor={editor} nodes={shapes} />}
       {shapes.length > 0 && single && <StrokeSection editor={editor} node={single} />}
@@ -243,6 +256,78 @@ function ComponentSection({ editor, id }: { editor: Editor; id: string }) {
     </Section>
   );
 }
+
+/** Size frames to a real screen. */
+function DevicePicker({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {
+  const commit = useCommit(editor);
+  const all = DEVICES.flatMap((g) => g.sizes);
+  const current = common(nodes, (n) => all.find(([, w, h]) => w === n.width && h === n.height)?.[0] ?? "");
+  return (
+    <select
+      className="device"
+      aria-label="Device"
+      value={current ?? ""}
+      onChange={(e) => {
+        const [, width, height] = all.find(([name]) => name === e.target.value)!;
+        // A screen has its own height, so stop the frame fitting itself to what is inside.
+        commit("Device size", nodes.map((n) => n.id), { width, height, horizontalSizing: "fixed", verticalSizing: "fixed" });
+      }}
+    >
+      <option value="" disabled>
+        Fit to a device…
+      </option>
+      {DEVICES.map((g) => (
+        <optgroup key={g.group} label={g.group}>
+          {g.sizes.map(([name, w, h]) => (
+            <option key={name} value={name}>
+              {name} · {w}×{h}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+/** Turn a flat layer in space: tilt, turn, and how strong the perspective is. */
+function TiltSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {
+  const commit = useCommit(editor);
+  const ids = nodes.map((n) => n.id);
+  const value = (key: keyof Tilt) => common(nodes, (n) => (n.tilt ?? FLAT)[key]);
+  const set = (patch: Partial<Tilt>, live?: boolean) =>
+    commit("3D tilt", ids, (n) => {
+      const tilt = { ...FLAT, ...n.tilt, ...patch };
+      return { tilt: tilt.x || tilt.y ? tilt : undefined };
+    }, live);
+  const angle = (v: number) => Math.max(-75, Math.min(75, v));
+  return (
+    <Section title="3D">
+      <div className="presets">
+        {PRESETS.map(([label, x, y]) => (
+          <button key={label} onClick={() => set({ x, y })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="grid2">
+        <NumberField label="Tilt" suffix="°" value={value("x")} onChange={(v, live) => set({ x: angle(v) }, live)} title="Tip the top away or towards you. Drag the label to scrub." />
+        <NumberField label="Turn" suffix="°" value={value("y")} onChange={(v, live) => set({ y: angle(v) }, live)} title="Swing left or right. Drag the label to scrub." />
+        <NumberField label="Depth" min={200} step={50} value={value("perspective")} onChange={(v, live) => set({ perspective: Math.max(200, v) }, live)} title="Perspective: how far away you stand. Smaller is more dramatic." />
+      </div>
+    </Section>
+  );
+}
+
+const PRESETS = [["Flat", 0, 0], ["Lean back", 25, 0], ["Turn left", 0, 28], ["Turn right", 0, -28], ["Showcase", 18, -22]] as const;
+
+const ALIGN = [
+  ["left", "Align left", "M2.500 2v12M5 4.500h8v2.500H5zM5 9h5v2.500H5z"],
+  ["centre", "Align centre", "M8 2v12M3.500 4.500h9V7h-9zM5 9h6v2.500H5z"],
+  ["right", "Align right", "M13.500 2v12M3 4.500h8V7H3zM6 9h5v2.500H6z"],
+  ["top", "Align top", "M2 2.500h12M4.500 5H7v8H4.500zM9 5h2.500v5H9z"],
+  ["middle", "Align middle", "M2 8h12M4.500 3.500H7v9H4.500zM9 5h2.500v6H9z"],
+  ["bottom", "Align bottom", "M2 13.500h12M4.500 3H7v8H4.500zM9 6h2.500v5H9z"],
+] as const;
 
 function TextSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {
   const commit = useCommit(editor);

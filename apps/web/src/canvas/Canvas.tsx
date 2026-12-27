@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  apply,
   cornersOf,
+  isTilted,
+  project,
   hitTestPath,
   nodesInRect,
   pickSelection,
@@ -82,7 +85,10 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const outlineNode = (id: NodeId, color: string, width: number) => {
       const n = doc.nodes[id];
       if (!n) return;
-      const pts = cornersOf(n, worldMatrix(doc, id)).map(toScreen);
+      const world = worldMatrix(doc, id);
+      // Outline a tilted layer where it appears, not where it lies flat.
+      const corners = isTilted(n) ? [[0, 0], [n.width, 0], [n.width, n.height], [0, n.height]].map(([x, y]) => apply(world, project(n.tilt!, n.width, n.height, { x: x!, y: y! }))) : cornersOf(n, world);
+      const pts = corners.map(toScreen);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.beginPath();
@@ -116,7 +122,8 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         ctx.lineWidth = 1;
         ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y);
       }
-      if (st.mode === "design" && st.tool === "move") {
+      // Flat resize handles would float away from a tilted layer; its size is set in the panel.
+      if (st.mode === "design" && st.tool === "move" && !sel.some((id) => isTilted(doc.nodes[id]!))) {
         const hp = handlePoints({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y });
         for (const k of HANDLES) {
           const p = hp[k];
@@ -248,7 +255,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const st = editor.state;
     if (st.mode !== "design" || st.tool !== "move") return null;
     const sr = selectionRect(editor, st.selection);
-    if (!sr) return null;
+    if (!sr || st.selection.some((id) => editor.doc.nodes[id] && isTilted(editor.doc.nodes[id]!))) return null;
     const a = editor.pageToScreen(sr.x, sr.y);
     const b = editor.pageToScreen(sr.x + sr.width, sr.y + sr.height);
     const hp = handlePoints({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y });

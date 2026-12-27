@@ -7,6 +7,9 @@ import {
   cornersOf,
   boundsOfPoints,
   rectsIntersect,
+  isTilted,
+  project,
+  invert,
   colorToCss,
   type Matrix,
   type NodeId,
@@ -133,6 +136,8 @@ export interface RenderOptions {
   measurer: TextMeasurer;
   /** Text node being edited: drawn by the DOM editor instead. */
   hiddenId?: NodeId | null;
+  /** A tilted node being drawn flat, on its way to being bent. */
+  flat?: NodeId;
   /** Cache small top-level frames as bitmaps. Call invalidateFrames on every document change. */
   cache?: boolean;
 }
@@ -179,7 +184,8 @@ function drawNode(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: Node
   const clips = n.type === "frame" && n.clipContent !== false;
   const isLeaf = n.children.length === 0;
   if (opts.viewport && (clips || isLeaf) && n.type !== "group") {
-    const pad = 64 + n.effects.reduce((s, e) => s + ("blur" in e ? e.blur + Math.abs(e.x) + Math.abs(e.y) + e.spread : e.radius), 0);
+    // A tilted layer can reach past its flat box.
+    const pad = 64 + (isTilted(n) ? Math.max(n.width, n.height) : 0) + n.effects.reduce((s, e) => s + ("blur" in e ? e.blur + Math.abs(e.x) + Math.abs(e.y) + e.spread : e.radius), 0);
     if (!rectsIntersect({ x: bounds.x - pad, y: bounds.y - pad, width: bounds.width + pad * 2, height: bounds.height + pad * 2 }, opts.viewport)) {
       stats.culled++;
       return;
@@ -191,6 +197,7 @@ function drawNode(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: Node
     return;
   }
   stats.drawn++;
+  if (isTilted(n) && opts.flat !== id) return drawTilted(ctx, doc, n, m, base, opts);
   ctx.save();
   applyMatrix(ctx, base, m);
   if (n.opacity < 1) ctx.globalAlpha *= n.opacity;
@@ -224,6 +231,60 @@ function drawNode(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: Node
     ctx.filter = "none";
     for (const c of n.children) drawNode(ctx, doc, c, m, base, opts, stats);
   }
+  ctx.restore();
+}
+
+/** Room around a tilted layer for its shadow and strokes, and how finely it is bent. */
+const TILT_PAD = 40;
+const TILT_GRID = 12;
+
+/**
+ * Canvas 2D has no perspective, so the layer is drawn flat to a bitmap and
+ * laid back down as a mesh of small triangles bent into shape.
+ */
+function drawTilted(ctx: CanvasRenderingContext2D, doc: ViewportDocument, n: ViewportNode, m: Matrix, base: DOMMatrix, opts: RenderOptions) {
+  const outerW = n.width + TILT_PAD * 2;
+  const outerH = n.height + TILT_PAD * 2;
+  const s = Math.min(scaleOf(base), 2048 / Math.max(outerW, outerH));
+  const flat = new OffscreenCanvas(Math.max(1, Math.ceil(outerW * s)), Math.max(1, Math.ceil(outerH * s)));
+  const fctx = flat.getContext("2d") as unknown as CanvasRenderingContext2D;
+  // Draw the node at the bitmap's own origin by cancelling its place on the page.
+  drawNode(fctx, doc, n.id, invert(localMatrix(n)), new DOMMatrix([s, 0, 0, s, TILT_PAD * s, TILT_PAD * s]), { measurer: opts.measurer, hiddenId: opts.hiddenId, flat: n.id }, { drawn: 0, culled: 0 });
+
+  ctx.save();
+  applyMatrix(ctx, base, m);
+  ctx.imageSmoothingQuality = "high";
+  const seam = 0.7 / scaleOf(base);
+  const at = (i: number, j: number) => {
+    const x = -TILT_PAD + (outerW * i) / TILT_GRID;
+    const y = -TILT_PAD + (outerH * j) / TILT_GRID;
+    return { from: { x: (x + TILT_PAD) * s, y: (y + TILT_PAD) * s }, to: project(n.tilt!, n.width, n.height, { x, y }) };
+  };
+  for (let i = 0; i < TILT_GRID; i++)
+    for (let j = 0; j < TILT_GRID; j++) {
+      const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
+      for (const [p, q, r] of [[a, b, c], [b, d, c]] as const) {
+        const ux = q.from.x - p.from.x, uy = q.from.y - p.from.y, vx = r.from.x - p.from.x, vy = r.from.y - p.from.y;
+        const det = ux * vy - vx * uy;
+        if (!det) continue;
+        const map = (du: number, dv: number) => [(du * vy - dv * uy) / det, (dv * ux - du * vx) / det] as const;
+        const [ma, mc] = map(q.to.x - p.to.x, r.to.x - p.to.x);
+        const [mb, md] = map(q.to.y - p.to.y, r.to.y - p.to.y);
+        const cx = (p.to.x + q.to.x + r.to.x) / 3, cy = (p.to.y + q.to.y + r.to.y) / 3;
+        ctx.save();
+        ctx.beginPath();
+        for (const v of [p, q, r]) {
+          // Grown a hair from the middle so no seams show between triangles.
+          const dx = v.to.x - cx, dy = v.to.y - cy, len = Math.hypot(dx, dy) || 1;
+          ctx.lineTo(v.to.x + (dx / len) * seam, v.to.y + (dy / len) * seam);
+        }
+        ctx.closePath();
+        ctx.clip();
+        ctx.transform(ma, mb, mc, md, p.to.x - ma * p.from.x - mc * p.from.y, p.to.y - mb * p.from.x - md * p.from.y);
+        ctx.drawImage(flat, 0, 0);
+        ctx.restore();
+      }
+    }
   ctx.restore();
 }
 
@@ -400,7 +461,7 @@ export function invalidateFrames(doc: ViewportDocument, ids: Iterable<NodeId> | 
 function cachedFrame(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: NodeId, base: DOMMatrix, opts: RenderOptions, stats: RenderStats): boolean {
   if (!opts.cache || typeof OffscreenCanvas === "undefined") return false;
   const n = doc.nodes[id]!;
-  if (n.type !== "frame" || n.clipContent === false || !n.visible || n.rotation !== 0 || n.children.length === 0) return false;
+  if (n.type !== "frame" || n.clipContent === false || !n.visible || n.rotation !== 0 || isTilted(n) || n.children.length === 0) return false;
   const scale = scaleOf(base);
   if (base.b !== 0 || base.c !== 0) return false;
   const pad = n.effects.reduce((s, e) => s + ("blur" in e ? e.blur + Math.abs(e.x) + Math.abs(e.y) + e.spread : e.radius), 0) + 2;
