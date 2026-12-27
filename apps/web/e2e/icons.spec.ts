@@ -57,6 +57,8 @@ test("the whole Lucide set is there, searchable by meaning, with no network", as
   await expect(page.locator("#splash")).toHaveCount(0);
   await page.getByRole("tab", { name: "Icons" }).click();
   await expect(page.locator(".icon-count").first()).toContainText(/^2\d{3} icons$/);
+  // No column is cut off at the side of the panel.
+  expect(await page.locator(".add-scroll").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("all-icons.png") });
 
   // Scrolling brings in the rest, right to the last one.

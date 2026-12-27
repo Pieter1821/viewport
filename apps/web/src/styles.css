@@ -1262,7 +1262,7 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .type-icon.component { color: #a78bfa; }
 
 /* Icons and licences */
-.icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 8px 12px; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; padding: 8px 12px; }
 .icon-tile { display: grid; place-items: center; aspect-ratio: 1; border: 0; border-radius: 6px; background: var(--panel-2); cursor: grab; }
 .icon-tile:hover { background: var(--raised); }
 .icon-colour { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); }
@@ -1299,6 +1299,6 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .hint.warn { color: var(--warn); }
 .file-btn { display: block; text-align: center; cursor: pointer; }
 
-.icon-count { margin: 6px 0; font-size: 11px; color: var(--muted); }
+.icon-count { margin: 6px 12px 0; font-size: 11px; color: var(--muted); }
 .icon-tile { content-visibility: auto; contain-intrinsic-size: 36px 36px; }
 .add-panel.tall { max-height: 80%; height: 80%; }
