@@ -12,6 +12,7 @@ export * from "./inspect";
 export * from "./svg";
 export * from "./publish";
 export * from "./library";
+export { restyle, STYLES, type ComponentStyle } from "./styles";
 export * from "./snap";
 export * from "./ungroup";
 export * from "./query";

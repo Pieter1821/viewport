@@ -41,7 +41,7 @@ const splitIntro = () =>
       wrapped("Supporting line", "Put your best picture on the right and say what it is here.", 20, MUTED),
       button("See more"),
     ]),
-    box("Picture goes here", { width: 560, height: 440, radius: PANEL, fill: "#DCE6F8" }, [circle("Sun", 90, WHITE, 400, 60), circle("Hill", 420, "#B8CCF5", -60, 270)]),
+    box("Picture goes here", { width: 560, height: 440, radius: PANEL, fill: TINT }, [circle("Sun", 90, WHITE, 400, 60), circle("Hill", 420, LINE, -60, 270)]),
   ]);
 
 const plan = (name: string, price: string, line: string, featured = false) =>
