@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildReviewPage, buildSampleDocument, buildSite, buildStressDocument, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
@@ -13,14 +13,16 @@ import { Icon } from "./panels/Icon";
 import { AddPanel, DRAG_TYPE } from "./panels/AddPanel";
 import { QuickBar } from "./panels/QuickBar";
 import { StartScreen } from "./panels/StartScreen";
+import { actionFor, comboOf, keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
+import { Shortcuts } from "./panels/Shortcuts";
 
-const TOOLS: { tool: Tool; key: string; label: string; icon: string }[] = [
-  { tool: "move", key: "V", label: "Move", icon: "M4 2l9 6-4 1 2 5-2 1-2-5-3 3z" },
-  { tool: "frame", key: "F", label: "Frame", icon: "M5 1v14M11 1v14M1 5h14M1 11h14" },
-  { tool: "rectangle", key: "R", label: "Rectangle", icon: "M2.5 3.5h11v9h-11z" },
-  { tool: "ellipse", key: "O", label: "Ellipse", icon: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" },
-  { tool: "text", key: "T", label: "Text", icon: "M3 3.5h10M8 3.5v10" },
-  { tool: "hand", key: "H", label: "Hand (hold Space)", icon: "M5 8V4a1 1 0 0 1 2 0v3V3a1 1 0 0 1 2 0v4V4a1 1 0 0 1 2 0v6c0 3-2 4.5-4 4.5S3.5 13 3 11L2 8.5a1 1 0 0 1 2-.5z" },
+const TOOLS: { tool: Tool; label: string; icon: string }[] = [
+  { tool: "move", label: "Move", icon: "M4 2l9 6-4 1 2 5-2 1-2-5-3 3z" },
+  { tool: "frame", label: "Frame", icon: "M5 1v14M11 1v14M1 5h14M1 11h14" },
+  { tool: "rectangle", label: "Rectangle", icon: "M2.5 3.5h11v9h-11z" },
+  { tool: "ellipse", label: "Ellipse", icon: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" },
+  { tool: "text", label: "Text", icon: "M3 3.5h10M8 3.5v10" },
+  { tool: "hand", label: "Hand", icon: "M5 8V4a1 1 0 0 1 2 0v3V3a1 1 0 0 1 2 0v4V4a1 1 0 0 1 2 0v6c0 3-2 4.5-4 4.5S3.5 13 3 11L2 8.5a1 1 0 0 1 2-.5z" },
 ];
 
 type FsHandle = Awaited<ReturnType<typeof saveDocumentFile>>;
@@ -203,50 +205,55 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     }
   };
 
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [overrides, setOverrides] = useState<Overrides>(loadOverrides);
+  const changeShortcuts = useCallback((next: Overrides) => {
+    saveOverrides(next);
+    setOverrides(next);
+  }, []);
+
   // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e)) return;
-      const mod = e.ctrlKey || e.metaKey;
-      const k = e.key.toLowerCase();
+      if (isTyping(e) || showShortcuts) return;
       const { w, h } = canvasSize.current;
-      if (mod && k === "z") {
+      const k = e.key.toLowerCase();
+      const combo = comboOf(e);
+      const action = combo ? actionFor(combo, overrides) : undefined;
+      if (action) {
         e.preventDefault();
-        if (e.shiftKey) editor.store.redo();
-        else editor.store.undo();
-      } else if (mod && k === "y") {
-        e.preventDefault();
-        editor.store.redo();
-      } else if (mod && k === "s") {
-        e.preventDefault();
-        save(e.shiftKey);
-      } else if (mod && k === "o") {
-        e.preventDefault();
-        open();
-      } else if (mod && k === "d") {
-        e.preventDefault();
-        editor.duplicateSelection();
-      } else if (mod && k === "g") {
-        e.preventDefault();
-        if (e.shiftKey) editor.ungroupSelection();
-        else editor.groupSelection();
-      } else if (mod && k === "a") {
-        e.preventDefault();
-        editor.select([...(editor.doc.nodes[st.pageId]?.children ?? [])]);
-      } else if (mod && (k === "=" || k === "+")) {
-        e.preventDefault();
-        editor.zoomAt(w / 2, h / 2, 1.25);
-      } else if (mod && k === "-") {
-        e.preventDefault();
-        editor.zoomAt(w / 2, h / 2, 0.8);
-      } else if (mod && k === "0") {
-        e.preventDefault();
-        editor.zoomAt(w / 2, h / 2, 1 / editor.state.camera.zoom);
-      } else if (mod) return;
-      else if (e.shiftKey && k === "a") editor.addAutoLayout();
-      else if (e.shiftKey && k === "d") editor.set({ mode: editor.state.mode === "dev" ? "design" : "dev", tool: "move" });
-      else if (e.shiftKey && e.code === "Digit1") editor.zoomToFit(w, h);
-      else if (e.shiftKey && e.code === "Digit2") editor.zoomToFit(w, h, editor.state.selection);
+        const zoom = (by: number) => editor.zoomAt(w / 2, h / 2, by);
+        const tool = (t: Tool) => editor.state.mode === "design" && editor.set({ tool: t });
+        const run: Record<ActionId, () => unknown> = {
+          undo: () => editor.store.undo(),
+          redo: () => editor.store.redo(),
+          open,
+          save: () => save(false),
+          saveAs: () => save(true),
+          duplicate: () => editor.duplicateSelection(),
+          group: () => editor.groupSelection(),
+          ungroup: () => editor.ungroupSelection(),
+          selectAll: () => editor.select([...(editor.doc.nodes[st.pageId]?.children ?? [])]),
+          autoLayout: () => editor.addAutoLayout(),
+          devMode: () => editor.set({ mode: editor.state.mode === "dev" ? "design" : "dev", tool: "move" }),
+          forward: () => editor.reorder(1),
+          backward: () => editor.reorder(-1),
+          front: () => editor.reorder(Infinity),
+          back: () => editor.reorder(-Infinity),
+          zoomIn: () => zoom(1.25),
+          zoomOut: () => zoom(0.8),
+          zoomReset: () => zoom(1 / editor.state.camera.zoom),
+          zoomFit: () => editor.zoomToFit(w, h),
+          zoomSelection: () => editor.zoomToFit(w, h, editor.state.selection),
+          move: () => tool("move"),
+          frame: () => tool("frame"),
+          rectangle: () => tool("rectangle"),
+          ellipse: () => tool("ellipse"),
+          text: () => tool("text"),
+          hand: () => tool("hand"),
+        };
+        run[action]();
+      } else if (e.ctrlKey || e.metaKey) return;
       else if (k === "delete" || k === "backspace") editor.deleteSelection();
       else if (k === "escape") {
         const first = editor.selectedNodes()[0];
@@ -261,16 +268,11 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         e.preventDefault();
         const d = e.shiftKey ? 10 : 1;
         editor.nudge(k === "arrowleft" ? -d : k === "arrowright" ? d : 0, k === "arrowup" ? -d : k === "arrowdown" ? d : 0);
-      } else if (k === "]") editor.reorder(e.altKey ? Infinity : 1);
-      else if (k === "[") editor.reorder(e.altKey ? -Infinity : -1);
-      else if (editor.state.mode === "design") {
-        const t = TOOLS.find((x) => x.key.toLowerCase() === k);
-        if (t) editor.set({ tool: t.tool });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editor, st.pageId]);
+  }, [editor, st.pageId, overrides, showShortcuts]);
 
   // Warn before closing with unsaved file changes.
   useEffect(() => {
@@ -324,6 +326,9 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
             Publish
           </button>
         </div>
+        <button className="text-btn" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts">
+          Keys
+        </button>
         <div className="mode-switch" role="tablist" aria-label="Workspace">
           <button role="tab" aria-selected={st.mode === "design"} className={st.mode === "design" ? "on" : ""} onClick={() => editor.set({ mode: "design" })}>
             Design
@@ -354,7 +359,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         {st.mode === "design" && (
           <div className="tools" role="toolbar" aria-label="Tools">
             {TOOLS.map((t) => (
-              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => editor.set({ tool: t.tool })} title={`${t.label} (${t.key})`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
+              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => editor.set({ tool: t.tool })} title={`${t.label}${keysFor(t.tool as ActionId, overrides).map((k) => ` (${showCombo(k)})`).join("")}${t.tool === "hand" ? ", or hold Space" : ""}`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
                 <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden>
                   <path d={t.icon} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
                 </svg>
@@ -372,6 +377,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       </main>
       <aside className="right">{st.mode === "dev" ? <DevPanel editor={editor} measurer={measurer} /> : <DesignPanel editor={editor} />}</aside>
 
+      {showShortcuts && <Shortcuts overrides={overrides} onChange={changeShortcuts} onClose={() => setShowShortcuts(false)} />}
       {starting && <StartScreen onPick={startFrom} onClose={() => setStarting(false)} />}
 
       <footer className="statusbar">
