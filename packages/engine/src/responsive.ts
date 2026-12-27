@@ -183,6 +183,9 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
 
 function addMenu(doc: Doc, bar: ViewportNode, links: ViewportNode, width: number) {
   if (bar.children.some((c) => doc.nodes[c]!.name === "Menu icon")) return;
+  // The name takes the spare room, so a button stays beside the menu however wide the bar is made.
+  const shown = bar.children.map((c) => doc.nodes[c]!).filter((c) => c.visible && c.id !== links.id);
+  if (bar.layout?.primaryAlign === "space-between" && shown.length > 1) shown[0]!.horizontalSizing = "fill";
   const items = links.children.map((c) => doc.nodes[c]!).filter((c) => c.type === "text");
   // The button is drawn in the colour of the words it stands in for, so it shows on a dark bar too.
   const ink = items[0]?.fills[0];

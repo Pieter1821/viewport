@@ -88,6 +88,23 @@ it("folds a menu into a button on a phone, in the colour of its words", () => {
   expect(JSON.stringify(phone.nodes[icon.children[0]!])).toContain('"r":1,"g":1,"b":1');
 });
 
+it("keeps the button beside the menu when a folded bar is made wider", () => {
+  const doc = buildTemplate("blank");
+  const bar = box("Navbar", { width: 1280, height: 80, stack: "horizontal", primary: "space-between", pad: 40 }, [
+    box("Brand", { width: 140, height: 30 }, []),
+    box("Menu", { width: 900, height: 30, stack: "horizontal" }, []),
+    box("Button", { width: 120, height: 40 }, []),
+  ]);
+  applyOps(doc, buildOps(bar, doc.pageIds[0]!).ops);
+  const id = doc.nodes[doc.pageIds[0]!]!.children.at(-1)!;
+  applyOps(doc, [{ op: "create", node: createNode("text", { parentId: doc.nodes[id]!.children[1]!, characters: "Home", width: 80 }) }]);
+  const store = new DocumentStore(adapted(doc, id, 390));
+  store.transact("Widen", [{ op: "update", id, set: { width: 840 } }]);
+  const part = (name: string) => Object.values(store.doc.nodes).find((n) => n.name === name && n.parentId === id)!;
+  const button = part("Button");
+  expect(part("Menu icon").x - (button.x + button.width)).toBeLessThan(40);
+});
+
 it("keeps a stacked header to the left on a phone when it was not centred", () => {
   const doc = buildTemplate("blank");
   const bar = box("Bar", { width: 1280, height: 120, stack: "horizontal", primary: "space-between", counter: "center", pad: 40 }, [

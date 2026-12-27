@@ -357,6 +357,9 @@ export class Editor {
     // Added with a click: navbars, sidebars and footers go where they belong.
     const place = pointed ? undefined : item.place;
     if (item.section || place) {
+      // A click means the screen being worked on, wherever the view happens to be.
+      const chosen = pointed ? undefined : this._state.selection[0];
+      if (chosen && this.doc.nodes[chosen] && chosen !== this._state.pageId) parentId = chosen;
       // Climb to the top-level frame; only a stacked page can take a section.
       while (parentId !== this._state.pageId && this.doc.nodes[parentId]!.parentId !== this._state.pageId) parentId = this.doc.nodes[parentId]!.parentId!;
       const top = this.doc.nodes[parentId]!;
@@ -376,7 +379,19 @@ export class Editor {
     const parent = this.doc.nodes[parentId]!;
     const local = this.toLocal(parentId, p);
     let at: { x?: number; y?: number; index?: number };
+    // A whole screen, added to with a click, is filled from the top down with the footer last.
+    const filling = !pointed && !beside && (item.section || place === "top" || place === "bottom") && parent.type === "frame" && this.doc.nodes[parent.parentId!]?.type === "page" && parent.layout?.direction !== "horizontal";
+    const footer = filling ? parent.children.find((c) => INSERTABLES.find((i) => i.key === this.doc.nodes[c]!.component?.key)?.place === "bottom") : undefined;
     if (beside) at = beside;
+    else if (filling) {
+      if (parent.layout) at = { index: place === "top" ? 0 : place !== "bottom" && footer ? parent.children.indexOf(footer) : parent.children.length };
+      else {
+        if (item.section || place) spec.props.width = parent.width;
+        const end = Math.max(0, ...parent.children.map((c) => this.doc.nodes[c]!.y + this.doc.nodes[c]!.height));
+        const under = place === "bottom" ? Math.max(end, parent.height - (spec.props.height ?? 100)) : footer ? this.doc.nodes[footer]!.y : end;
+        at = { x: 0, y: place === "top" ? 0 : Math.round(under) };
+      }
+    }
     else if (parent.type === "frame" && !parent.layout && (item.section || place)) {
       // A plain frame: fit the part to it and set it against the matching edge.
       const height = spec.props.height ?? 100;
@@ -401,8 +416,29 @@ export class Editor {
     this.transact(`Add ${item.label.toLowerCase()}`, ops, merge);
     this.dressLogo(id, merge);
     this.fitToParent(id, merge);
+    if (filling) this.makeRoom(parentId, id, merge);
     this.set({ selection: [id], tool: "move", mode: "design", editingTextId: null });
     return id;
+  }
+
+  /** Move what is below a part just added out of its way, and lengthen the screen to hold it all. */
+  private makeRoom(screenId: NodeId, added: NodeId, merge: string) {
+    const screen = this.doc.nodes[screenId]!;
+    const part = this.doc.nodes[added]!;
+    const others = screen.children.filter((c) => c !== added).map((c) => this.doc.nodes[c]!);
+    let end: number;
+    if (screen.layout) {
+      const flow = [part, ...others].filter((n) => n.visible && n.positioning !== "absolute");
+      const { top, bottom } = screen.layout.padding;
+      end = top + bottom + flow.reduce((sum, n) => sum + n.height, 0) + screen.layout.gap * Math.max(0, flow.length - 1);
+    } else {
+      const below = others.filter((n) => n.y + n.height > part.y && n.y >= part.y);
+      const push = below.length ? Math.max(0, part.y + part.height - Math.min(...below.map((n) => n.y))) : 0;
+      if (push) this.transact("Make room", below.map((n) => ({ op: "update" as const, id: n.id, set: { y: n.y + push } })), merge);
+      end = Math.max(...screen.children.map((c) => this.doc.nodes[c]!.y + this.doc.nodes[c]!.height));
+    }
+    if (end > screen.height) this.transact("Lengthen screen", [{ op: "update", id: screenId, set: { height: Math.ceil(end), verticalSizing: "fixed" } }], merge);
+    this.store.breakMerge();
   }
 
   /** Change the variant or style of the component a layer belongs to. */
