@@ -50,6 +50,8 @@ function selectionRect(editor: Editor, ids: NodeId[]): Rect | null {
   return unionRects(ids.filter((id) => editor.doc.nodes[id]).map((id) => worldBounds(editor.doc, id)));
 }
 
+/** Frames at least this big are treated as screens and named on the canvas. */
+const SCREEN = { width: 240, height: 160 };
 const KNOB = 8;
 
 /** The layer a tap should link: a word or icon inside a small control means the whole control. */
@@ -150,13 +152,24 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     // Frame labels for top-level frames.
     ctx.font = '500 11px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
     ctx.textBaseline = "bottom";
-    for (const id of doc.nodes[st.pageId]?.children ?? []) {
-      const n = doc.nodes[id]!;
-      if (n.type !== "frame" || !n.visible) continue;
+    // Names go on screens, not on loose small parts, and never across another layer.
+    const top = (doc.nodes[st.pageId]?.children ?? []).map((id) => doc.nodes[id]!).filter((n) => n.visible);
+    const boxes = top.map((n) => ({ id: n.id, a: toScreen({ x: n.x, y: n.y }), b: toScreen({ x: n.x + n.width, y: n.y + n.height }) }));
+    for (const n of top) {
+      const selected = st.selection.includes(n.id);
+      if (n.type !== "frame" || (!selected && (n.width < SCREEN.width || n.height < SCREEN.height))) continue;
       const p = toScreen({ x: n.x, y: n.y });
-      if (p.x > w || p.y < -20 || p.y > h + 20) continue;
-      ctx.fillStyle = st.selection.includes(id) ? ACCENT : document.documentElement.dataset.theme === "light" ? "#4b515c" : "rgba(170,175,185,0.9)";
-      ctx.fillText(n.name, p.x, p.y - 4);
+      const width = ctx.measureText(n.name).width;
+      let y = p.y - 4;
+      // Climb above whatever the name would be printed over.
+      for (let i = 0; i < boxes.length; i++) {
+        const hit = boxes.find((o) => o.id !== n.id && p.x < o.b.x && p.x + width > o.a.x && y - 12 < o.b.y - 1 && y > o.a.y + 1);
+        if (!hit) break;
+        y = hit.a.y - 4;
+      }
+      if (p.x > w || y < -20 || y > h + 20) continue;
+      ctx.fillStyle = selected ? ACCENT : document.documentElement.dataset.theme === "light" ? "#4b515c" : "rgba(170,175,185,0.9)";
+      ctx.fillText(n.name, p.x, y);
     }
 
     if (st.hover && !st.selection.includes(st.hover)) outlineNode(st.hover, st.mode === "dev" ? DEV : ACCENT, 1.5);
@@ -284,8 +297,11 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     onStats?.({ ...stats, ms: performance.now() - t0 });
   };
 
+  // Callbacks that outlive a render (an image finishing, a font arriving) must draw what is open now.
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
   const requestDraw = () => {
-    if (!frameReq.current) frameReq.current = requestAnimationFrame(draw);
+    if (!frameReq.current) frameReq.current = requestAnimationFrame(() => drawRef.current());
   };
 
   useEffect(() => editor.subscribe(requestDraw), [editor]);
