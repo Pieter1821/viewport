@@ -2,8 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { NodeId, NodeType } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
+import { Icon } from "./Icon";
 
-const ROW = 28;
+const LOCKED = "M4 7h8v6H4zM5.5 7V5a2.5 2.5 0 0 1 5 0v2";
+const UNLOCKED = "M4 7h8v6H4zM5.5 7V5a2.5 2.5 0 0 1 4.800-1";
+const SHOWN = "M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4zM8 6.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z";
+const HIDDEN = "M2 8s2.2 3 6 3 6-3 6-3M4 10.500 3 12M8 11v1.500M12 10.500l1 1.500";
+
+const ROW = 30;
 
 const TYPE_ICON: Record<NodeType, string> = {
   page: "M3 3h10v10H3z",
@@ -131,7 +137,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                 aria-selected={selected}
                 aria-expanded={r.hasChildren ? !collapsed.has(r.id) : undefined}
                 className={`layer-row${selected ? " selected" : ""}${st.hover === r.id ? " hover" : ""}${n.visible ? "" : " hidden-layer"}`}
-                style={{ top: (start + i) * ROW, paddingLeft: 8 + r.depth * 14 }}
+                style={{ top: (start + i) * ROW, paddingLeft: 6 + r.depth * 14 }}
                 onMouseEnter={() => editor.set({ hover: r.id })}
                 onMouseLeave={() => editor.state.hover === r.id && editor.set({ hover: null })}
                 onClick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? editor.toggleSelect(r.id) : editor.select([r.id]))}
@@ -148,13 +154,13 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                 </span>
                 <TypeIcon type={n.type} />
                 {renaming === r.id ? <RenameInput editor={editor} id={r.id} done={() => setRenaming(null)} /> : <span className="layer-name">{n.name}</span>}
-                {n.layout && <span className="layer-badge" title="Auto layout">{n.layout.direction === "horizontal" ? "↔" : "↕"}</span>}
+                {n.layout && <span className="layer-badge" title="Auto layout"><Icon d={n.layout.direction === "horizontal" ? "M2 8h12M5 5 2 8l3 3m6-6 3 3-3 3" : "M8 2v12M5 5l3-3 3 3m-6 6 3 3 3-3"} size={12} /></span>}
                 <span className="row-actions">
                   <button className={`mini${n.locked ? " on" : ""}`} title={n.locked ? "Unlock" : "Lock"} aria-label={n.locked ? "Unlock" : "Lock"} onClick={(e) => (e.stopPropagation(), editor.updateNodes(n.locked ? "Unlock" : "Lock", [r.id], { locked: !n.locked }))}>
-                    {n.locked ? "🔒" : "○"}
+                    <Icon d={n.locked ? LOCKED : UNLOCKED} size={14} />
                   </button>
                   <button className={`mini${!n.visible ? " on" : ""}`} title={n.visible ? "Hide" : "Show"} aria-label={n.visible ? "Hide" : "Show"} onClick={(e) => (e.stopPropagation(), editor.updateNodes(n.visible ? "Hide" : "Show", [r.id], { visible: !n.visible }))}>
-                    {n.visible ? "◉" : "◌"}
+                    <Icon d={n.visible ? SHOWN : HIDDEN} size={14} />
                   </button>
                 </span>
               </div>

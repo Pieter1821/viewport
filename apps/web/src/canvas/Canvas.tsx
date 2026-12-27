@@ -20,8 +20,8 @@ type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const HANDLE_CURSOR: Record<Handle, string> = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" };
 
-const ACCENT = "#4C8DFF";
-const DEV = "#F2555A";
+const ACCENT = "#0099FF";
+const DEV = "#3FC07A";
 
 type Gesture =
   | { kind: "pan"; lastX: number; lastY: number }
@@ -65,7 +65,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const st = editor.state;
     const cam = st.camera;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!bgRef.current) bgRef.current = getComputedStyle(canvas).getPropertyValue("--canvas-bg").trim() || "#1e1f22";
+    if (!bgRef.current) bgRef.current = getComputedStyle(canvas).getPropertyValue("--canvas-bg").trim() || "#08090a";
     ctx.fillStyle = bgRef.current;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const base = new DOMMatrix([dpr * cam.zoom, 0, 0, dpr * cam.zoom, -cam.x * dpr * cam.zoom, -cam.y * dpr * cam.zoom]);
@@ -154,7 +154,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       if (n.layout && !n.rotation) {
         const o = worldBounds(doc, n.id);
         const pad = n.layout.padding;
-        ctx.fillStyle = "rgba(242,85,90,0.12)";
+        ctx.fillStyle = "rgba(63,192,122,0.16)";
         const s = (x: number, y: number, ww: number, hh: number) => {
           const p = toScreen({ x, y });
           const q = toScreen({ x: x + ww, y: y + hh });

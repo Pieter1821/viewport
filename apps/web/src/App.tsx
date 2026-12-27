@@ -9,6 +9,7 @@ import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
 import { DevPanel } from "./panels/DevPanel";
 import { Logo } from "./brand/Logo";
+import { Icon } from "./panels/Icon";
 
 const TOOLS: { tool: Tool; key: string; label: string; icon: string }[] = [
   { tool: "move", key: "V", label: "Move", icon: "M4 2l9 6-4 1 2 5-2 1-2-5-3 3z" },
@@ -236,8 +237,9 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
   return (
     <div className={`app mode-${st.mode}`}>
       <header className="topbar">
+        <div className="top-left">
         <div className="brand">
-          <Logo size={18} />
+          <Logo size={22} />
         </div>
         <nav className="file-actions" aria-label="File">
           <button className="text-btn" onClick={newDoc} title="New document">
@@ -255,28 +257,12 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
             </button>
           )}
         </nav>
-        {st.mode === "design" && (
-          <div className="tools" role="toolbar" aria-label="Tools">
-            {TOOLS.map((t) => (
-              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => editor.set({ tool: t.tool })} title={`${t.label} (${t.key})`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-                  <path d={t.icon} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
-                </svg>
-              </button>
-            ))}
-            <span className="divider" />
-            <button className="tool" onClick={() => editor.store.undo()} disabled={!editor.store.canUndo} title={`Undo ${editor.store.undoLabel ?? ""} (Ctrl+Z)`} aria-label="Undo">
-              ↶
-            </button>
-            <button className="tool" onClick={() => editor.store.redo()} disabled={!editor.store.canRedo} title={`Redo ${editor.store.redoLabel ?? ""} (Ctrl+Shift+Z)`} aria-label="Redo">
-              ↷
-            </button>
-          </div>
-        )}
+        </div>
         <div className="doc-title" title={fileName ?? "Not saved to a file yet"}>
-          <span className="doc-name">{editor.doc.name}</span>
+          <h1 className="doc-name">{editor.doc.name}</h1>
           <span className={`save-state ${saveState}`}>{saveLabel}</span>
         </div>
+        <div className="top-right">
         <div className="publish-actions" role="group" aria-label="Publish">
           <button className="text-btn" onClick={() => publish("review")} title="Download a page your client can comment on and approve">
             Client review
@@ -296,6 +282,7 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
             Dev
           </button>
         </div>
+        </div>
       </header>
 
       {error && (
@@ -312,6 +299,24 @@ function Workspace({ editor, measurer, replaceEditor }: { editor: Editor; measur
       </aside>
       <main className="center" ref={centerRef}>
         <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
+        {st.mode === "design" && (
+          <div className="tools" role="toolbar" aria-label="Tools">
+            {TOOLS.map((t) => (
+              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => editor.set({ tool: t.tool })} title={`${t.label} (${t.key})`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
+                <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden>
+                  <path d={t.icon} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
+                </svg>
+              </button>
+            ))}
+            <span className="divider" />
+            <button className="tool" onClick={() => editor.store.undo()} disabled={!editor.store.canUndo} title={`Undo ${editor.store.undoLabel ?? ""} (Ctrl+Z)`} aria-label="Undo">
+              <Icon d="M6 4 3 7l3 3M3 7h6.5a3.5 3.5 0 0 1 0 7H8" />
+            </button>
+            <button className="tool" onClick={() => editor.store.redo()} disabled={!editor.store.canRedo} title={`Redo ${editor.store.redoLabel ?? ""} (Ctrl+Shift+Z)`} aria-label="Redo">
+              <Icon d="m10 4 3 3-3 3M13 7H6.500a3.500 3.500 0 0 0 0 7H8" />
+            </button>
+          </div>
+        )}
       </main>
       <aside className="right">{st.mode === "dev" ? <DevPanel editor={editor} measurer={measurer} /> : <DesignPanel editor={editor} />}</aside>
 

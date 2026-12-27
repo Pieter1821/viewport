@@ -12,6 +12,7 @@
     "brand": "node scripts/derive-logo.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
     "@viewport/engine": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
