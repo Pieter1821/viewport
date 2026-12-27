@@ -11,6 +11,7 @@ export * from "./tokens";
 export * from "./inspect";
 export * from "./svg";
 export * from "./publish";
+export * from "./library";
 export * from "./query";
 export * from "./designmd";
 export * from "./sample";

@@ -126,7 +126,13 @@ draw()})();`;
 export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): string {
   const frames = publishableFrames(doc, opts.pageId);
   if (!frames.length) throw new Error("Add a frame to the page before publishing.");
-  const scenes = frames.map((frame, f) => {
+  // Full-width sections stacked in a frame make a website: each gets its own screen.
+  const screens = frames.flatMap((frame) => {
+    if (frame.layout?.direction !== "vertical") return [frame];
+    const parts = frame.children.map((id) => doc.nodes[id]!).filter((n) => n.visible);
+    return parts.length > 1 && parts.every((n) => n.type === "frame" && n.width >= frame.width * 0.98) ? parts : [frame];
+  });
+  const scenes = screens.map((frame, f) => {
     const origin = worldBounds(doc, frame.id);
     const base = render(withoutChildren(doc, frame.id), frame.id, `s${f}b`, opts.measurer);
     const layers = splitLayers(doc, frame).map((layer, i) => {
