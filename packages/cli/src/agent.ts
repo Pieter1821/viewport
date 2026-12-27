@@ -18,7 +18,7 @@ The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this 
 5. Look: get_screenshot of each screen with device "desktop", "tablet" and "phone". Judge the pictures,
    not the node tree. Fix what looks wrong.
 6. check_quality until nothing is left to fix.
-7. publish_site, and tell the person the file name.
+7. publish_site with the file "index", which web hosts serve first, and tell the person the file names.
 
 ## Rules
 - Do not ship a page that looks like the template it started from.

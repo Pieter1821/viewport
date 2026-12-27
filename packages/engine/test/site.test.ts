@@ -62,6 +62,15 @@ describe("a website of several pages", () => {
   });
 });
 
+it("links menu words whatever the frame holding them is usually called", () => {
+  const doc = site({ Work: [] });
+  const home = screen(doc, "Website");
+  const word = createNode("text", { parentId: "x", characters: "Work" });
+  const menu = createNode("frame", { parentId: home.id, name: "Menu", width: 200, height: 30 });
+  applyOps(doc, [{ op: "create", node: menu }, { op: "create", node: { ...word, parentId: menu.id } }]);
+  expect(buildSiteFiles(doc)[0]!.html).toMatch(/<a [^>]*href="work\.html"[^>]*>Work<\/a>/);
+});
+
 it("keeps a stacked header to the left on a phone when it was not centred", () => {
   const doc = buildTemplate("blank");
   const bar = box("Bar", { width: 1280, height: 120, stack: "horizontal", primary: "space-between", counter: "center", pad: 40 }, [

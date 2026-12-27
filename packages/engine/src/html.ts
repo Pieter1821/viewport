@@ -316,7 +316,7 @@ interface Page {
 function autoLink(page: Page, n: ViewportNode, parent: ViewportNode | undefined): string | null {
   if (page.hrefs.size < 2) return null;
   if (n.type === "frame" && n.name === "Brand") return page.named.get("home") ?? null;
-  const menuWord = n.type === "text" && (n.component?.key === "link" || parent?.name === "Links" || parent?.name === "Menu panel");
+  const menuWord = n.type === "text" && (n.component?.key === "link" || /^(links|menu|menu panel|nav)$/i.test(parent?.name ?? ""));
   return menuWord ? (page.named.get((n.characters ?? "").trim().toLowerCase()) ?? null) : null;
 }
 
