@@ -1301,3 +1301,16 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .presets-label { width: 100%; color: var(--text-2); font-size: 12px; }
 .presets button.on { background: var(--accent-strong); color: #fff; }
 .type-icon.component { color: #a78bfa; }
+
+/* Icons and licences */
+.icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 8px 12px; }
+.icon-tile { display: grid; place-items: center; aspect-ratio: 1; border: 0; border-radius: 6px; background: var(--panel-2); cursor: grab; }
+.icon-tile:hover { background: var(--raised); }
+.icon-colour { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); }
+.modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); }
+.modal-card { width: min(520px, 92vw); max-height: 80vh; overflow: auto; padding: 24px; border-radius: 12px; background: var(--panel-2); color: var(--text); }
+.modal-card > .text-btn { float: right; }
+.licences h2 { margin: 0 0 12px; font-size: 18px; }
+.licences h3 { margin: 16px 0 6px; font-size: 13px; }
+.licences ul { margin: 0; padding-left: 18px; color: var(--text-2); }
+.licences a { color: inherit; }

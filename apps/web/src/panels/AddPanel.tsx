@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { buildOps, reusables, type ViewportDocument, createDocument, DocumentStore, exportSvg, GROUPS, INSERTABLES, restyle, STYLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
 import { Icon } from "./Icon";
+import { IconSearch } from "./IconSearch";
 
 /** MIME type used while an element is dragged from this panel to the canvas. */
 export const DRAG_TYPE = "application/x-viewport-element";
@@ -45,10 +46,10 @@ function ownPreview(doc: Readonly<ViewportDocument>, id: string, measurer: TextM
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(exportSvg(doc as ViewportDocument, id, { measurer }))}`;
 }
 
-export function AddPanel({ doc, onPlace, measurer, onAdd, onImage, onLogo }: { doc: Readonly<ViewportDocument>; onPlace: (id: string) => void; onLogo: (file: File) => void; measurer: TextMeasurer; onAdd: (key: string, style: string) => void; onImage: (files: FileList) => void }) {
+export function AddPanel({ onIcon, doc, onPlace, measurer, onAdd, onImage, onLogo }: { onIcon: (id: string) => void; doc: Readonly<ViewportDocument>; onPlace: (id: string) => void; onLogo: (file: File) => void; measurer: TextMeasurer; onAdd: (key: string, style: string) => void; onImage: (files: FileList) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const logoPicker = useRef<HTMLInputElement>(null);
-  const [group, setGroup] = useState<Group | "Yours">("Basics");
+  const [group, setGroup] = useState<Group | "Yours" | "Icons">("Basics");
   const mine = reusables(doc);
   const [query, setQuery] = useState("");
   const [style, setStyle] = useState(() => localStorage.getItem("viewport.componentStyle") ?? "clean");
@@ -56,7 +57,8 @@ export function AddPanel({ doc, onPlace, measurer, onAdd, onImage, onLogo }: { d
     localStorage.setItem("viewport.componentStyle", next);
     setStyle(next);
   };
-  const wanted = query.trim().toLowerCase();
+  const icons = group === "Icons";
+  const wanted = icons ? "" : query.trim().toLowerCase();
   // A search looks everywhere; otherwise one group shows at a time.
   const items = INSERTABLES.filter((i) => (wanted ? `${i.label} ${i.group}`.toLowerCase().includes(wanted) : i.group === group));
   const basics = items.filter((i) => i.group === "Basics");
@@ -80,27 +82,30 @@ export function AddPanel({ doc, onPlace, measurer, onAdd, onImage, onLogo }: { d
       <div className="panel-title">
         <span>Drag onto your design</span>
       </div>
-      <input className="add-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search navbar, pricing…" aria-label="Search components" />
+      <input className="add-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={icons ? "Search icons: home, cart…" : "Search navbar, pricing…"} aria-label={icons ? "Search icons" : "Search components"} />
       {!wanted && (
         <div className="add-groups" role="tablist" aria-label="Component groups">
-          {([...GROUPS, "Yours"] as const).map((g) => (
+          {([...GROUPS, "Icons", "Yours"] as const).map((g) => (
             <button key={g} role="tab" aria-selected={g === group} className={g === group ? "on" : ""} onClick={() => setGroup(g)}>
               {g}
             </button>
           ))}
         </div>
       )}
-      <label className="add-style">
-        Style
-        <select value={style} onChange={(e) => chooseStyle(e.target.value)}>
-          {STYLES.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!icons && group !== "Yours" && (
+        <label className="add-style">
+          Style
+          <select value={style} onChange={(e) => chooseStyle(e.target.value)}>
+            {STYLES.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="add-scroll">
+        {icons && <IconSearch query={query} onAdd={onIcon} />}
         {(basics.length > 0 || picture) && (
           <div className="add-grid">
             {basics.map((i) => (
@@ -151,7 +156,7 @@ export function AddPanel({ doc, onPlace, measurer, onAdd, onImage, onLogo }: { d
             {i.label}
           </button>
         ))}
-        {!items.length && !own.length && !picture && (wanted || group !== "Yours") && <p className="add-none">Nothing called that yet.</p>}
+        {!icons && !items.length && !own.length && !picture && (wanted || group !== "Yours") && <p className="add-none">Nothing called that yet.</p>}
       </div>
       <input ref={logoPicker} type="file" accept="image/*" aria-label="Logo file" hidden onChange={(e) => (e.target.files?.[0] && onLogo(e.target.files[0]), (e.target.value = ""))} />
       <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.length && onImage(e.target.files), (e.target.value = ""))} />

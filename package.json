@@ -12,7 +12,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/engine && tsc -p packages/cli && tsc -p apps/web",
     "e2e": "pnpm --filter @viewport/web e2e",
-    "hooks": "git config core.hooksPath .githooks"
+    "hooks": "git config core.hooksPath .githooks",
+    "licences": "node scripts/check-licences.mjs"
   },
   "devDependencies": {
     "typescript": "7.1.2",

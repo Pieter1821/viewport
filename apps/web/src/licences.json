@@ -1,0 +1,82 @@
+[
+  {
+    "name": "@fontsource-variable/inter",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/inter"
+  },
+  {
+    "name": "@modelcontextprotocol/core",
+    "license": "Apache-2.0",
+    "homepage": "https://modelcontextprotocol.io"
+  },
+  {
+    "name": "@modelcontextprotocol/server",
+    "license": "Apache-2.0",
+    "homepage": "https://modelcontextprotocol.io"
+  },
+  {
+    "name": "@opentelemetry/api",
+    "license": "Apache-2.0",
+    "homepage": "https://github.com/open-telemetry/opentelemetry-js/tree/main/api"
+  },
+  {
+    "name": "@resvg/resvg-wasm",
+    "license": "MPL-2.0",
+    "homepage": "https://github.com/yisibl/resvg-js#readme"
+  },
+  {
+    "name": "@types/react",
+    "license": "MIT",
+    "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react"
+  },
+  {
+    "name": "csstype",
+    "license": "MIT",
+    "homepage": "https://github.com/frenic/csstype#readme"
+  },
+  {
+    "name": "framer-motion",
+    "license": "MIT",
+    "homepage": "https://github.com/motiondivision/motion#readme"
+  },
+  {
+    "name": "lucide-react",
+    "license": "ISC",
+    "homepage": "https://lucide.dev"
+  },
+  {
+    "name": "motion",
+    "license": "MIT",
+    "homepage": "https://github.com/motiondivision/motion#readme"
+  },
+  {
+    "name": "motion-dom",
+    "license": "MIT",
+    "homepage": "https://github.com/motiondivision/motion#readme"
+  },
+  {
+    "name": "motion-utils",
+    "license": "MIT",
+    "homepage": "https://github.com/motiondivision/motion#readme"
+  },
+  {
+    "name": "react",
+    "license": "MIT",
+    "homepage": "https://react.dev/"
+  },
+  {
+    "name": "react-dom",
+    "license": "MIT",
+    "homepage": "https://react.dev/"
+  },
+  {
+    "name": "scheduler",
+    "license": "MIT",
+    "homepage": "https://react.dev/"
+  },
+  {
+    "name": "zod",
+    "license": "MIT",
+    "homepage": "https://zod.dev"
+  }
+]

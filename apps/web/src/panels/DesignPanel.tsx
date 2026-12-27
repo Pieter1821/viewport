@@ -73,6 +73,14 @@ export function DesignPanel({ editor }: { editor: Editor }) {
       </div>
 
       {single && <ComponentSection editor={editor} id={single.id} />}
+      {single && editor.doc.assets[single.assetId ?? ""]?.icon && (
+        <Section title="Icon">
+          <label className="icon-colour">
+            Colour
+            <input type="color" value={editor.doc.assets[single.assetId!]!.icon!.color} onChange={(e) => editor.recolourIcon(single.id, e.target.value)} onBlur={() => editor.store.breakMerge()} />
+          </label>
+        </Section>
+      )}
       {single && single.type !== "page" && <ReuseSection editor={editor} node={single} />}
 
       {single && parent?.layout && (

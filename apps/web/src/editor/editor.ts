@@ -4,6 +4,11 @@ import {
   newId,
   subtreeIds,
   buildOps,
+  iconSvg,
+  newId as newAssetId,
+  type Asset,
+  type AssetCredit,
+  type IconArt,
   copiesOf,
   copyOf,
   copyOps,
@@ -30,6 +35,14 @@ import {
   type ViewportNode,
 } from "@viewport/engine";
 import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readPicture, variantOps } from "./parts";
+import { fetchIcon } from "../icons/iconify";
+
+/** An icon as a document asset. A colour change makes a new one, so undo works. */
+function iconAsset(art: IconArt, color: string, credit: AssetCredit): Asset {
+  const svg = iconSvg(art, color);
+  const [, width, height] = /width="(\d+)" height="(\d+)"/.exec(svg)!;
+  return { id: newAssetId("a_"), name: `${credit.name}.svg`, mime: "image/svg+xml", width: Number(width), height: Number(height), data: btoa(String.fromCharCode(...new TextEncoder().encode(svg))), credit, icon: { body: art.body, width: art.width, height: art.height, color } };
+}
 
 export type Tool = "move" | "hand" | "frame" | "rectangle" | "ellipse" | "text";
 export type Mode = "design" | "dev" | "prototype";
@@ -324,6 +337,27 @@ export class Editor {
     const node = createNode("image", { parentId, name: "Logo", assetId: asset.id, width, height, x: Math.round(local.x - width / 2), y: Math.round(local.y - height / 2) });
     this.transact("Add logo", [{ op: "putAsset", asset }, { op: "create", node }]);
     this.set({ selection: [node.id], tool: "move" });
+  }
+
+  // ---------- icons
+
+  /** Fetch an icon and set it down, keeping a note of its licence. */
+  async addIcon(id: string, p: { x: number; y: number }) {
+    const { art, credit } = await fetchIcon(id);
+    const asset = iconAsset(art, "#111827", credit);
+    const parentId = this.containerAt(p);
+    const local = this.toLocal(parentId, p);
+    const size = 48;
+    const node = createNode("image", { parentId, name: credit.name, assetId: asset.id, width: size, height: Math.round((size * art.height) / art.width), x: Math.round(local.x - size / 2), y: Math.round(local.y - size / 2) });
+    this.transact("Add icon", [{ op: "putAsset", asset }, { op: "create", node }]);
+    this.set({ selection: [node.id], tool: "move", mode: "design" });
+  }
+
+  recolourIcon(id: NodeId, color: string) {
+    const old = this.doc.assets[this.doc.nodes[id]?.assetId ?? ""];
+    if (!old?.icon || !old.credit) return;
+    const asset = iconAsset(old.icon, color, old.credit);
+    this.transact("Icon colour", [{ op: "putAsset", asset }, { op: "update", id, set: { assetId: asset.id } }], `icon-${id}`);
   }
 
   // ---------- your own components

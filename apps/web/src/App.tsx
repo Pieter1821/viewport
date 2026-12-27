@@ -8,6 +8,7 @@ import { createCanvasMeasurer } from "./canvas/renderer";
 import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
 import { DevPanel } from "./panels/DevPanel";
+import { Licences } from "./panels/Licences";
 import { Player } from "./panels/Player";
 import { ProtoPanel } from "./panels/ProtoPanel";
 import { Logo } from "./brand/Logo";
@@ -192,7 +193,8 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     const key = e.dataTransfer.getData(DRAG_TYPE);
     if (key) {
       const [style, part] = key.split("/");
-      if (style === "own") editor.placeCopy(part!, pagePoint(e));
+      if (style === "icon") void editor.addIcon(part!, pagePoint(e)).catch((err) => setError((err as Error).message));
+      else if (style === "own") editor.placeCopy(part!, pagePoint(e));
       else editor.insert(part!, pagePoint(e), true, style);
     }
     else if (e.dataTransfer.files.length) {
@@ -218,6 +220,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     }
   };
 
+  const [showLicences, setShowLicences] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
   const stopPlaying = useCallback(() => setPlaying(null), []);
   const prototype = (then: (html: string) => void) => {
@@ -387,7 +390,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       )}
 
       <aside className="left">
-        {st.mode === "design" && <AddPanel doc={editor.doc} onPlace={(id) => editor.placeCopy(id, pagePoint(), false)} onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
+        {st.mode === "design" && <AddPanel onIcon={(id) => void editor.addIcon(id, pagePoint()).catch((e) => setError((e as Error).message))} doc={editor.doc} onPlace={(id) => editor.placeCopy(id, pagePoint(), false)} onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
@@ -420,6 +423,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
           <DesignPanel editor={editor} />
         )}</aside>
 
+      {showLicences && <Licences doc={editor.doc} onClose={() => setShowLicences(false)} />}
       {playing && <Player html={playing} onClose={stopPlaying} />}
       {showShortcuts && <Shortcuts overrides={overrides} onChange={changeShortcuts} onClose={() => setShowShortcuts(false)} />}
       {starting && <StartScreen onPick={startFrom} onClose={() => setStarting(false)} />}
@@ -427,6 +431,9 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       <footer className="statusbar">
         <span>{st.selection.length ? `${st.selection.length} selected` : `${nodeCount} layers`}</span>
         <span className="grow" />
+        <button className="text-btn" onClick={() => setShowLicences(true)}>
+          Licences
+        </button>
         <StatsLabel store={statsStore} />
         <button className="text-btn" onClick={() => editor.zoomToFit(canvasSize.current.w, canvasSize.current.h)} title="Zoom to fit (Shift+1)">
           <ZoomLabel editor={editor} />

@@ -33,6 +33,7 @@ jobs:
             git log -1 --format=%B "$sha" > /tmp/msg
             node scripts/check-commit-msg.mjs /tmp/msg
           done
+      - run: pnpm licences
       - run: pnpm typecheck
       - run: pnpm --filter @viewport/cli build
       - run: pnpm test
