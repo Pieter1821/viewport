@@ -20,6 +20,10 @@ import {
   type Link,
   unionRects,
   restyle,
+  withState,
+  stateOps,
+  remapInteractive,
+  type Interaction,
   copyLayers,
   pasteOps,
   fitOps,
@@ -71,6 +75,8 @@ export interface EditorState {
   playing: { ids: NodeId[]; start: number } | null;
   camera: Camera;
   editingTextId: NodeId | null;
+  /** The element whose state is being looked at and edited, instead of the default. */
+  editingState: { id: NodeId; name: string } | null;
   marquee: Rect | null;
 }
 
@@ -119,6 +125,7 @@ export class Editor {
       playing: null,
       camera: { x: -80, y: -80, zoom: 1 },
       editingTextId: null,
+      editingState: null,
       marquee: null,
     };
     store.subscribe((e) => {
@@ -128,6 +135,8 @@ export class Editor {
       const pageId = doc.nodes[this._state.pageId] ? this._state.pageId : doc.pageIds[0]!;
       if (e.source === "replace") this._state = { ...this._state, pageId: doc.pageIds[0]!, selection: [], hover: null, editingTextId: null };
       else if (sel.length !== this._state.selection.length || pageId !== this._state.pageId) this._state = { ...this._state, selection: sel, pageId };
+      const editing = this._state.editingState;
+      if (editing && !doc.nodes[editing.id]?.states?.some((s) => s.name === editing.name)) this._state = { ...this._state, editingState: null };
       this.notify();
     });
   }
@@ -135,8 +144,37 @@ export class Editor {
   get state(): EditorState {
     return this._state;
   }
+  /** What is on screen: the saved document, or how it looks in the state being edited. */
   get doc(): Readonly<ViewportDocument> {
-    return this.store.doc;
+    const s = this._state?.editingState;
+    if (!s) return this.store.doc;
+    const key = `${s.id}|${s.name}|${this.store.version}`;
+    if (this.view?.key !== key) this.view = { key, doc: withState(this.store.doc, s.id, s.name, this.store.measurer) };
+    return this.view.doc;
+  }
+  private view: { key: string; doc: ViewportDocument } | null = null;
+
+  // ---------- states
+
+  addState(id: NodeId, name: string) {
+    const states = this.store.doc.nodes[id]!.states ?? [];
+    if (!states.some((s) => s.name === name)) this.store.transact(`Add ${name} state`, [{ op: "update", id, set: { states: [...states, { name, changes: {} }] } }]);
+    this.editState(id, name);
+  }
+
+  removeState(id: NodeId, name: string) {
+    const n = this.store.doc.nodes[id]!;
+    this.editState(null);
+    this.store.transact(`Remove ${name} state`, [{ op: "update", id, set: { states: n.states!.filter((s) => s.name !== name), interactions: n.interactions?.filter((i) => i.from !== name && !(i.target === id && i.state === name)) } }]);
+  }
+
+  /** Look at an element in one of its states; null or "" goes back to the default. */
+  editState(id: NodeId | null, name = "") {
+    this.set({ editingState: id && name ? { id, name } : null, ...(id ? { selection: [id] } : {}), editingTextId: null });
+  }
+
+  setInteractions(id: NodeId, interactions: Interaction[]) {
+    this.store.transact("Change interaction", [{ op: "update", id, set: { interactions } }], { mergeKey: `interaction-${id}` });
   }
 
   subscribe(fn: Listener): () => void {
@@ -158,6 +196,13 @@ export class Editor {
     for (const fn of this.listeners) fn();
   }
   set(patch: Partial<EditorState>) {
+    // Picking something outside the element, or leaving Design, goes back to the default.
+    const editing = this._state.editingState;
+    if (editing && patch.editingState === undefined) {
+      const inside = (id: NodeId) => subtreeIds(this.store.doc as ViewportDocument, editing.id).includes(id);
+      const left = (patch.selection && !patch.selection.every(inside)) || (patch.mode && patch.mode !== "design") || (patch.pageId && patch.pageId !== this._state.pageId);
+      if (left) patch = { ...patch, editingState: null };
+    }
     const prevEditing = this._state.editingTextId;
     this._state = { ...this._state, ...patch };
     // Leaving text editing removes a text layer that was left empty.
@@ -223,7 +268,8 @@ export class Editor {
   // ---------- document commands
 
   transact(label: string, ops: Op[], mergeKey?: string) {
-    return this.store.transact(label, ops, { mergeKey });
+    const s = this._state.editingState;
+    return this.store.transact(label, s ? stateOps(this.store.doc, s.id, s.name, ops) : ops, { mergeKey });
   }
 
   updateNodes(label: string, ids: NodeId[], patch: NodePatch | ((n: ViewportNode) => NodePatch), mergeKey?: string) {
@@ -580,6 +626,7 @@ export class Editor {
           delete copy.reusable;
           delete copy.startScreen;
         }
+        if (!copy.source) remapInteractive(copy, map);
         if (sid === id) {
           const parent = this.doc.nodes[n.parentId!]!;
           if (!parent.layout) {

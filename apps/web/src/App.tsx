@@ -147,7 +147,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   useEffect(() => {
     // Nothing is kept until a first-time visitor has chosen what to make.
     if (starting === "first") return;
-    const t = setTimeout(() => saveWorkingCopy(editor.doc as never, fileName).catch(() => undefined), 400);
+    const t = setTimeout(() => saveWorkingCopy(editor.store.doc as never, fileName).catch(() => undefined), 400);
     if (editor.store.version !== savedVersion.current) setSaveState(handle.current ? "unsaved" : "local");
     return () => clearTimeout(t);
   }, [editor, editor.store.version, starting]);
@@ -164,7 +164,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         if (handle.current !== file) return;
         setSaveState("saving");
         try {
-          if (!(await autosaveToHandle(editor.doc as never, file as never))) return setSaveState("unsaved");
+          if (!(await autosaveToHandle(editor.store.doc as never, file as never))) return setSaveState("unsaved");
           savedVersion.current = version;
           setSaveState(editor.store.version === version ? "saved" : "saving");
         } catch (e) {
@@ -192,7 +192,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   const save = async (saveAs = false) => {
     try {
       setSaveState("saving");
-      const h = await saveDocumentFile(editor.doc as never, handle.current && typeof handle.current === "object" ? (handle.current as never) : null, saveAs);
+      const h = await saveDocumentFile(editor.store.doc as never, handle.current && typeof handle.current === "object" ? (handle.current as never) : null, saveAs);
       if (h === "cancelled") return setSaveState(handle.current ? "unsaved" : "local");
       handle.current = h;
       if (h && typeof h === "object") setFileName((h as { name: string }).name);
@@ -275,7 +275,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   const publish = (kind: "preview" | "site" | "review") => {
     try {
       const build = kind === "review" ? buildReviewPage : buildSite;
-      const blob = new Blob([build(editor.doc, { measurer, pageId: st.pageId })], { type: "text/html" });
+      const blob = new Blob([build(editor.store.doc, { measurer, pageId: st.pageId })], { type: "text/html" });
       if (kind !== "preview") return downloadBlob(blob, `${safeName(editor.doc.name)}${kind === "review" ? " review" : ""}.html`);
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
@@ -290,7 +290,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   const stopPlaying = useCallback(() => setPlaying(null), []);
   const prototype = (then: (html: string) => void) => {
     try {
-      then(buildPrototype(editor.doc, { measurer, pageId: st.pageId }));
+      then(buildPrototype(editor.store.doc, { measurer, pageId: st.pageId }));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -497,6 +497,14 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
         <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
         <QuickBar editor={editor} onError={setError} />
+        {st.editingState && (
+          <div className="state-banner" role="status">
+            Editing the <strong>{st.editingState.name}</strong> state. Changes apply to this state only.
+            <button className="text-btn" onClick={() => editor.editState(st.editingState!.id)}>
+              Done
+            </button>
+          </div>
+        )}
         {st.mode === "design" && (
           <div className="tools" role="toolbar" aria-label="Tools">
             {TOOLS.map((t) => (

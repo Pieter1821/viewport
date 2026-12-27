@@ -2,6 +2,7 @@ import { hotspots, publishableFrames, startScreen, type Link, type ViewportNode 
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
 import { Section, Select } from "./controls";
+import { StateOverview } from "./States";
 
 const TRANSITIONS = [
   { value: "slide", label: "Slide in" },
@@ -34,6 +35,8 @@ export function ProtoPanel({ editor, onPlay, onDownload }: { editor: Editor; onP
       </Section>
 
       {node ? <Interaction editor={editor} node={node} screens={screens} /> : <p className="hint pad">Click a button, picture or any layer, then drag its round handle onto another screen.</p>}
+
+      <StateOverview editor={editor} />
 
       <Section title="Screens">
         {screens.length > 0 && <Select label="Starts on" value={start!.id} options={screens.map((s) => ({ value: s.id, label: s.name }))} onChange={(id) => editor.setStartScreen(id)} />}

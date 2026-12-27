@@ -15,6 +15,7 @@ import {
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
 import { PRESETS as SCREENS } from "../editor/editor";
+import { StatesSection } from "./States";
 import { DEVICES } from "./devices";
 import { copiesOf, copyOf } from "@viewport/engine";
 import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
@@ -83,6 +84,10 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         </Section>
       )}
       {single && <ComponentSection editor={editor} id={single.id} />}
+      {(() => {
+        const id = editor.state.editingState?.id ?? (single && editor.doc.nodes[single.parentId!]?.type !== "page" ? single.id : null);
+        return id && <StatesSection editor={editor} id={id} />;
+      })()}
       {single && editor.doc.assets[single.assetId ?? ""]?.icon && (
         <Section title="Icon">
           <label className="icon-colour">

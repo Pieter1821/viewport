@@ -1,6 +1,8 @@
 import { worldBounds } from "./geometry";
 import { creditsComment } from "./icons";
 import { adapted, BREAKPOINTS, type Breakpoint } from "./responsive";
+import { isInteractive, pressable, resolveTarget, withState } from "./states";
+import { STATE_CSS, STATE_JS } from "./states-web";
 import { animated, isAnimated, motionCss } from "./motion";
 import { isTilted, tiltTransform } from "./tilt";
 import { colorToHex, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
@@ -61,7 +63,7 @@ interface Layer {
   shell: boolean;
 }
 
-const isLifted = (n: ViewportNode) => isTilted(n) || isAnimated(n);
+const isLifted = (n: ViewportNode) => isTilted(n) || isAnimated(n) || isInteractive(n);
 const hasLiftedInside = (doc: ViewportDocument, n: ViewportNode): boolean => n.children.some((id) => isLifted(doc.nodes[id]!) || hasLiftedInside(doc, doc.nodes[id]!));
 
 /** A drawn layer, tilted in 3D when the design says so. The layer box must be a size container. */
@@ -75,11 +77,40 @@ function tilted(n: ViewportNode, outerWidth: number, svg: string): string {
 function liftedIn(doc: ViewportDocument, id: NodeId): NodeId[] {
   return doc.nodes[id]!.children.flatMap((c) => {
     const n = doc.nodes[c]!;
-    return !n.visible ? [] : isLifted(n) ? [c] : liftedIn(doc, c);
+    return !n.visible && !appears(n) ? [] : isLifted(n) ? [c] : liftedIn(doc, c);
   });
 }
 
 /** A frame or layer as a flat drawing, with its tilted and animated layers laid back over it. */
+/** An element with states: one drawing for each, stacked, with the script choosing which shows. */
+function statedArt(doc: ViewportDocument, n: ViewportNode, prefix: string, measurer?: TextMeasurer): string {
+  const box = worldBounds(doc, n.id);
+  const outer = { x: box.x - BLEED, y: box.y - BLEED, width: box.width + BLEED * 2, height: box.height + BLEED * 2 };
+  const layers = ["", ...(n.states ?? []).map((s) => s.name)].map((name, k) => {
+    const view = name ? withState(doc, n.id, name, measurer) : doc;
+    const node = view.nodes[n.id]!;
+    const b = worldBounds(view, n.id);
+    const style = `left:${num(((b.x - BLEED - outer.x) / outer.width) * 100)}%;top:${num(((b.y - BLEED - outer.y) / outer.height) * 100)}%;width:${num(((b.width + BLEED * 2) / outer.width) * 100)}%;height:${num(((b.height + BLEED * 2) / outer.height) * 100)}%`;
+    const art = node.visible ? tilted(node, b.width + BLEED * 2, frameArt(view, node, `${prefix}s${k}`, measurer, BLEED)) : "";
+    return `<div class="state${name ? " off" : ""}" data-state="${esc(name)}" style="${style}">${art}</div>`;
+  });
+  const acts = (n.interactions ?? []).flatMap((i) => {
+    const target = resolveTarget(doc, n.id, i.target);
+    return target ? [{ ...i, target }] : [];
+  });
+  const click = acts.some((i) => i.trigger === "click") ? ' data-click tabindex="0" role="button"' : "";
+  const press = pressable(n) && !n.states?.some((s) => s.name === "Hover") ? " press" : "";
+  return `<div class="el${press}" data-el="${esc(n.id)}"${click}${acts.length ? ` data-on="${esc(JSON.stringify(acts))}"` : ""} style="--ms:${n.transition ?? 200}ms">${layers.join("")}</div>`;
+}
+
+/** A layer drawn above the rest of its screen: tilted, animated or interactive. */
+function liftedArt(doc: ViewportDocument, n: ViewportNode, width: number, prefix: string, measurer?: TextMeasurer): string {
+  return animated(n, width, isInteractive(n) ? statedArt(doc, n, prefix, measurer) : tilted(n, width, frameArt(doc, n, prefix, measurer, BLEED)));
+}
+
+/** Hidden to begin with, but shown by one of its states. */
+const appears = (n: ViewportNode) => !!n.states?.some((s) => s.changes[n.id]?.visible);
+
 export function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: string, measurer?: TextMeasurer, padding = 0): string {
   const ids = liftedIn(doc, frame.id);
   if (!ids.length) return render(doc, frame.id, prefix, measurer, padding);
@@ -92,7 +123,7 @@ export function frameArt(doc: ViewportDocument, frame: ViewportNode, prefix: str
     const b = worldBounds(doc, id);
     const width = b.width + BLEED * 2;
     const style = `left:${num(((b.x - origin.x - BLEED) / origin.width) * 100)}%;top:${num(((b.y - origin.y - BLEED) / origin.height) * 100)}%;width:${num((width / origin.width) * 100)}%;height:${num(((b.height + BLEED * 2) / origin.height) * 100)}%`;
-    return `<div class="over" style="${style}">${animated(n, width, tilted(n, width, frameArt(doc, n, `${prefix}t${i}`, measurer, BLEED)))}</div>`;
+    return `<div class="over" style="${style}">${liftedArt(doc, n, width, `${prefix}t${i}`, measurer)}</div>`;
   });
   // Nested overlays are positioned against this box, so it needs to be one.
   const art = render({ ...doc, nodes }, frame.id, prefix, measurer, padding) + over.join("");
@@ -104,7 +135,7 @@ function splitLayers(doc: ViewportDocument, frame: ViewportNode): Layer[] {
   const walk = (n: ViewportNode, depth: number) => {
     for (const id of n.children) {
       const child = doc.nodes[id]!;
-      if (!child.visible) continue;
+      if (!child.visible && !appears(child)) continue;
       // A tilted layer stays whole; a parent of one is split however deep it is.
       const split = child.type === "frame" && child.children.length > 0 && (depth < SPLIT_DEPTH || hasLiftedInside(doc, child)) && !child.rotation && child.opacity === 1 && !isLifted(child);
       out.push({ id, depth, shell: split });
@@ -146,7 +177,8 @@ ${body}
 
 export const BASE_CSS = `*{box-sizing:border-box}html,body{margin:0;background:#050506;color:#fff;font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}svg{display:block;overflow:visible}`;
 
-export const GROUP_CSS = ".group{position:relative;width:100%;height:100%;container-type:inline-size}.group>svg{width:100%;height:100%}";
+export const GROUP_CSS = `.group{position:relative;width:100%;height:100%;container-type:inline-size}.group>svg{width:100%;height:100%}
+${STATE_CSS}`;
 
 // ---------- 3D website
 
@@ -158,7 +190,7 @@ const SITE_CSS = `${BASE_CSS}
 .over{position:absolute;pointer-events:none;container-type:inline-size}
 ${GROUP_CSS}
 .scene:not(.seen) :is(.enter,.loop){animation-play-state:paused}
-.flow{display:none}.flow .group{margin:0 auto;height:auto}.flow .group>svg{width:100%;height:auto;overflow:hidden}
+.flow{display:none;overflow-x:clip}.flow .group{margin:0 auto;height:auto}.flow .group>svg{width:100%;height:auto;overflow:hidden}
 @media (max-width:1100px){.bp-desktop{display:none}.bp-tablet{display:block}}
 @media (max-width:600px){.bp-tablet{display:none}.bp-phone{display:block}}
 ${motionCss()}
@@ -249,14 +281,14 @@ export function buildSite(doc: ViewportDocument, opts: PublishOptions = {}): str
       const height = ((b.height + BLEED * 2) / origin.height) * 100;
       // Depth in px: deeper nesting and later siblings sit closer to the viewer.
       const z = layer.depth * 34 + i * 3;
-      return `<div class="layer" style="left:${num(left)}%;top:${num(top)}%;width:${num(width)}%;height:${num(height)}%;--z:${z}">${animated(src.nodes[layer.id]!, b.width + BLEED * 2, tilted(src.nodes[layer.id]!, b.width + BLEED * 2, frameArt(src, src.nodes[layer.id]!, `s${f}l${i}`, opts.measurer, BLEED)))}</div>`;
+      return `<div class="layer" style="left:${num(left)}%;top:${num(top)}%;width:${num(width)}%;height:${num(height)}%;--z:${z}">${liftedArt(src, src.nodes[layer.id]!, b.width + BLEED * 2, `s${f}l${i}`, opts.measurer)}</div>`;
     });
     const tint = frameColor(frame);
     return `<section class="scene"${tint ? ` style="background:color-mix(in srgb,${tint} 12%,#050506)"` : ""}><div class="stage" style="--w:${num(origin.width)}px;--ratio:${num(origin.width / origin.height)}"><div class="base">${base}</div>${layers.join("")}</div></section>`;
   });
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
   return shell(doc.name, csp, SITE_CSS, `<main class="bp-desktop">${scenes.join("\n")}</main>
-${narrowLayouts(doc, frames, opts)}`, SITE_JS, doc);
+${narrowLayouts(doc, frames, opts)}`, SITE_JS + STATE_JS, doc);
 }
 
 // ---------- client review

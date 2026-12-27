@@ -1278,3 +1278,14 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .preset { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; border-radius: 8px; background: var(--panel-2); color: var(--text); text-align: left; }
 .preset:hover { background: var(--raised); }
 .preset span { font-size: 11px; color: var(--muted); }
+
+.state-list { display: flex; flex-direction: column; gap: 2px; }
+.state-row { display: flex; gap: 2px; }
+.state-row button { border: 0; border-radius: 7px; background: none; color: var(--text); padding: 6px 8px; }
+.state-row button:first-child { flex: 1; text-align: left; }
+.state-row button:hover, .state-row button.on { background: var(--raised); }
+.state-remove { color: var(--muted); }
+.interaction { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: var(--panel-2); }
+.interaction .check { display: flex; gap: 8px; align-items: center; }
+.state-card { width: 100%; }
+.state-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }

@@ -1,4 +1,5 @@
 import { newId } from "./factory";
+import { remapInteractive } from "./states";
 import { isContainer, type Asset, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
 import { subtreeIds, type Op } from "./ops";
 
@@ -22,9 +23,10 @@ export function pasteOps(doc: Readonly<ViewportDocument>, clip: Clip, parentId: 
   if (!parent || !isContainer(parent)) return { ids: [], ops: [] };
   const ops: Op[] = clip.assets.filter((a) => !doc.assets[a.id]).map((asset) => ({ op: "putAsset", asset }));
   const ids: NodeId[] = [];
+  const renamed = new Map(Object.keys(clip.nodes).map((from) => [from, newId("n_")]));
   const walk = (from: NodeId, into: NodeId, root: boolean) => {
     const n = clip.nodes[from]!;
-    const id = newId("n_");
+    const id = renamed.get(from)!;
     const node: ViewportNode = { ...structuredClone(n), id, parentId: into, children: [] };
     // A pasted original is a new thing, not a second original; a copy whose original is missing is on its own.
     delete node.reusable;
@@ -35,6 +37,7 @@ export function pasteOps(doc: Readonly<ViewportDocument>, clip: Clip, parentId: 
       node.y += dy;
       ids.push(id);
     }
+    if (!node.source) remapInteractive(node, renamed);
     ops.push({ op: "create", node });
     for (const c of n.children) walk(c, id, false);
   };

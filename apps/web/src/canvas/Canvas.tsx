@@ -103,7 +103,14 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
 
   // ---------- drawing
 
+  const drawnState = useRef("");
   const draw = () => {
+    // Switching state changes the drawing without changing the document.
+    const shown = editor.state.editingState ? `${editor.state.editingState.id}|${editor.state.editingState.name}` : "";
+    if (shown !== drawnState.current) {
+      drawnState.current = shown;
+      invalidateFrames(editor.doc, "all");
+    }
     frameReq.current = 0;
     const canvas = canvasRef.current;
     if (!canvas) return;

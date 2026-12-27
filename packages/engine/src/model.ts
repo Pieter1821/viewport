@@ -116,6 +116,25 @@ export interface Link {
   transition: "instant" | "fade" | "slide";
 }
 
+export type StateChange = Partial<Pick<ViewportNode, "fills" | "strokes" | "effects" | "cornerRadius" | "opacity" | "visible" | "characters" | "textStyle" | "x" | "y" | "width" | "height" | "rotation" | "assetId">>;
+export interface ElementState {
+  name: string;
+  /** Only what differs from the default, per layer of the element. */
+  changes: Record<NodeId, StateChange>;
+}
+export interface Interaction {
+  /** "after" runs once the element has been in state `from` for `delay` milliseconds. */
+  trigger: "click" | "after";
+  from?: string;
+  delay?: number;
+  /** The element that changes. */
+  target: NodeId;
+  /** A state name, or "" for the default. */
+  state: string;
+  /** A second click goes back, and so does clicking elsewhere. */
+  toggle?: boolean;
+}
+
 export type Entrance = "fade" | "rise" | "drop" | "pop" | "left" | "right" | "spin";
 export type Loop = "float" | "pulse" | "wiggle" | "turn";
 /** How a layer arrives and what it keeps doing. */
@@ -144,6 +163,12 @@ export interface ViewportNode {
   rotation: number;
   link?: Link;
   animation?: Animation;
+  /** Other looks this element can take. Its own look is the default. */
+  states?: ElementState[];
+  /** What clicking or waiting does. */
+  interactions?: Interaction[];
+  /** Milliseconds a change of state takes. */
+  transition?: number;
   /** This screen is the phone or tablet version of another; publishing shows it on those devices. */
   breakpointOf?: NodeId;
   /** This layer is the original of a reusable component. */

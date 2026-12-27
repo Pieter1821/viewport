@@ -1,4 +1,5 @@
 import { newId } from "./factory";
+import { remapInteractive } from "./states";
 import { glyph } from "./parts";
 import { buildOps } from "./library";
 import type { NodeId, ViewportDocument, ViewportNode } from "./model";
@@ -200,15 +201,16 @@ export function versionOps(doc: Readonly<Doc>, screenId: NodeId, breakpoint: Bre
   const { width, label } = BREAKPOINTS[breakpoint];
   const next = adapted(doc, screenId, width, measurer);
   const ids = new Map<NodeId, NodeId>();
+  for (const from of subtreeIds(next, screenId)) ids.set(from, newId("n_"));
   const ops: Op[] = subtreeIds(next, screenId).map((from) => {
     const n = next.nodes[from]!;
-    const id = newId("n_");
-    ids.set(from, id);
+    const id = ids.get(from)!;
     const node: ViewportNode = { ...structuredClone(n), id, parentId: from === screenId ? n.parentId : ids.get(n.parentId!)!, children: [] };
     delete node.source;
     delete node.overrides;
     delete node.reusable;
     delete node.startScreen;
+    remapInteractive(node, ids);
     if (from === screenId) Object.assign(node, { x: at.x, y: at.y, name: `${n.name} (${label.toLowerCase()})`, breakpointOf: screenId });
     return { op: "create", node };
   });
