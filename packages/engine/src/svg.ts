@@ -13,6 +13,8 @@ const num = (v: number) => String(+v.toFixed(3));
 class SvgWriter {
   defs: string[] = [];
   private seq = 0;
+  /** Keeps ids unique when several SVGs are inlined into one HTML page. */
+  idPrefix = "";
   private doc: ViewportDocument;
   private measurer: TextMeasurer;
   constructor(doc: ViewportDocument, measurer: TextMeasurer) {
@@ -21,7 +23,7 @@ class SvgWriter {
   }
 
   id(prefix: string) {
-    return `${prefix}${++this.seq}`;
+    return `${this.idPrefix}${prefix}${++this.seq}`;
   }
 
   colorAttr(c: Color, attr: "fill" | "stroke"): string {
@@ -57,7 +59,7 @@ class SvgWriter {
       const pid = this.id("p");
       const ar = p.fit === "fit" ? "xMidYMid meet" : "xMidYMid slice";
       this.defs.push(
-        `<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${num(n.width)}" height="${num(n.height)}"><image href="data:${asset.mime};base64,${asset.data}" width="${num(n.width)}" height="${num(n.height)}" preserveAspectRatio="${ar}"/></pattern>`,
+        `<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${num(n.width)}" height="${num(n.height)}"><image href="data:${esc(asset.mime)};base64,${esc(asset.data)}" width="${num(n.width)}" height="${num(n.height)}" preserveAspectRatio="${ar}"/></pattern>`,
       );
       return `${attr}="url(#${pid})"`;
     }
@@ -126,11 +128,11 @@ class SvgWriter {
         .map((line, i) => `<tspan x="${num(ax)}" y="${num(i * t.lineHeight + t.lineHeight / 2)}">${esc(line) || " "}</tspan>`)
         .join("");
       body.push(
-        `<text font-family="${esc(s.fontFamily)}" font-size="${num(s.fontSize)}" font-weight="${s.fontWeight}"${s.letterSpacing ? ` letter-spacing="${num(s.letterSpacing)}"` : ""} text-anchor="${anchor}" dominant-baseline="central" ${fill}${filter}>${tspans}</text>`,
+        `<text font-family="${esc(s.fontFamily)}" font-size="${num(s.fontSize)}" font-weight="${esc(String(s.fontWeight))}"${s.letterSpacing ? ` letter-spacing="${num(s.letterSpacing)}"` : ""} text-anchor="${anchor}" dominant-baseline="central" ${fill}${filter}>${tspans}</text>`,
       );
     } else if (n.type === "image") {
       const asset = n.assetId ? this.doc.assets[n.assetId] : undefined;
-      if (asset) body.push(`<image href="data:${asset.mime};base64,${asset.data}" width="${num(n.width)}" height="${num(n.height)}" preserveAspectRatio="xMidYMid slice"${filter}/>`);
+      if (asset) body.push(`<image href="data:${esc(asset.mime)};base64,${esc(asset.data)}" width="${num(n.width)}" height="${num(n.height)}" preserveAspectRatio="xMidYMid slice"${filter}/>`);
     } else if (n.type !== "group") {
       // Paint each fill as its own layer, bottom first.
       const fills = n.fills.filter((p) => p.visible !== false);
@@ -162,12 +164,15 @@ export interface SvgExportOptions {
   measurer?: TextMeasurer;
   /** Extra space around the node, in px. */
   padding?: number;
+  /** Prefix for gradient, clip and filter ids. */
+  idPrefix?: string;
 }
 
 export function exportSvg(doc: ViewportDocument, id: NodeId, opts: SvgExportOptions = {}): string {
   const n = doc.nodes[id];
   if (!n) throw new Error(`Node ${id} does not exist`);
   const w = new SvgWriter(doc, opts.measurer ?? estimateMeasurer);
+  w.idPrefix = opts.idPrefix ?? "";
   const pad = opts.padding ?? 0;
   if (n.type === "page") {
     const kids = n.children.map((c) => w.node(c)).join("");
