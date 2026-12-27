@@ -253,7 +253,20 @@ button:active:not(:disabled) {
   background: #1a75ff;
 }
 
-@media (max-width: 1280px) {
+/* Give the title only the room it needs, so the file actions stay on screen. */
+@media (max-width: 1320px) {
+  .topbar {
+    grid-template-columns: auto 1fr auto;
+  }
+  .doc-title {
+    justify-self: center;
+  }
+  .top-left,
+  .top-right {
+    gap: 10px;
+  }
+}
+@media (max-width: 920px) {
   .file-actions {
     display: none;
   }
@@ -951,7 +964,7 @@ button:active:not(:disabled) {
     grid-template-columns: 208px 1fr 248px;
   }
   .topbar {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto 1fr auto;
   }
   .doc-title {
     position: absolute;
