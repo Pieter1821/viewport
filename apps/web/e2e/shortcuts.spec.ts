@@ -37,3 +37,10 @@ test("shortcuts work on layouts without Latin letters", async ({ page }) => {
   await press(page, { key: "f", code: "KeyR" });
   expect(await tool(page)).toBe("frame");
 });
+
+test("a design just started is still there after an immediate reload", async ({ page }) => {
+  await blank(page);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__viewport);
+  await expect(page.locator("dialog.start")).toHaveCount(0);
+});

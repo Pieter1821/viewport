@@ -32,10 +32,15 @@ export function useDocumentSession({ editor, measurer, replaceEditor, keep, onEr
       onError("This browser could not keep your work. Use More, Save a copy, to keep a file.");
     });
 
+  /** Whether the design on screen has been kept at all yet. */
+  const kept = useRef(false);
+
   // Autosave a working copy shortly after each change, and at once when the page is left.
+  // A design just started is kept straight away, so that reloading does not ask again.
   useEffect(() => {
     if (!keep) return;
-    const t = setTimeout(keepInBrowser, 400);
+    const t = setTimeout(keepInBrowser, kept.current ? 400 : 0);
+    kept.current = true;
     if (editor.store.version !== savedVersion.current) setSaveState(handle.current ? "unsaved" : "local");
     addEventListener("pagehide", keepInBrowser);
     return () => {
