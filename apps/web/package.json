@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build -c ../../server/vite.config.mjs",
+    "build": "node ../../scripts/write-notices.mjs && vite build && vite build -c ../../server/vite.config.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "e2e": "playwright test",

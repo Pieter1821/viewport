@@ -8,7 +8,8 @@ commercial licence or permission to redistribute.
 Allowed: MIT, ISC, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD.
 Excluded by default: paid-only, non-commercial, unverified, restricted redistribution, GPL and AGPL.
 
-`pnpm licences` checks every shipped dependency and runs in CI.
+`pnpm licences` checks every shipped dependency and runs in CI. The web build writes their copyright
+and licence notices to `/licences.txt`, so they travel with the site.
 
 Exceptions, each for one package:
 

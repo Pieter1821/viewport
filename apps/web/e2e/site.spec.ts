@@ -39,6 +39,10 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
     await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   }
 
+  // The notices of everything shipped travel with the site.
+  const notices = await (await page.request.get("/licences.txt")).text();
+  for (const name of ["lucide-static", "react-dom", "@fontsource-variable/inter", "Copyright"]) expect(notices).toContain(name);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
