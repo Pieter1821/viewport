@@ -32,5 +32,5 @@ export default defineConfig({
     watch: { awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 20 } },
   },
   // The landing page is at the root; the editor is at /app/.
-  build: { target: "es2022", sourcemap: true, rollupOptions: { input: { site: "index.html", app: "app/index.html", review: "r/index.html" } } },
+  build: { target: "es2022", sourcemap: true, rollupOptions: { input: { site: "index.html", app: "app/index.html", review: "r/index.html", guide: "guide/index.html" } } },
 });
