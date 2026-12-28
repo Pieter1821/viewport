@@ -8,7 +8,7 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 - Drop in ready-made navbars, sidebars, sections, footers and widgets, in four styles, with variants you switch from dropdowns.
 - Upload your logo once and it appears on every navbar, sidebar and footer.
-- Start from a template: website, social post, presentation, client document, 3D scroll story or a blank page.
+- Opens on a blank card. New project offers templates: website, social post, presentation, client document and 3D scroll story.
 - Drag text, buttons, cards, sections and pictures onto your design.
 - Size a frame to a phone, tablet or desktop screen from a list.
 - Search open icon libraries (Lucide, Tabler, Phosphor, Heroicons and more) and drag icons in. Only collections that need no credit are offered; see [LICENSING.md](LICENSING.md).

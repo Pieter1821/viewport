@@ -10,7 +10,7 @@ test("icons are searched, filtered by licence, added and recoloured", async ({ p
     if (url.pathname.endsWith(".json")) return route.fulfill({ json: { width: 24, height: 24, icons: { rocket: { body: '<path fill="currentColor" d="M12 2l8 20H4z"/>' } } } });
     return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8" fill="#ccc"/></svg>' });
   });
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await expect(page.locator("#splash")).toHaveCount(0);
@@ -51,7 +51,7 @@ test("icons are searched, filtered by licence, added and recoloured", async ({ p
 test("the whole Lucide set is there, searchable by meaning, with no network", async ({ page }, info) => {
   test.setTimeout(90_000);
   await page.route("https://api.iconify.design/**", (route) => route.abort());
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await expect(page.locator("#splash")).toHaveCount(0);

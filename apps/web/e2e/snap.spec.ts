@@ -4,7 +4,7 @@ type Box = { x: number; y: number; width: number; height: number };
 
 /** Two boxes on a blank page; returns the screen point at the centre of the second. */
 async function setup(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   // The blank page replaces the example, then is zoomed to fit: wait for both.
   await page.waitForFunction(() => {

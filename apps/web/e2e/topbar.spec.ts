@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("the top bar keeps only what is used all the time", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   await expect(page.locator("#splash")).toHaveCount(0);
@@ -43,7 +43,7 @@ test("after saving a copy, later changes are written to that file by themselves"
       },
     });
   });
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   await expect(page.locator("#splash")).toHaveCount(0);

@@ -11,7 +11,7 @@ const screen = () => {
 
 for (const [kind, choose] of [["a plain page", null], ["a phone screen", /^Phone\s*390/]] as const) {
   test(`clicking parts onto ${kind} stacks them, footer last`, async ({ page }) => {
-    await page.goto("/app/");
+    await page.goto("/app/?start");
     await page.getByRole("button", { name: /A blank page/ }).click();
     await expect(page.locator("dialog.start")).toHaveCount(0);
     if (choose) await page.getByRole("button", { name: choose }).click();

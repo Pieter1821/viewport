@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 
 /** A screen with a login button that works through its states, and a menu that opens. */
 async function build(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await expect(page.locator("#splash")).toHaveCount(0);
@@ -103,7 +103,7 @@ test("states are edited on the element and work on the published page", async ({
 });
 
 test("ready-made parts work as soon as they are dropped in", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await expect(page.locator("#splash")).toHaveCount(0);
@@ -147,7 +147,7 @@ test("ready-made parts work as soon as they are dropped in", async ({ page }, in
 });
 
 test("the phone menu opens and lists the links", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   const saving = page.waitForEvent("download");

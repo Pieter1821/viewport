@@ -36,6 +36,7 @@ const slide = (name: string, x: number, fill: string, ink: string, title: string
   box(name, { x, width: 1280, height: 720, stack: "vertical", gap: 24, pad: [200, 100], fill }, [text("Title", title, 80, ink, 700), text("Line", line, 26, ink)]);
 
 export const TEMPLATES: readonly Template[] = [
+  { key: "blank", label: "A blank page", hint: "Start from nothing", frames: () => [box("Page", { width: 1280, height: 800, fill: "#FFFFFF" })] },
   { key: "website", label: "A website", hint: "A complete page, from navbar to footer", frames: () => [box("Website", { width: 1440, stack: "vertical", fill: "#FFFFFF" }, [websiteParts.navbar(), websiteParts.hero(), websiteParts.features(), websiteParts.testimonial(), websiteParts.callToAction(), websiteParts.footer()])] },
   {
     key: "social",
@@ -93,7 +94,6 @@ export const TEMPLATES: readonly Template[] = [
       ]),
     ],
   },
-  { key: "blank", label: "A blank page", hint: "Start from nothing", frames: () => [box("Page", { width: 1280, height: 800, fill: "#FFFFFF" })] },
 ];
 
 export function buildTemplate(key: string, measurer: TextMeasurer = estimateMeasurer): ViewportDocument {

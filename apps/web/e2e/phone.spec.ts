@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
 test("on a phone nothing is cut off, and parts and properties open from the top bar", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await expect(page.locator("dialog.start")).toHaveCount(0);
   const bar = page.locator(".topbar");

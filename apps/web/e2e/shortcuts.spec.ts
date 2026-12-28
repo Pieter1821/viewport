@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function blank(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
 }

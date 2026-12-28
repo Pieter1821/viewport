@@ -55,6 +55,8 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
 
   await page.getByRole("link", { name: "Start designing" }).first().click();
   await expect(page).toHaveURL(/\/app\/$/);
-  await expect(page.locator("dialog.start")).toBeVisible();
+  // Straight onto a blank card.
+  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("dialog.start")).toHaveCount(0);
   expect(problems).toEqual([]);
 });

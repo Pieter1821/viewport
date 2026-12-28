@@ -7,7 +7,7 @@ test("a splash screen shows while loading, then leaves", async ({ page }) => {
 });
 
 test("a card can be tilted in 3D, lined up, and a frame sized to a phone", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await page.getByRole("button", { name: "Add button" }).click();

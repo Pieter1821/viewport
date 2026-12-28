@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("a client's link runs the design: states, pages, devices, and nothing to fill in", async ({ page, browser }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await expect(page.locator("dialog.start")).toHaveCount(0);
   for (const [search, button] of [["navbar", "Add navbar"], ["dark mode", "Add dark mode switch"], ["accordion", "Add accordion"]] as const) {

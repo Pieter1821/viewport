@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 
 test("a dark mode switch turns the whole site dark, on the canvas and on the live page", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   await expect(page.locator("#splash")).toHaveCount(0);
@@ -55,7 +55,7 @@ test("a dark mode switch turns the whole site dark, on the canvas and on the liv
 });
 
 test("a black logo gets a warning, and its light version shows in dark mode", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await expect(page.locator("#splash")).toHaveCount(0);

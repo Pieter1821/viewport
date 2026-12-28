@@ -14,7 +14,7 @@ function watch(page: Page) {
 }
 
 async function start(page: Page, choice: RegExp) {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: choice }).click();
   await expect(page.locator("#splash")).toHaveCount(0);
   await page.waitForFunction(() => (window as any).__viewport);

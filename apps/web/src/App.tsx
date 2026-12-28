@@ -46,10 +46,10 @@ export function App() {
       const params = new URLSearchParams(location.search);
       // ?stress=100x100 opens a generated benchmark document (frames x layers per frame).
       const stress = params.get("stress")?.match(/^(\d{1,4})x(\d{1,4})$/);
-      const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : wc?.doc ?? buildSampleDocument(measurer);
+      const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : wc?.doc ?? (params.has("start") ? buildSampleDocument(measurer) : buildTemplate("blank", measurer));
       setEditor(new Editor(new DocumentStore(doc, measurer)));
-      // First visit: ask what they want to make.
-      setStarting(!wc && !stress && !params.has("new") && "first");
+      // A first visit opens on a blank card. /app/?start offers the templates straight away.
+      setStarting(!wc && !stress && params.has("start") && "first");
     });
   }, [measurer]);
 

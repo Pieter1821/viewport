@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("a navbar goes to the top of a website and a footer to the bottom", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   const sections = () =>
@@ -22,7 +22,7 @@ test("a navbar goes to the top of a website and a footer to the bottom", async (
 });
 
 test("a sidebar fills the height of a blank page on the left", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await page.getByRole("tab", { name: "Navigation" }).click();
@@ -33,7 +33,7 @@ test("a sidebar fills the height of a blank page on the left", async ({ page }, 
 });
 
 test("a chosen style applies to the parts added with it", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await page.getByRole("combobox", { name: "Style" }).selectOption("signal");
@@ -46,7 +46,7 @@ test("a chosen style applies to the parts added with it", async ({ page }, info)
 });
 
 test("the website template looks finished", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   await page.evaluate(() => {
@@ -60,7 +60,7 @@ test("the website template looks finished", async ({ page }, info) => {
 const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="60"><rect width="240" height="60" fill="#c00"/></svg>`;
 
 test("one logo upload dresses every brand spot, including parts added later", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   const logos = () => page.evaluate(() => (Object.values((window as any).__viewport.doc.nodes) as any[]).filter((n) => n.name === "Logo").map((n) => n.type));
@@ -75,7 +75,7 @@ test("one logo upload dresses every brand spot, including parts added later", as
 });
 
 test("a placed component changes variant from a dropdown and keeps your words", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A blank page/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "Untitled");
   await page.getByRole("button", { name: "Add button" }).click();
@@ -100,7 +100,7 @@ test("a placed component changes variant from a dropdown and keeps your words", 
 });
 
 test("a logo file with wide empty margins is cropped, and can be made bigger", async ({ page }, info) => {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   // A 300 x 60 mark in the middle of a 1000 x 700 transparent file.

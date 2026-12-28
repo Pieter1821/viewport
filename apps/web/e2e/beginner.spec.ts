@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** What a first-time person does: pick a starting point, drag things in, adjust them. */
 async function start(page: Page, choice: RegExp) {
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await page.getByRole("button", { name: choice }).click();
   await page.waitForFunction(() => (window as any).__viewport);
 }
@@ -11,7 +11,7 @@ const count = (page: Page, type: string) => page.evaluate((type) => Object.value
 test("start a website, drag a section in, then undo", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/app/");
+  await page.goto("/app/?start");
   await expect(page.getByRole("heading", { name: "What do you want to make?" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("start.png"), animations: "disabled" });
   await start(page, /A website/);
@@ -51,4 +51,19 @@ test("drop a picture file from the computer onto the canvas", async ({ page }) =
   await page.locator("main").dispatchEvent("drop", { dataTransfer: data, clientX: 700, clientY: 400 });
   await expect.poll(() => count(page, "image")).toBe(1);
   await expect(page.locator(".layer-name", { hasText: "photo" })).toBeVisible();
+});
+
+test("a first visit opens on a blank card, with no questions", async ({ page }) => {
+  await page.goto("/app/");
+  await page.waitForFunction(() => (window as any).__viewport);
+  await expect(page.locator("dialog.start")).toHaveCount(0);
+  const nodes = await page.evaluate(() => {
+    const e = (window as any).__viewport;
+    return Object.values(e.doc.nodes).map((n: any) => `${n.type}:${n.children?.length ?? 0}`);
+  });
+  // The page, and one empty card on it.
+  expect(nodes).toHaveLength(2);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "New project" }).click();
+  await expect(page.getByRole("heading", { name: "What do you want to make?" })).toBeVisible();
 });
