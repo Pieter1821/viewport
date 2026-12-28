@@ -26,7 +26,7 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 ## Try it
 
-<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer, except for the pages you publish.
+<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer, except for the pages you publish. The [guide](https://viewport-design.vercel.app/guide/) shows how to use it.
 
 ## Client links
 
@@ -43,23 +43,9 @@ pnpm install
 pnpm dev          # http://localhost:5199
 ```
 
-## Share with a client
+## Downloading and hosting
 
-In the app, **Client review** downloads one HTML file. The client's comments stay in their browser until they send them back to you.
-
-For a link that saves their feedback for you:
-
-```sh
-pnpm --filter @viewport/cli build
-node packages/cli/dist/viewport.js share my-design.viewport        # this computer only
-node packages/cli/dist/viewport.js share my-design.viewport --lan  # your local network
-```
-
-To reach a client over the internet you need to put this behind your own HTTPS hosting or tunnel. Anyone with the link can view and comment.
-
-## Publish
-
-**Preview** opens your design as others will see it. **Publish** downloads what you made:
+**Preview** opens your design as others will see it. **Download files** in the menu gives you what you made:
 
 | You made | You get |
 | --- | --- |
@@ -68,6 +54,18 @@ To reach a client over the internet you need to put this behind your own HTTPS h
 | A presentation | A slideshow in one HTML file |
 | A client document | One HTML file that prints, or saves as PDF, at its own page size |
 | A 3D scroll story | One HTML file whose layers move in depth |
+
+## Review links you host yourself
+
+The command line can make a review page where a client comments and approves:
+
+```sh
+pnpm --filter @viewport/cli build
+node packages/cli/dist/viewport.js share my-design.viewport        # this computer only
+node packages/cli/dist/viewport.js share my-design.viewport --lan  # your local network
+```
+
+To reach a client over the internet you need to put this behind your own HTTPS hosting or tunnel. Anyone with the link can view and comment.
 
 ### Pages
 
