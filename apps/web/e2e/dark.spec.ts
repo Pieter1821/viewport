@@ -24,7 +24,8 @@ test("a dark mode switch turns the whole site dark, on the canvas and on the liv
   expect(await page.evaluate(() => Object.values((window as any).__viewport.doc.nodes).some((n: any) => n.fills[0]?.color?.r > 0.99))).toBe(true);
 
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Download files" }).click();
   const file = info.outputPath("site.html");
   await (await saving).saveAs(file);
   const url = pathToFileURL(file).href;
@@ -92,7 +93,8 @@ test("a black logo gets a warning, and its light version shows in dark mode", as
   await expect(right).not.toContainText("hard to see");
 
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Download files" }).click();
   const file = info.outputPath("logo.html");
   await (await saving).saveAs(file);
   await page.emulateMedia({ colorScheme: "light" });

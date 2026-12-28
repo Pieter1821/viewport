@@ -4,6 +4,9 @@ import { forSharing, serializeDocument, type NodeId, type ViewportDocument } fro
 export interface ClientLink {
   id: string;
   key: string;
+  /** The design and page it shows. */
+  docId?: string;
+  pageId?: string;
   name: string;
   at: string;
 }
@@ -29,18 +32,30 @@ async function send(url: string, method: string, key?: string, body?: string): P
   return value;
 }
 
-const copyOf = (doc: Readonly<ViewportDocument>, pageId: NodeId) => serializeDocument(forSharing(doc, pageId));
+/** This design's link, if it has been published from this browser before. */
+export const linkFor = (doc: Readonly<ViewportDocument>, pageId: NodeId) => savedLinks().find((l) => l.docId === doc.id && l.pageId === pageId);
 
-export async function createLink(doc: Readonly<ViewportDocument>, pageId: NodeId): Promise<ClientLink> {
-  const made = await send("/api/share", "POST", undefined, copyOf(doc, pageId));
-  const link = { id: made.id, key: made.key, name: doc.name, at: new Date().toISOString() };
+/** Put the design online. Publishing it again keeps the same address. */
+export async function publishLink(doc: Readonly<ViewportDocument>, pageId: NodeId): Promise<ClientLink> {
+  const body = serializeDocument(forSharing(doc, pageId));
+  const about = { docId: doc.id, pageId, name: doc.name, at: new Date().toISOString() };
+  const old = linkFor(doc, pageId);
+  if (old) {
+    try {
+      await send(`/api/share?id=${old.id}`, "PUT", old.key, body);
+      const link = { ...old, ...about };
+      keep(savedLinks().map((l) => (l.id === old.id ? link : l)));
+      return link;
+    } catch (error) {
+      // Deleted somewhere else: it gets a new address.
+      if ((error as { status?: number }).status !== 404) throw error;
+      keep(savedLinks().filter((l) => l.id !== old.id));
+    }
+  }
+  const made = await send("/api/share", "POST", undefined, body);
+  const link = { id: made.id, key: made.key, ...about };
   keep([link, ...savedLinks()]);
   return link;
-}
-
-export async function updateLink(link: ClientLink, doc: Readonly<ViewportDocument>, pageId: NodeId): Promise<void> {
-  await send(`/api/share?id=${link.id}`, "PUT", link.key, copyOf(doc, pageId));
-  keep(savedLinks().map((l) => (l.id === link.id ? { ...l, name: doc.name, at: new Date().toISOString() } : l)));
 }
 
 export async function deleteLink(link: ClientLink): Promise<void> {

@@ -134,6 +134,7 @@ button:active:not(:disabled) {
   display: flex;
   align-items: center;
 }
+.brand { border-radius: 8px; text-decoration: none; }
 .logo {
   display: inline-flex;
   align-items: center;
@@ -390,6 +391,10 @@ button:active:not(:disabled) {
   height: 22px;
   border-radius: 5px;
   color: var(--muted);
+}
+/* Touch screens have nothing to hover with, so the row buttons are always there. */
+@media (hover: none) {
+  .row-actions .mini { opacity: 1; }
 }
 .mini:hover {
   background: var(--line);
@@ -938,15 +943,19 @@ button:active:not(:disabled) {
   }
 }
 /* Phones: the canvas fills the screen, and the side panels slide over it from the top bar. */
-.topbar .phone-only, .scrim { display: none; }
+.topbar .phone-only { display: none; }
 @media (max-width: 700px) {
   .topbar .phone-only { display: inline-flex; }
   .topbar .desk-only, .topbar .save-state:not(.unsaved) { display: none; }
   .topbar { gap: 4px; padding-inline: 8px; }
-  .scrim { display: block; grid-area: center; z-index: 55; border: 0; background: rgba(0, 0, 0, 0.55); }
-  .app.show-left .left, .app.show-right .right { display: flex; grid-area: center; z-index: 60; width: min(320px, 88%); min-height: 0; overflow: auto; }
-  .app.show-left .left { justify-self: start; }
-  .app.show-right .right { justify-self: end; flex-direction: column; }
+  /* A panel rises from the bottom, the width of the screen, and the design stays in view above it. */
+  .app.show-left, .app.show-right { grid-template-rows: 56px minmax(0, 2fr) minmax(0, 3fr) 30px; grid-template-areas: "top" "center" "sheet" "status"; }
+  .app.show-left .left, .app.show-right .right { display: flex; flex-direction: column; grid-area: sheet; width: 100%; min-height: 0; overflow: auto; border: 0; border-top: 1px solid var(--line); }
+  .app.show-left .tools, .app.show-right .tools { display: none; }
+  .left .add-panel { max-height: none; }
+  .left .add-scroll { overflow: visible; }
+  .left .layers { flex: none; height: auto; }
+  .left .layer-list { min-height: 280px; }
   .app {
     grid-template-columns: 1fr;
     grid-template-areas: "top" "center" "status";
@@ -1087,6 +1096,14 @@ button:active:not(:disabled) {
 }
 .add-tile:active {
   cursor: grabbing;
+}
+@media (max-width: 700px) {
+  .add-search, .add-style, .add-none { margin-inline: 16px; }
+  .add-grid, .add-groups { padding-inline: 16px; }
+  .add-part { width: calc(100% - 32px); margin-inline: 16px; }
+  .add-groups { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .add-groups button { padding: 8px 0; }
+  .layer-row { left: 4px; right: 4px; }
 }
 .center.dropping {
   box-shadow: inset 0 0 0 2px var(--accent);
@@ -1278,11 +1295,13 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .licences a { color: inherit; }
 .share h2 { margin: 0 0 12px; font-size: 18px; }
 .share p { color: var(--text-2); }
-.share ul { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 14px; }
-.share li { display: grid; gap: 6px; }
-.share li input { width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; }
-.share li div { display: flex; gap: 4px; }
+.share input { width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
+.share-actions { display: flex; gap: 6px; margin-top: 10px; }
 .share a.text-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.share summary { cursor: pointer; color: var(--text-2); }
+.share ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.share li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.share li a { color: inherit; }
 .share-message { min-height: 1.5em; }
 
 .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

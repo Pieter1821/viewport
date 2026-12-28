@@ -59,7 +59,8 @@ test("states are edited on the element and work on the published page", async ({
   await select(ids.screen);
 
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Download files" }).click();
   const file = info.outputPath("site.html");
   await (await saving).saveAs(file);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -114,7 +115,8 @@ test("ready-made parts work as soon as they are dropped in", async ({ page }, in
   });
 
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Download files" }).click();
   const file = info.outputPath("parts.html");
   await (await saving).saveAs(file);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -149,7 +151,8 @@ test("the phone menu opens and lists the links", async ({ page }, info) => {
   await page.getByRole("button", { name: /A website/ }).click();
   await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My website");
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Download files" }).click();
   const file = info.outputPath("menu.html");
   await (await saving).saveAs(file);
   await page.setViewportSize({ width: 390, height: 844 });

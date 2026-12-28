@@ -10,9 +10,9 @@ test("a client's link runs the design: states, pages, devices, and nothing to fi
     await page.getByRole("searchbox", { name: "Search components" }).fill(search);
     await page.getByRole("button", { name: button, exact: true }).click();
   }
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  await page.getByRole("button", { name: "Create link" }).click();
-  const address = page.getByRole("list", { name: "Your links" }).getByRole("textbox");
+  // Publishing is all it takes to have a link.
+  await page.getByRole("button", { name: "Publish" }).click();
+  const address = page.getByRole("textbox", { name: "Your link" });
   await expect(address).toHaveValue(/\/r\/[0-9a-f]{24}$/);
   const link = await address.inputValue();
 
@@ -36,9 +36,12 @@ test("a client's link runs the design: states, pages, devices, and nothing to fi
   await expect(site.locator("header nav").last()).toBeVisible();
   await client.screenshot({ path: info.outputPath("client.png") });
 
-  await page.getByRole("button", { name: "Update" }).click();
-  await expect(page.getByText("Link updated.")).toBeVisible();
-  await page.getByRole("list", { name: "Your links" }).getByRole("button", { name: "Delete" }).click();
+  // Publishing again keeps the address.
+  await page.getByRole("dialog", { name: "Publish" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText("Your link now shows the latest design.")).toBeVisible();
+  await expect(address).toHaveValue(link);
+  await page.getByRole("dialog", { name: "Publish" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Link deleted.")).toBeVisible();
   await client.reload();
   await expect(client.getByRole("status")).toHaveText("This link does not exist.");

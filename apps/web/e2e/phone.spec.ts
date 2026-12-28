@@ -12,7 +12,14 @@ test("on a phone nothing is cut off, and parts and properties open from the top 
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
 
+  // The logo leads home.
+  await expect(bar.getByRole("link", { name: "Viewport" })).toHaveAttribute("href", "/");
+
   await bar.getByRole("button", { name: "Add and layers" }).tap();
+  // The design stays in view above the panel.
+  const canvas = (await page.locator("canvas").boundingBox())!;
+  expect(canvas.height).toBeGreaterThan(180);
+  expect((await page.locator(".app .left").boundingBox())!.y).toBeGreaterThanOrEqual(canvas.y + canvas.height - 1);
   await page.getByRole("searchbox", { name: "Search components" }).fill("navbar");
   await page.screenshot({ path: info.outputPath("add.png") });
   await page.getByRole("button", { name: "Add navbar", exact: true }).tap();
@@ -23,9 +30,11 @@ test("on a phone nothing is cut off, and parts and properties open from the top 
   await bar.getByRole("button", { name: "Properties and screens" }).tap();
   await expect(page.locator(".app .right")).toBeVisible();
   await page.screenshot({ path: info.outputPath("properties.png") });
-  await page.getByRole("button", { name: "Close panel" }).tap({ position: { x: 10, y: 100 } });
+  // The panel fills the width, and the same button closes it.
+  expect((await page.locator(".app .right").boundingBox())!.width).toBe(360);
+  await bar.getByRole("button", { name: "Properties and screens" }).tap();
   await expect(page.locator(".app .right")).toBeHidden();
 
   await bar.getByRole("button", { name: "More" }).tap();
-  await expect(page.getByRole("menuitem", { name: "Client link" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Download files" })).toBeVisible();
 });

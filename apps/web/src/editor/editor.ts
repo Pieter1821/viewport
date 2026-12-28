@@ -278,9 +278,15 @@ export class Editor {
     const minY = Math.min(...rects.map((r) => r.y));
     const maxX = Math.max(...rects.map((r) => r.x + r.width));
     const maxY = Math.max(...rects.map((r) => r.y + r.height));
-    const pad = 64;
-    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((viewW - pad * 2) / Math.max(1, maxX - minX), (viewH - pad * 2) / Math.max(1, maxY - minY), 4)));
-    this.set({ camera: { zoom, x: (minX + maxX) / 2 - viewW / 2 / zoom, y: (minY + maxY) / 2 - viewH / 2 / zoom } });
+    // A phone has no room to spare, and one screen fills its width even when it then runs off the bottom.
+    const narrow = viewW < 600;
+    const pad = narrow ? 12 : 64;
+    const wide = (viewW - pad * 2) / Math.max(1, maxX - minX);
+    const tall = (viewH - pad * 2) / Math.max(1, maxY - minY);
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(wide, narrow && ids?.length === 1 ? wide : tall, 4)));
+    // Something taller than the view is shown from its top, clear of the label above it.
+    const y = (maxY - minY) * zoom > viewH ? minY - 40 / zoom : (minY + maxY) / 2 - viewH / 2 / zoom;
+    this.set({ camera: { zoom, x: (minX + maxX) / 2 - viewW / 2 / zoom, y } });
   }
 
   // ---------- selection

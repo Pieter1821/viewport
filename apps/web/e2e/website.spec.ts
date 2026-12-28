@@ -41,7 +41,8 @@ test("make a second page, preview it and publish both", async ({ page, context }
   await preview.close();
 
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Download files" }).click();
   const download = await saving;
   expect(download.suggestedFilename()).toBe("My website.zip");
   await download.saveAs(info.outputPath("site.zip"));

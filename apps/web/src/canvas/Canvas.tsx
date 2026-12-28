@@ -346,7 +346,9 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       // First real size: frame the content.
       if (!fitted && w > 0 && h > 0) {
         fitted = true;
-        editor.zoomToFit(w, h);
+        // On a phone, open on the first screen at a readable size.
+        const first = editor.doc.nodes[editor.state.pageId]!.children[0];
+        editor.zoomToFit(w, h, w < 600 && first ? [first] : undefined);
       }
       draw();
     });

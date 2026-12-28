@@ -16,7 +16,8 @@ const selected = (page: import("@playwright/test").Page) =>
 
 test("a published website has its own layout on a phone and a tablet", async ({ page }, info) => {
   const saving = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Download files" }).click();
   const file = info.outputPath("site.html");
   await (await saving).saveAs(file);
   for (const [name, width, height] of [["phone", 390, 844], ["tablet", 834, 1100], ["desktop", 1440, 900]] as const) {

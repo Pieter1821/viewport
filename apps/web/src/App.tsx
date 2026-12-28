@@ -1,4 +1,4 @@
-import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon, Menu, SlidersHorizontal } from "lucide-react";
+import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon, Menu, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, publishDocument, buildStressDocument, publishFiles, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
@@ -9,7 +9,7 @@ import { useShortcuts } from "./editor/useShortcuts";
 import { zip } from "./editor/zip";
 import { Canvas } from "./canvas/Canvas";
 import { createCanvasMeasurer } from "./canvas/renderer";
-import { ShareDialog } from "./panels/ShareDialog";
+import { PublishDialog } from "./panels/PublishDialog";
 import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
 import { DevPanel } from "./panels/DevPanel";
@@ -115,15 +115,6 @@ function ProjectName({ editor }: { editor: Editor }) {
     />
   );
 }
-
-/** What the Publish button downloads, for each kind of document. */
-const PUBLISHES = {
-  site: "Download the website, ready to host. Several pages come as a zip.",
-  post: "Download the post as a picture",
-  slides: "Download the slideshow as one web page",
-  document: "Download the document, ready to print or save as PDF",
-  story: "Download the 3D story, ready to host",
-};
 
 function ZoomLabel({ editor }: { editor: Editor }) {
   const st = useEditorState(editor);
@@ -277,6 +268,19 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
   // Adding something closes the drawer, so it can be seen.
   useEffect(() => setDrawer(null), [nodeCount]);
+  // A sheet opening or closing changes the room there is, so the screen being worked on is framed again.
+  useEffect(() => {
+    if (window.innerWidth > 700) return;
+    const frame = requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        let id = editor.state.selection[0] ?? editor.doc.nodes[editor.state.pageId]!.children[0];
+        while (id && editor.doc.nodes[id]!.parentId !== editor.state.pageId) id = editor.doc.nodes[id]!.parentId ?? undefined;
+        const { w, h } = viewport();
+        if (id) editor.zoomToFit(w, h, [id]);
+      }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [drawer, editor]);
 
   const menu = [
     {
@@ -290,7 +294,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         { label: "Project settings", run: () => editor.set({ mode: "design", selection: [] }) },
       ],
     },
-    { title: "Share", items: [{ label: "Client link", run: () => setSharing(true) }, { label: "Preview website", run: () => publish("preview") }, { label: "Client review", run: () => publish("review") }, { label: "3D scroll showcase", run: () => publish("showcase") }] },
+    { title: "Share", items: [{ label: "Preview website", run: () => publish("preview") }, { label: "Download files", run: () => publish("site") }, { label: "3D scroll showcase", run: () => publish("showcase") }] },
     {
       title: "View and help",
       items: [
@@ -305,11 +309,11 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     <div className={`app mode-${st.mode}${drawer ? ` show-${drawer}` : ""}`}>
       <header className="topbar">
         <button className="icon-btn phone-only" onClick={() => setDrawer(drawer === "left" ? null : "left")} aria-label="Add and layers" aria-expanded={drawer === "left"}>
-          <Menu size={20} aria-hidden />
+          {drawer === "left" ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
         </button>
-        <div className="brand">
+        <a className="brand" href="/" title="Viewport home">
           <Logo />
-        </div>
+        </a>
         <ProjectName editor={editor} />
         {saveState === "unsaved" ? (
           <button className="save-state unsaved" onClick={() => save(false)} title={saveHint}>
@@ -338,22 +342,19 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
             Prototype
           </button>
         </div>
-        <button className="text-btn desk-only" onClick={() => setSharing(true)} title="Get a link to send to a client">
-          Share
-        </button>
         <button className="text-btn desk-only" onClick={() => publish("preview")} title="Open it in a new tab, as others will see it">
           Preview
         </button>
-        <button className="primary-btn" onClick={() => publish("site")} title={PUBLISHES[editor.doc.purpose ?? "site"]}>
+        <button className="primary-btn" onClick={() => setSharing(true)} title="Put it online and get a link to send">
           Publish
         </button>
         <button className="icon-btn phone-only" onClick={() => setDrawer(drawer === "right" ? null : "right")} aria-label="Properties and screens" aria-expanded={drawer === "right"}>
-          <SlidersHorizontal size={18} aria-hidden />
+          {drawer === "right" ? <X size={20} aria-hidden /> : <SlidersHorizontal size={18} aria-hidden />}
         </button>
         <TopMenu groups={menu} />
       </header>
 
-      {sharing && <ShareDialog doc={editor.store.doc} pageId={st.pageId} onClose={() => setSharing(false)} />}
+      {sharing && <PublishDialog doc={editor.store.doc} pageId={st.pageId} onClose={() => setSharing(false)} />}
       {error && (
         <div className="toast" role="alert">
           {error}
@@ -367,7 +368,6 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
         {st.mode === "design" && <AddPanel onIcon={(id) => void editor.addIcon(id, pagePoint()).catch((e) => setError((e as Error).message))} doc={editor.doc} onPlace={(id) => editor.placeCopy(id, pagePoint(), false)} onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
-      {drawer && <button className="scrim" aria-label="Close panel" onClick={() => setDrawer(null)} />}
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
         <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
         <QuickBar editor={editor} onError={setError} />

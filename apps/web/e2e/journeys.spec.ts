@@ -62,7 +62,7 @@ async function checkPage(page: Page, s: (typeof STARTS)[number]) {
 }
 
 for (const s of STARTS) {
-  test(`start with ${s.key}: edit, preview, publish, review, export, reload`, async ({ page, context }, info) => {
+  test(`start with ${s.key}: edit, preview, download, export, reload`, async ({ page, context }, info) => {
     test.setTimeout(90_000);
     const errors = watch(page);
     await start(page, s.choice);
@@ -91,9 +91,8 @@ for (const s of STARTS) {
 
     // A post is published as a picture; everything else as the page just previewed.
     const post = s.key === "social";
-    const published = await download(page, () => page.getByRole("button", { name: "Publish" }).click(), info.outputPath(post ? "post.png" : "site.html"));
+    const published = await download(page, () => menu(page, "Download files"), info.outputPath(post ? "post.png" : "site.html"));
     if (post) expect(readFileSync(published).subarray(1, 4).toString()).toBe("PNG");
-    const review = await download(page, () => menu(page, "Client review"), info.outputPath("review.html"));
     const png = await download(page, () => menu(page, "Export as PNG"), info.outputPath("art.png"));
     const svg = await download(page, () => menu(page, "Export as SVG"), info.outputPath("art.svg"));
     expect(statSync(png).size).toBeGreaterThan(500);
@@ -105,8 +104,6 @@ for (const s of STARTS) {
       await reader.goto(pathToFileURL(published).href);
       await checkPage(reader, s);
     }
-    await reader.goto(pathToFileURL(review).href);
-    await expect(reader.locator(".art").first()).toBeVisible();
     expect(readerErrors).toEqual([]);
     await reader.close();
 

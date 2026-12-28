@@ -19,18 +19,18 @@ A free, open-source design tool that runs in your browser and keeps your work on
 - Line things up with snapping and alignment guides. Hold Ctrl to place freely.
 - Ungroup without losing how it looks, and underline text in solid, dotted or dashed.
 - Work in dark or light, and change any keyboard shortcut.
-- Send a client a link to the working design, or a review file they can comment on and approve.
+- Press Publish and send your client one link to the working design.
 - Publish a website, a slideshow, a printable document, a picture or a 3D scroll story.
 - Hand off to developers with inspect, CSS, design tokens and an MCP server.
 - Let Claude Code or Codex design, preview, check and publish a site (see below).
 
 ## Try it
 
-<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer, except for the pages you share with a client link.
+<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer, except for the pages you publish.
 
 ## Client links
 
-**Share** uploads a copy of the current page, without hidden layers or designer notes, and gives a link such as `/r/<code>`. A client sees the design working, with its states, animations, menus, page links and device layouts, and needs no account. The link never expires. The maker can update or delete it from the same dialog, in the same browser.
+**Publish** uploads a copy of the current page, without hidden layers or designer notes, and gives a link such as `/r/<code>`. A client sees the design working, with its states, animations, menus, page links and device layouts, and needs no account. Publishing again updates the same link. It never expires, and can be deleted from the same dialog, in the same browser. To host the site yourself, use **Download files** in the menu.
 
 Online, the links are served by `server/share.ts` and kept in a private Vercel Blob store. When developing, they are kept in memory.
 
