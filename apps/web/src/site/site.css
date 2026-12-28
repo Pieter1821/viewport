@@ -76,21 +76,8 @@ em { font-style: normal; color: var(--light); }
 .handset { overflow: hidden; }
 .handset iframe { display: block; width: 100%; height: 100%; transform-origin: top left; border: 0; border-radius: 24px 24px 0 0; background: #fff; box-shadow: 0 0 0 6px #05070b, 0 18px 40px rgb(0 0 0 / 0.5); }
 
-/* A thing to play with. */
-.toy { background: rgb(238 241 234 / 0.05); border: 1px solid var(--edge); border-radius: 18px; padding: 12px; }
-.toy-stage { position: relative; height: clamp(360px, 46vw, 560px); overflow: hidden; border-radius: 10px; background: #0b0d12; }
-.toy-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.toy-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 4px 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .quiet[aria-pressed="true"], .quiet[aria-selected="true"] { background: var(--blue); border-color: var(--bevel); color: var(--canvas); }
-.swatch { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-.swatch input { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
-.own { position: relative; font-size: 14px; }
-.own input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; }
-.own:focus-within { outline: 2px solid var(--bevel); outline-offset: 3px; }
-#surprise { border: 0; font-family: inherit; font-weight: 500; cursor: pointer; }
-.toy-note { padding: 10px 4px 4px; font-size: 15px; }
-
 /* Settings for an AI tool, ready to copy. */
 .connect { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); max-width: 860px; margin: 0 auto; padding: 32px; background: rgb(238 241 234 / 0.05); border: 1px solid var(--edge); border-radius: 18px; }
 .tool { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
@@ -101,25 +88,6 @@ em { font-style: normal; color: var(--light); }
 .snippet { position: relative; background: #05070b; border: 1px solid var(--edge); border-radius: 10px; }
 .snippet pre { overflow-x: auto; padding: 16px 90px 16px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .copy { position: absolute; top: 8px; right: 8px; background: #090b0e; }
-
-/* The showcase: a row that is swiped, or turned with the arrows. */
-.showcase { padding: 96px 0 0; }
-.showcase header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; max-width: none; margin: 0 0 28px; padding: 0 max(20px, (100% - 1128px) / 2); text-align: left; }
-.showcase h2 { margin: 0 0 8px; text-align: left; }
-.showcase header p { margin: 0; }
-.turns { display: flex; gap: 8px; }
-/* Two equal squares. At either end only the arrow dims, so the pair still matches. */
-.turns button { display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; color: var(--ink); }
-.turns button:disabled { color: var(--muted); cursor: default; }
-.turns button:disabled svg { opacity: 0.45; }
-.turns button:disabled:hover { background: transparent; }
-.reel { --edge: max(20px, (100% - 1128px) / 2); display: flex; gap: 20px; margin: 0; padding: 4px var(--edge) 12px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge); scrollbar-width: none; }
-.reel li { flex: 0 0 min(460px, 82%); scroll-snap-align: start; }
-.reel a { display: block; color: inherit; text-decoration: none; }
-.reel img { display: block; width: 100%; height: auto; margin-bottom: 14px; border-radius: 18px; transition: translate 0.2s; }
-.reel a:hover img, .reel a:focus-visible img { translate: 0 -4px; }
-.reel b { display: block; font-weight: 500; font-size: 18px; }
-.reel span { display: block; font-size: 15px; opacity: 0.7; }
 
 /* The offer: what you get, beside what it costs. */
 .offer { display: grid; grid-template-columns: 3fr 2fr; gap: 48px; padding: 32px; background: rgb(238 241 234 / 0.05); border: 1px solid var(--edge); border-radius: 18px; }

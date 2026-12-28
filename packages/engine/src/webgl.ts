@@ -2,7 +2,7 @@
 /**
  * WebGL layers: a 3D model from a .glb file, or a moving backdrop.
  *
- * `sceneRuntime` is used as it is by the editor and the landing page, and written into published
+ * `sceneRuntime` is used as it is by the editor, and written into published
  * pages with `toString()`. It must therefore not refer to anything outside its own body.
  */
 
@@ -288,10 +288,9 @@ colour=vec4(pow(c/(c*0.25+1.0)*1.2,vec3(1.0/2.2)),b.a);}`;
   }
 
   /** Run a layer on a page: draw it while it is in sight, and let a model be turned by dragging. */
-  async function live(canvas: HTMLCanvasElement, scene: Scene, data?: string, moving?: () => boolean): Promise<SceneView> {
+  async function live(canvas: HTMLCanvasElement, scene: Scene, data?: string): Promise<SceneView> {
     const view = await create(canvas, scene, data);
-    const less = matchMedia("(prefers-reduced-motion: reduce)");
-    const runs = moving || (() => !less.matches);
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
     let seen = false;
     let frame = 0;
     let time = 0;
@@ -307,12 +306,12 @@ colour=vec4(pow(c/(c*0.25+1.0)*1.2,vec3(1.0/2.2)),b.a);}`;
     };
     const tick = (now: number) => {
       frame = 0;
-      if (runs() && before) time += Math.min(0.1, (now - before) / 1000);
+      if (!still.matches && before) time += Math.min(0.1, (now - before) / 1000);
       before = now;
       size();
       view.draw(time);
       // Something that holds still is drawn once.
-      if (seen && runs() && (scene.kind === "backdrop" || scene.spin)) frame = requestAnimationFrame(tick);
+      if (seen && !still.matches && (scene.kind === "backdrop" || scene.spin)) frame = requestAnimationFrame(tick);
       else before = 0;
     };
     const wake = () => {
