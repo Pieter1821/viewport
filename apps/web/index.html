@@ -20,7 +20,6 @@
       <a class="logo" href="/"><img src="/brand/symbol-96.png" width="44" height="26" alt="" /><img src="/brand/wordmark-64.png" width="92" height="22" alt="Viewport" /></a>
       <nav aria-label="Page" id="menu">
         <a href="#make">Features</a>
-        <a href="#connect">AI tools</a>
         <a href="/guide/">Guide</a>
         <a href="https://github.com/Pieter1821/viewport">GitHub</a>
       </nav>
@@ -71,63 +70,6 @@
             <p>Your client uses the working design in their browser, with no account.</p>
             <div class="well"><img src="/site/client.jpg" width="960" height="600" alt="A design opened from a client link" loading="lazy" /></div>
           </article>
-        </div>
-      </section>
-
-      <section class="chapter frame" id="connect" aria-labelledby="connect-title">
-        <h2 id="connect-title">Ask your AI <em>to design it.</em></h2>
-        <div class="connect rise">
-          <p>Get Viewport on your computer, then point it at a folder for your designs.</p>
-          <div class="snippet"><pre><code>git clone https://github.com/Pieter1821/viewport
-cd viewport
-pnpm install
-pnpm build
-node packages/cli/dist/viewport.js agent init ../my-designs</code></pre></div>
-          <div class="chips" role="tablist" aria-label="Your AI tool">
-            <button type="button" role="tab" class="quiet" id="tab-claude" aria-controls="tool-claude">Claude</button>
-            <button type="button" role="tab" class="quiet" id="tab-grok-bot" aria-controls="tool-grok-bot">Grok Bot</button>
-            <button type="button" role="tab" class="quiet" id="tab-vscode" aria-controls="tool-vscode">VS Code</button>
-            <button type="button" role="tab" class="quiet" id="tab-grok-build" aria-controls="tool-grok-build">Grok Build</button>
-          </div>
-          <div class="tool" role="tabpanel" id="tool-claude" aria-labelledby="tab-claude">
-            <h3>Claude</h3>
-            <p>The setup above writes <code>.mcp.json</code> in your folder. Open the folder with Claude Code and ask for a design.</p>
-            <div class="snippet"><pre><code>{
-  "mcpServers": {
-    "viewport": {
-      "command": "node",
-      "args": ["/path/to/viewport/packages/cli/dist/viewport.js", "mcp", "--dir", "/path/to/my-designs", "--write"]
-    }
-  }
-}</code></pre></div>
-          </div>
-          <div class="tool" role="tabpanel" id="tool-grok-bot" aria-labelledby="tab-grok-bot">
-            <h3>Grok Bot</h3>
-            <p>Grok Bot works in the cloud, so give it a web address. Start Viewport, put it online with a tunnel such as Cloudflare's, then add the address under Plugins.</p>
-            <div class="snippet"><pre><code>node packages/cli/dist/viewport.js mcp --dir ../my-designs --write --http
-cloudflared tunnel --url http://localhost:7717</code></pre></div>
-            <p>Join the tunnel's <code>https</code> address to the <code>/mcp/…</code> part that Viewport prints. That address is your key: share it only with Grok Bot, and stop both commands when you are done.</p>
-          </div>
-          <div class="tool" role="tabpanel" id="tool-vscode" aria-labelledby="tab-vscode">
-            <h3>VS Code</h3>
-            <p>The setup above writes <code>.vscode/mcp.json</code>. Open the folder, start the server and ask in agent mode.</p>
-            <div class="snippet"><pre><code>{
-  "servers": {
-    "viewport": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/viewport/packages/cli/dist/viewport.js", "mcp", "--dir", "/path/to/my-designs", "--write"]
-    }
-  }
-}</code></pre></div>
-          </div>
-          <div class="tool" role="tabpanel" id="tool-grok-build" aria-labelledby="tab-grok-build">
-            <h3>Grok Build</h3>
-            <p>The setup above writes <code>.grok/config.toml</code>. Run <code>grok</code> in the folder, and <code>grok mcp doctor</code> to check the connection.</p>
-            <div class="snippet"><pre><code>[mcp_servers.viewport]
-command = "node"
-args = ["/path/to/viewport/packages/cli/dist/viewport.js", "mcp", "--dir", "/path/to/my-designs", "--write"]</code></pre></div>
-          </div>
         </div>
       </section>
 

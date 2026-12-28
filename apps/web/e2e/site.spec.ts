@@ -31,11 +31,6 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await grip.press("ArrowLeft");
   expect(await width()).toBeLessThan(before);
 
-  // Each AI tool shows its own settings.
-  await page.getByRole("tab", { name: "VS Code" }).click();
-  await expect(page.getByRole("tabpanel")).toContainText(".vscode/mcp.json");
-  await expect(page.getByRole("tabpanel")).toHaveCount(1);
-
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
   // Every picture arrives, and none is squeezed out of shape.
@@ -51,7 +46,7 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   const links = page.getByRole("navigation", { name: "Page" });
   await expect(links).toBeHidden();
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await links.getByRole("link", { name: "AI tools" }).click();
+  await links.getByRole("link", { name: "Features" }).click();
   await expect(links).toBeHidden();
 
   await page.getByRole("link", { name: "Start designing" }).first().click();
