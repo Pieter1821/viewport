@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyOps, buildSampleDocument, buildSite, buildTemplate, createDocument, createNode, estimateMeasurer, TEMPLATES } from "../src";
+import { applyOps, buildSampleDocument, buildSite, buildTemplate, createDocument, createNode, estimateMeasurer, publishFiles, TEMPLATES } from "../src";
 
 const site = () => buildTemplate("website", estimateMeasurer);
 const body = (html: string) => html.slice(html.indexOf("<body>"), html.indexOf("<script>"));
@@ -68,4 +68,9 @@ describe("the website as HTML", () => {
   it("asks for a frame when there is nothing to publish", () => {
     expect(() => buildSite(createDocument("Empty"))).toThrow(/frame/);
   });
+});
+
+it("gives a see-through button no background of the browser's own", () => {
+  const [page] = publishFiles(buildTemplate("website"));
+  expect(page!.html).toMatch(/button\{[^}]*background:none/);
 });

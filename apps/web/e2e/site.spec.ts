@@ -47,8 +47,17 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await parts.locator("html").evaluate((h) => h.clientWidth)).toBe(430);
 
+  // The showcase turns with its arrows, and each design opens its own link.
+  const reel = page.getByRole("list", { name: "Designs" });
+  await expect(reel.getByRole("link")).toHaveCount(20);
+  await expect(reel.getByRole("link").first()).toHaveAttribute("href", /^\/r\/[0-9a-f]{24}$/);
+  const back = page.getByRole("button", { name: "Previous designs" });
+  await expect(back).toBeDisabled();
+  await page.getByRole("button", { name: "More designs" }).click();
+  await expect(back).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
   // Every picture arrives, and none is squeezed out of shape.
-  // The strip of work repeats itself and keeps moving, so its pictures are only checked for arriving.
   for (const image of await page.locator("img").all()) {
     await image.evaluate((i) => i.scrollIntoView({ block: "center", behavior: "instant" }));
     await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
