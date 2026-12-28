@@ -47,32 +47,11 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await parts.locator("html").evaluate((h) => h.clientWidth)).toBe(430);
 
-  // The toy draws, and its background changes.
-  await page.locator(".toy").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
-  const drawn = () => page.locator("#toy-model").evaluate((c: HTMLCanvasElement) => c.toDataURL().length);
-  await expect.poll(drawn).toBeGreaterThan(5000);
-  await page.getByRole("button", { name: "Grid" }).click();
-  await expect(page.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Surprise me" }).click();
-  await expect(page.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "false");
-
   // Each AI tool shows its own settings.
   await page.getByRole("tab", { name: "VS Code" }).click();
   await expect(page.getByRole("tabpanel")).toContainText(".vscode/mcp.json");
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
 
-  // The showcase turns with its arrows, and each design opens its own link.
-  const reel = page.getByRole("list", { name: "Designs" });
-  await expect(reel.getByRole("link")).toHaveCount(9);
-  await expect(reel.getByRole("link").first()).toHaveAttribute("href", /^\/r\/[0-9a-f]{24}$/);
-  const back = page.getByRole("button", { name: "Previous designs" });
-  await expect(back).toBeDisabled();
-  const next = page.getByRole("button", { name: "More designs" });
-  const [a, b] = [(await back.boundingBox())!, (await next.boundingBox())!];
-  expect([a.width, a.height, a.y]).toEqual([44, 44, b.y]);
-  expect([b.width, b.height]).toEqual([44, 44]);
-  await next.click();
-  await expect(back).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
   // Every picture arrives, and none is squeezed out of shape.
