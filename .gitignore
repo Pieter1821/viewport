@@ -15,3 +15,4 @@ playwright-report/
 .vercel
 .env*
 server-dist
+apps/web/public/licences.txt
