@@ -37,11 +37,14 @@ The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this 
 export function initAgentProject(dir: string, cli: string): { written: string[]; kept: string[] } {
   const root = resolve(dir);
   const args = [resolve(cli), "mcp", "--dir", root, "--write"];
+  const toml = `[mcp_servers.viewport]\ncommand = "node"\nargs = [${args.map((a) => JSON.stringify(a)).join(", ")}]\n`;
   const files: Record<string, string> = {
     "AGENTS.md": WORKFLOW,
     "CLAUDE.md": "@AGENTS.md\n",
     ".mcp.json": `${JSON.stringify({ mcpServers: { viewport: { command: "node", args } } }, null, 2)}\n`,
-    ".codex/config.toml": `[mcp_servers.viewport]\ncommand = "node"\nargs = [${args.map((a) => JSON.stringify(a)).join(", ")}]\n`,
+    ".codex/config.toml": toml,
+    ".grok/config.toml": toml,
+    ".vscode/mcp.json": `${JSON.stringify({ servers: { viewport: { type: "stdio", command: "node", args } } }, null, 2)}\n`,
     ".claude/skills/viewport-website/SKILL.md": `---\nname: viewport-website\ndescription: Design, check and publish a website with Viewport. Use when asked to make or change a website in this folder.\n---\n\n${WORKFLOW}`,
   };
   const written: string[] = [];

@@ -1,4 +1,6 @@
-import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
+import { createServer, type Server } from "node:http";
+import { randomBytes } from "node:crypto";
+import { createMcpHandler, McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
 import {
@@ -326,4 +328,43 @@ export function buildServer(source: DocumentSource, writeDir?: string): McpServe
 export function runMcp(source: DocumentSource, writeDir?: string) {
   // serveStdio speaks both the 2025 and 2026 protocol eras.
   serveStdio(() => buildServer(source, writeDir), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
+}
+
+/** The largest request read. A whole screen of layers is far smaller. */
+const MAX_BODY = 4 * 1024 * 1024;
+
+/**
+ * The same server over HTTP, for assistants that run in the cloud and can only reach a web address.
+ * It listens on this computer only, so the person chooses whether to put it online. The address
+ * holds a secret made at each start: whoever has it can do whatever this server can do.
+ */
+export async function runMcpHttp(source: DocumentSource, writeDir: string | undefined, port: number): Promise<{ url: string; server: Server }> {
+  const path = `/mcp/${randomBytes(24).toString("hex")}`;
+  const handler = createMcpHandler(() => buildServer(source, writeDir), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
+  const server = createServer(async (req, res) => {
+    try {
+      if (req.url?.split("?")[0] !== path) return void res.writeHead(404).end();
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += (chunk as Buffer).length;
+        if (size > MAX_BODY) return void res.writeHead(413).end();
+        chunks.push(chunk as Buffer);
+      }
+      const gone = new AbortController();
+      res.on("close", () => gone.abort());
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(req.headers)) if (value !== undefined && !name.startsWith(":")) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+      const reply = await handler.fetch(new Request(`http://localhost${req.url}`, { method: req.method, headers, body: size ? Buffer.concat(chunks) : undefined, signal: gone.signal }));
+      res.writeHead(reply.status, Object.fromEntries(reply.headers));
+      if (reply.body) for await (const part of reply.body) res.write(part);
+      res.end();
+    } catch (e) {
+      process.stderr.write(`viewport mcp: ${(e as Error).message}\n`);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    }
+  });
+  await new Promise<void>((done, failed) => server.once("error", failed).listen(port, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}${path}`, server };
 }
