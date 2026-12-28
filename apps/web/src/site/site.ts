@@ -105,35 +105,3 @@ if (still) {
     video.load();
   }
 }
-
-// One tool's settings at a time, each with a button to copy them.
-const tabs = all<HTMLButtonElement>('.connect [role="tab"]');
-const choose = (tab: HTMLButtonElement) => {
-  for (const t of tabs) {
-    const on = t === tab;
-    t.setAttribute("aria-selected", String(on));
-    t.tabIndex = on ? 0 : -1;
-    document.getElementById(t.getAttribute("aria-controls")!)!.hidden = !on;
-  }
-};
-for (const [i, tab] of tabs.entries()) {
-  tab.addEventListener("click", () => choose(tab));
-  tab.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]!;
-    choose(next);
-    next.focus();
-  });
-}
-choose(tabs[0]!);
-for (const snippet of all<HTMLElement>(".snippet")) {
-  const copy = Object.assign(document.createElement("button"), { type: "button", className: "quiet copy", textContent: "Copy" });
-  copy.addEventListener("click", () => {
-    void navigator.clipboard.writeText(snippet.querySelector("code")!.textContent!).then(
-      () => (copy.textContent = "Copied"),
-      () => (copy.textContent = "Select and copy"),
-    );
-    setTimeout(() => (copy.textContent = "Copy"), 2000);
-  });
-  snippet.append(copy);
-}
