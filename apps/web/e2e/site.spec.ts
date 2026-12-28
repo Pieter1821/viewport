@@ -53,7 +53,11 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await expect(reel.getByRole("link").first()).toHaveAttribute("href", /^\/r\/[0-9a-f]{24}$/);
   const back = page.getByRole("button", { name: "Previous designs" });
   await expect(back).toBeDisabled();
-  await page.getByRole("button", { name: "More designs" }).click();
+  const next = page.getByRole("button", { name: "More designs" });
+  const [a, b] = [(await back.boundingBox())!, (await next.boundingBox())!];
+  expect([a.width, a.height, a.y]).toEqual([44, 44, b.y]);
+  expect([b.width, b.height]).toEqual([44, 44]);
+  await next.click();
   await expect(back).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
