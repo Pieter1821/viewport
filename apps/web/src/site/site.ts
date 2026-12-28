@@ -141,3 +141,14 @@ if (still) {
     video.load();
   }
 }
+
+// The arrows turn the showcase by as many designs as are in sight.
+const reel = document.querySelector<HTMLElement>(".reel")!;
+const turns = [...document.querySelectorAll<HTMLButtonElement>("[data-turn]")];
+const ends = () => {
+  turns[0]!.disabled = reel.scrollLeft <= 1;
+  turns[1]!.disabled = reel.scrollLeft >= reel.scrollWidth - reel.clientWidth - 1;
+};
+for (const turn of turns) turn.addEventListener("click", () => reel.scrollBy({ left: Number(turn.dataset.turn) * reel.clientWidth * 0.8, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+reel.addEventListener("scroll", ends, { passive: true });
+new ResizeObserver(ends).observe(reel);

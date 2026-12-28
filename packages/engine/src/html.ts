@@ -445,7 +445,7 @@ main{display:contents}.screens{display:flex;flex-direction:column}
 h1,h2,h3,p{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}
 span,a{white-space:pre-wrap}
 a{color:inherit;text-decoration:none}
-button{margin:0;border:0;padding:0;font:inherit;color:inherit;text-align:inherit;cursor:pointer}
+button{margin:0;border:0;padding:0;background:none;font:inherit;color:inherit;text-align:inherit;cursor:pointer}
 input,textarea{margin:0;border:0;padding:0;background:none;width:100%;resize:vertical}
 ::placeholder{color:inherit;opacity:1}
 img{display:block;width:100%;height:100%;object-fit:cover}
