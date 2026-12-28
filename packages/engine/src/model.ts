@@ -149,6 +149,21 @@ export interface Animation {
   speed: number;
 }
 
+/** A layer drawn with WebGL: a 3D model, or a moving backdrop behind the layer's content. */
+export interface Scene {
+  kind: "model" | "backdrop";
+  /** The .glb file of a model. */
+  assetId?: string;
+  /** How a model is turned at first, in degrees. */
+  yaw?: number;
+  pitch?: number;
+  /** Whether a model keeps turning by itself. */
+  spin?: boolean;
+  preset?: "aurora" | "waves" | "grid" | "orbs";
+  /** A backdrop's two colours, as #RRGGBB. */
+  colors?: [string, string];
+}
+
 export interface ViewportNode {
   id: NodeId;
   type: NodeType;
@@ -181,6 +196,8 @@ export interface ViewportNode {
   overrides?: string[];
   /** The screen a prototype opens on. */
   startScreen?: boolean;
+  /** Frames: what WebGL draws behind the content. */
+  scene?: Scene;
   /** 3D tilt. Children tilt with their parent, as one flat plane. */
   tilt?: Tilt;
 

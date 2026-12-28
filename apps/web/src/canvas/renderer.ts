@@ -1,3 +1,4 @@
+import { sceneStill, scenesReady, setSceneCallback } from "./scenes";
 import {
   layoutText,
   underlineMetrics,
@@ -34,6 +35,10 @@ const imageCache = new Map<string, HTMLImageElement>();
 let onImageLoad: (() => void) | null = null;
 export function setImageLoadCallback(fn: () => void) {
   onImageLoad = fn;
+  setSceneCallback(() => {
+    frameCache.clear();
+    fn();
+  });
 }
 
 function imageFor(doc: ViewportDocument, assetId: string): HTMLImageElement | null {
@@ -233,6 +238,16 @@ function drawNode(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: Node
     }
   } else if (n.type !== "group") {
     drawShape(ctx, n, doc);
+  }
+  if (n.scene) {
+    const still = sceneStill(doc, n);
+    if (still) {
+      ctx.save();
+      shapePath(ctx, n);
+      ctx.clip();
+      ctx.drawImage(still, 0, 0, n.width, n.height);
+      ctx.restore();
+    }
   }
 
   if (n.children.length) {
@@ -536,6 +551,7 @@ export async function renderNodeToPng(doc: ViewportDocument, id: NodeId, measure
   const ctx = canvas.getContext("2d")!;
   const base = new DOMMatrix([scale, 0, 0, scale, -worldRect.x * scale, -worldRect.y * scale]);
   const n = doc.nodes[id]!;
+  await scenesReady(doc, id);
   // Draw with the parent's world transform so nested nodes land in place.
   let parentM: Matrix = [1, 0, 0, 1, 0, 0];
   const chain: ViewportNode[] = [];

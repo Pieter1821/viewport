@@ -155,7 +155,7 @@ export function applyOp(doc: ViewportDocument, op: Op): Op[] {
     case "removeAsset": {
       const before = doc.assets[op.id];
       if (!before) throw new OpError(`Asset ${op.id} does not exist`);
-      const users = Object.values(doc.nodes).filter((n) => n.assetId === op.id);
+      const users = Object.values(doc.nodes).filter((n) => n.assetId === op.id || n.scene?.assetId === op.id);
       if (users.length) throw new OpError(`Asset ${op.id} is still used by ${users.length} node(s)`);
       delete doc.assets[op.id];
       return [{ op: "putAsset", asset: before }];

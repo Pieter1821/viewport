@@ -202,7 +202,8 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       const at = pagePoint(e);
       const slot = e.dataTransfer.files.length === 1 ? slotAt(editor.doc, editor.state.pageId, at) : null;
       const file = e.dataTransfer.files[0]!;
-      if (!slot) addImages(e.dataTransfer.files, at);
+      if (/\.glb$/i.test(file.name)) void editor.insertModel(file, at).catch((err) => setError((err as Error).message));
+      else if (!slot) addImages(e.dataTransfer.files, at);
       else void ("logo" in slot ? editor.setLogo(file, at) : editor.fillSlot(slot.picture, file)).catch((err) => setError((err as Error).message));
     }
   };

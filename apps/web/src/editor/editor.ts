@@ -45,8 +45,10 @@ import {
   type Rect,
   type ViewportDocument,
   type ViewportNode,
+  sampleOps,
+  type Scene,
 } from "@viewport/engine";
-import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readPicture, variantOps } from "./parts";
+import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readModel, readPicture, variantOps } from "./parts";
 import { fetchIcon } from "../icons/iconify";
 
 /** An icon as a document asset. A colour change makes a new one, so undo works. */
@@ -419,7 +421,7 @@ export class Editor {
     if (parentId === this._state.pageId && spec.type === "text" && document.documentElement.dataset.theme !== "light") spec.props.fills = [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }];
     const { id, ops } = buildOps(spec, parentId, at);
     const merge = `insert-${id}`;
-    this.transact(`Add ${item.label.toLowerCase()}`, ops, merge);
+    this.transact(`Add ${item.label.toLowerCase()}`, [...sampleOps(this.doc, spec.props.scene), ...ops], merge);
     this.dressLogo(id, merge);
     this.fitToParent(id, merge);
     if (filling) this.makeRoom(parentId, id, merge);
@@ -681,6 +683,24 @@ export class Editor {
   }
 
   /** Add an image file at a page point, no wider than 600px. */
+  /** Give a frame a WebGL layer, change it, or take it away. */
+  setScene(id: NodeId, scene: Scene | undefined, asset?: Asset, mergeKey?: string) {
+    const put: Op[] = asset ? [{ op: "putAsset", asset }] : sampleOps(this.doc, scene);
+    this.transact(scene ? "3D layer" : "Remove 3D layer", [...put, { op: "update", id, set: { scene } }], mergeKey);
+  }
+
+  /** A .glb file dropped or chosen: it goes into the frame given, or becomes a new layer where dropped. */
+  async insertModel(file: File, p: { x: number; y: number }, into?: NodeId) {
+    const asset = await readModel(file);
+    const scene: Scene = { kind: "model", assetId: asset.id, yaw: 35, pitch: 20, spin: true };
+    if (into) return this.setScene(into, { ...scene, ...this.doc.nodes[into]!.scene, kind: "model", assetId: asset.id }, asset);
+    const parentId = this.containerAt(p);
+    const local = this.toLocal(parentId, p);
+    const node = createNode("frame", { parentId, name: file.name.replace(/\.glb$/i, ""), width: 560, height: 420, x: Math.round(local.x - 280), y: Math.round(local.y - 210), fills: [], scene });
+    this.transact("Add 3D model", [{ op: "putAsset", asset }, { op: "create", node }]);
+    this.set({ selection: [node.id], tool: "move", mode: "design" });
+  }
+
   async insertImage(file: File, p: { x: number; y: number }) {
     const asset = await readPicture(file);
     const scale = Math.min(1, 600 / asset.width);

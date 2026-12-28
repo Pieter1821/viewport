@@ -1,4 +1,5 @@
 import { isSafeIcon } from "./icons";
+import { sceneRuntime } from "./webgl";
 import { colorToCss, colorToHex, lineHeightPx, type Asset, type NodeId, type Paint, type ViewportDocument, type ViewportNode } from "./model";
 import { animationCss, motionKeyframes } from "./motion";
 import { subtreeIds } from "./ops";
@@ -426,6 +427,8 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
   } else if (n.type === "vector") {
     inside = `<svg viewBox="0 0 ${num(n.width)} ${num(n.height)}" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="${esc(n.path ?? "")}"/></svg>`;
   }
+  // Behind everything in the layer, and wired up by the script at the end of the page.
+  if (n.scene) inside += `<canvas class="vp-scene" data-scene="${esc(JSON.stringify(n.scene))}"></canvas>`;
   const kids = item.kids.map((k) => element(page, scope, k));
   if (landmarks) {
     const name = (i: number) => item.kids[i]!.from.nodes[item.kids[i]!.id]!.name;
@@ -453,6 +456,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 [data-v]{display:contents}[data-v]:not([data-v="0"]){display:none}
 .vp-dark{display:none}html.dark .vp-light{display:none}html.dark .vp-dark{display:block}
 [data-click]{cursor:pointer}
+.vp-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
 [data-state]:not([data-state=""]){z-index:60}
 header:has([data-state]:not([data-state=""])),header[data-state]:not([data-state=""]){z-index:60}
 :focus-visible{outline:2px solid #0099ff;outline-offset:2px}
@@ -556,7 +560,13 @@ function renderPage(doc: ViewportDocument, opts: PublishOptions, screens: Viewpo
     .join("\n");
 
   const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'";
-  const scripts = (screens.length > 1 ? PAGES_JS : "") + HTML_JS + THEME_JS;
+  // Only a page that has a WebGL layer carries the code for one, with its models beside it.
+  const scenes = Object.values(doc.nodes).flatMap((n) => (n.scene ? [n.scene] : []));
+  const models = Object.fromEntries(scenes.flatMap((s) => (s.assetId && doc.assets[s.assetId] ? [[s.assetId, doc.assets[s.assetId]!.data.replace(/[^A-Za-z0-9+/=]/g, "")]] : [])));
+  const webgl = scenes.length
+    ? `(()=>{const S=(${sceneRuntime.toString()})(),M=${JSON.stringify(models)};document.querySelectorAll("canvas[data-scene]").forEach(c=>{const s=JSON.parse(c.dataset.scene);S.live(c,s,M[s.assetId]).catch(e=>{c.title=e.message})})})();`
+    : "";
+  const scripts = (screens.length > 1 ? PAGES_JS : "") + HTML_JS + THEME_JS + webgl;
   const html = shell(title, csp, css, screens.length === 1 ? sections[0]! : `<div class="screens">\n${sections.join("\n")}\n</div>`, scripts, doc);
   const about = description(doc, screens);
   const meta = `${about ? `<meta name="description" content="${esc(about)}">\n<meta property="og:description" content="${esc(about)}">\n` : ""}<meta property="og:title" content="${esc(title)}">\n<meta property="og:type" content="website">\n`;

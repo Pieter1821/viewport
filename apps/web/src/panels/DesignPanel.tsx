@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useRef } from "react";
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical } from "lucide-react";
 import {
   flattenTokens,
@@ -21,6 +23,7 @@ import { DEVICES } from "./devices";
 import { copiesOf, copyOf } from "@viewport/engine";
 import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
 import { FLAT, STYLES, type Tilt } from "@viewport/engine";
+import { SAMPLE_MODEL, type Scene } from "@viewport/engine";
 import { componentOf } from "../editor/parts";
 import { ColorField, IconButton, NumberField, Section, Segmented, Select } from "./controls";
 import { WebsiteSections } from "./Website";
@@ -184,6 +187,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
 
       {nodes.every((n) => n.type !== "page") && <AnimateSection editor={editor} nodes={nodes} />}
       {nodes.every((n) => n.type !== "page") && <TiltSection editor={editor} nodes={nodes} />}
+      {single?.type === "frame" && <SceneSection editor={editor} node={single} />}
       {texts.length > 0 && <TextSection editor={editor} nodes={texts} />}
       {shapes.length > 0 && <FillSection editor={editor} nodes={shapes} />}
       {shapes.length > 0 && single && <StrokeSection editor={editor} node={single} />}
@@ -396,6 +400,72 @@ function DevicePicker({ editor, nodes }: { editor: Editor; nodes: ViewportNode[]
         </optgroup>
       ))}
     </select>
+  );
+}
+
+/** WebGL behind a frame: a 3D model of your own, or a moving backdrop. */
+function SceneSection({ editor, node }: { editor: Editor; node: ViewportNode }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState("");
+  const scene = node.scene;
+  const current = scene?.kind === "backdrop" ? scene.preset ?? "aurora" : scene?.kind ?? "";
+  const colors = scene?.colors ?? ["#509DFC", "#B44CFF"];
+  const choose = (key: string) => {
+    setProblem("");
+    if (!key) return editor.setScene(node.id, undefined);
+    if (key === "model") return editor.setScene(node.id, { kind: "model", assetId: SAMPLE_MODEL, yaw: 35, pitch: 25, spin: true });
+    editor.setScene(node.id, { kind: "backdrop", preset: key as Scene["preset"], colors });
+  };
+  const set = (patch: Partial<Scene>, live?: boolean) => {
+    editor.setScene(node.id, { ...scene!, ...patch }, undefined, `scene-${node.id}-${Object.keys(patch)[0]}`);
+    if (!live) editor.store.breakMerge();
+  };
+  return (
+    <Section title="WebGL">
+      <div className="presets" role="radiogroup" aria-label="WebGL">
+        {[["", "None"], ["model", "3D model"], ["aurora", "Aurora"], ["waves", "Waves"], ["grid", "Grid"], ["orbs", "Orbs"]].map(([key, label]) => (
+          <button key={key} role="radio" aria-checked={current === key} className={current === key ? "on" : ""} onClick={() => choose(key!)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {scene?.kind === "backdrop" &&
+        [0, 1].map((i) => (
+          <label key={i} className="icon-colour">
+            {i ? "Second colour" : "First colour"}
+            <input type="color" value={colors[i]} onChange={(e) => set({ colors: (i ? [colors[0], e.target.value] : [e.target.value, colors[1]]) as [string, string] }, true)} onBlur={() => editor.store.breakMerge()} />
+          </label>
+        ))}
+      {scene?.kind === "model" && (
+        <>
+          <button className="text-btn wide" onClick={() => picker.current!.click()}>
+            Choose a .glb file
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            accept=".glb,model/gltf-binary"
+            hidden
+            aria-label="Model file"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) editor.insertModel(file, { x: 0, y: 0 }, node.id).then(() => setProblem(""), (error: Error) => setProblem(error.message));
+            }}
+          />
+          <div className="grid2">
+            <NumberField label="Turn" suffix="°" value={scene.yaw ?? 0} onChange={(v, live) => set({ yaw: v }, live)} />
+            <NumberField label="Tip" suffix="°" value={scene.pitch ?? 15} onChange={(v, live) => set({ pitch: Math.max(-80, Math.min(80, v)) }, live)} />
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={!!scene.spin} onChange={(e) => set({ spin: e.target.checked })} />
+            Keeps turning
+          </label>
+        </>
+      )}
+      {problem && <p className="hint" role="alert">{problem}</p>}
+      {scene && <p className="hint">Preview or publish to see it move. Visitors can drag a model to turn it.</p>}
+    </Section>
   );
 }
 

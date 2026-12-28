@@ -1,4 +1,5 @@
 /** What the editor does with ready-made components: variants, logos and picture placeholders. */
+import { modelAsset } from "@viewport/engine";
 import { buildOps, createNode, hitTestPath, INSERTABLES, newId, restyle, type Asset, type Insertable, type NodeId, type Op, type ViewportDocument, type ViewportNode } from "@viewport/engine";
 
 type Spec = ReturnType<Insertable["spec"]>;
@@ -182,4 +183,16 @@ export async function readPicture(file: File, { trim = false } = {}): Promise<As
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** The largest model that still fits in a client link with a design around it. */
+export const MAX_MODEL_BYTES = 2_500_000;
+
+export async function readModel(file: File): Promise<Asset> {
+  if (file.size > MAX_MODEL_BYTES) throw new Error("That model is over 2.5 MB. Export a lighter one.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== "glTF") throw new Error("Choose a .glb file.");
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return modelAsset(newId("a_"), file.name, btoa(binary));
 }

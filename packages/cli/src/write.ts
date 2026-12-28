@@ -13,6 +13,7 @@ import {
   fitOps,
   hexToColor,
   INSERTABLES,
+  sampleOps,
   restyle,
   STYLES,
   TEMPLATES,
@@ -203,7 +204,7 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     const spec = restyle(item.spec(choices), style);
     spec.props.component = { key: component, variant: choices, style };
     const { id, ops } = buildOps(spec, parent.id, index === undefined ? {} : { index });
-    store.transact("Add component", ops);
+    store.transact("Add component", [...sampleOps(store.doc, spec.props.scene), ...ops]);
     const behaviour = behaviourOps(store.doc, id);
     if (behaviour.length) store.transact("Make it work", behaviour);
     if (parent.type === "frame" && store.doc.nodes[id]!.width > parent.width) {

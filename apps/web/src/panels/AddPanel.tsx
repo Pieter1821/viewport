@@ -1,4 +1,4 @@
-import { SquareDashed, LayoutGrid, Columns3, Columns2, UnfoldVertical, Minus, Heading, Pilcrow, TextQuote, SquarePlay, Star, RectangleHorizontal, Link, BadgeCheck, CircleUser, Shapes, Hexagon, Image as Picture, type LucideIcon } from "lucide-react";
+import { SquareDashed, LayoutGrid, Columns3, Columns2, UnfoldVertical, Minus, Heading, Pilcrow, TextQuote, SquarePlay, Star, RectangleHorizontal, Link, BadgeCheck, CircleUser, Shapes, Hexagon, Image as Picture, Box, Sparkles, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { buildOps, reusables, type ViewportDocument, createDocument, DocumentStore, exportSvg, GROUPS, INSERTABLES, restyle, STYLES, type Group, type Insertable, type TextMeasurer } from "@viewport/engine";
 import { IconSearch } from "./IconSearch";
@@ -24,6 +24,8 @@ const ICONS: Record<string, LucideIcon> = {
   avatar: CircleUser,
   circle: Shapes,
   logo: Hexagon,
+  model: Box,
+  backdrop: Sparkles,
   image: Picture,
 };
 

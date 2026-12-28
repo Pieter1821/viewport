@@ -74,6 +74,18 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
   if (finite(n.width) && n.width < 0) out.push({ path: `${path}.width`, message: "must not be negative" });
   if (finite(n.height) && n.height < 0) out.push({ path: `${path}.height`, message: "must not be negative" });
   if (finite(n.opacity) && (n.opacity < 0 || n.opacity > 1)) out.push({ path: `${path}.opacity`, message: "must be 0 to 1" });
+  if (n.scene !== undefined) {
+    const s = n.scene;
+    const at = `${path}.scene`;
+    if (!s || typeof s !== "object") out.push({ path: at, message: "must be an object" });
+    else {
+      oneOf(s.kind, ["model", "backdrop"], `${at}.kind`, out);
+      if (s.preset !== undefined) oneOf(s.preset, ["aurora", "waves", "grid", "orbs"], `${at}.preset`, out);
+      if (s.assetId !== undefined && !ID.test(String(s.assetId))) out.push({ path: `${at}.assetId`, message: "must name an asset" });
+      for (const k of ["yaw", "pitch"] as const) if (s[k] !== undefined && !finite(s[k])) out.push({ path: `${at}.${k}`, message: "must be a finite number" });
+      if (s.colors !== undefined && !(Array.isArray(s.colors) && s.colors.length === 2 && s.colors.every((c) => /^#[0-9a-fA-F]{6}$/.test(c)))) out.push({ path: `${at}.colors`, message: "must be two hex colours" });
+    }
+  }
   if (!Array.isArray(n.fills)) out.push({ path: `${path}.fills`, message: "must be an array" });
   else n.fills.forEach((p, i) => checkPaint(p, `${path}.fills[${i}]`, out));
   if (!Array.isArray(n.strokes)) out.push({ path: `${path}.strokes`, message: "must be an array" });
@@ -179,7 +191,7 @@ function checkStateChanges(nodes: ViewportDocument["nodes"], n: ViewportNode, ou
 function checkAssets(doc: ViewportDocument, out: ValidationIssue[]) {
   for (const [id, a] of Object.entries(doc.assets ?? {})) {
     const at = `assets.${id}`;
-    if (!a || typeof a.data !== "string" || typeof a.mime !== "string" || !/^image\/[\w.+-]+$/.test(a.mime)) out.push({ path: at, message: "needs a picture type and its data" });
+    if (!a || typeof a.data !== "string" || typeof a.mime !== "string" || !/^(image\/[\w.+-]+|model\/gltf-binary)$/.test(a.mime)) out.push({ path: at, message: "needs a picture or model type and its data" });
     else {
       numbers(a, ["width", "height"], at, out);
       if (a.icon && !(typeof a.icon.body === "string" && finite(a.icon.width) && finite(a.icon.height) && HEX.test(a.icon.color))) out.push({ path: `${at}.icon`, message: "needs a drawing, its size and a hex colour" });
