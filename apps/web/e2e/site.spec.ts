@@ -81,6 +81,12 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
     await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   }
 
+  // Just under a desktop's width the links fold away rather than wrap.
+  await page.setViewportSize({ width: 960, height: 800 });
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  expect(await page.locator(".bar").evaluate((b) => b.getBoundingClientRect().height)).toBeLessThan(70);
+
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 

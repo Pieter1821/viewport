@@ -16,7 +16,7 @@ export const modelAsset = (id: string, name: string, data: string): Asset => ({ 
 
 /** What has to be added to a document before a part that shows the sample model can be. */
 export function sampleOps(doc: Readonly<ViewportDocument>, scene: Scene | undefined): Op[] {
-  return scene?.assetId === SAMPLE_MODEL && !doc.assets[SAMPLE_MODEL] ? [{ op: "putAsset", asset: modelAsset(SAMPLE_MODEL, "knot.glb", sampleModel()) }] : [];
+  return scene?.assetId === SAMPLE_MODEL && !doc.assets[SAMPLE_MODEL] ? [{ op: "putAsset", asset: modelAsset(SAMPLE_MODEL, "gem.glb", sampleModel()) }] : [];
 }
 
 export interface SceneView {
@@ -120,11 +120,11 @@ else{float d=length(p-vec2(0.0,0.12));c+=mix(one,two,clamp((p.y-0.02)*3.5,0.0,1.
 else{for(float i=0.0;i<5.0;i++){vec2 o=vec2(sin(t*0.7+i*1.9)*0.6,cos(t*0.9+i*2.7)*0.34);c+=mix(one,two,i/4.0)*0.05/(0.03+dot(p-o,p-o))*0.55;}}
 colour=vec4(c+(fract(sin(dot(uv,vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0,1);}`;
 
-  const MODEL_VS = `layout(location=0) in vec3 position;layout(location=1) in vec3 normal;layout(location=2) in vec2 uv;
+  const MODEL_VS = `layout(location=0) in vec3 position;layout(location=1) in vec3 normal;layout(location=2) in vec2 uv;layout(location=3) in vec4 tint;out vec4 own;
 uniform mat4 world;uniform mat4 projection;out vec3 n;out vec2 t;out vec3 at;
-void main(){vec4 w=world*vec4(position,1);at=w.xyz;n=mat3(world)*normal;t=uv;gl_Position=projection*w;}`;
-  const MODEL_FS = `in vec3 n;in vec2 t;in vec3 at;uniform vec4 base;uniform float metal;uniform float rough;uniform vec3 glow;uniform sampler2D map;uniform bool mapped;out vec4 colour;
-void main(){vec4 b=base;if(mapped){vec4 s=texture(map,t);b*=vec4(pow(s.rgb,vec3(2.2)),s.a);}
+void main(){vec4 w=world*vec4(position,1);at=w.xyz;n=mat3(world)*normal;t=uv;own=tint;gl_Position=projection*w;}`;
+  const MODEL_FS = `in vec3 n;in vec2 t;in vec3 at;uniform vec4 base;uniform float metal;uniform float rough;uniform vec3 glow;uniform sampler2D map;uniform bool mapped;in vec4 own;out vec4 colour;
+void main(){vec4 b=base*own;if(mapped){vec4 s=texture(map,t);b*=vec4(pow(s.rgb,vec3(2.2)),s.a);}
 if(b.a<0.05)discard;vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;vec3 V=normalize(-at);vec3 R=reflect(-V,N);
 vec3 sky=mix(vec3(0.16,0.14,0.13),vec3(0.75,0.8,0.9),N.y*0.5+0.5);
 vec3 light=sky*0.7;float spec=0.0;float shine=mix(120.0,6.0,rough);
@@ -133,6 +133,7 @@ vec3 K=normalize(vec3(-0.8,0.2,0.3));light+=max(dot(N,K),0.0)*vec3(0.3,0.35,0.5)
 vec3 env=mix(vec3(0.08),vec3(1.0),smoothstep(-0.4,0.9,R.y))+0.6*exp(-abs(R.y-0.25)*14.0);
 vec3 diffuse=b.rgb*light*(1.0-metal);vec3 mirror=mix(vec3(0.04),b.rgb,metal);
 vec3 c=diffuse+mirror*(env*mix(0.9,0.35,rough)*(metal*0.85+0.15)+spec*(1.0-rough*0.7))+glow;
+float edge=pow(1.0-clamp(dot(N,V),0.0,1.0),4.0);c+=(1.0-rough)*(edge*mix(b.rgb,vec3(1.0),0.5)*1.1+vec3(0.35)*smoothstep(0.82,0.98,dot(R,normalize(vec3(-0.4,0.6,0.7)))));
 colour=vec4(pow(c/(c*0.25+1.0)*1.2,vec3(1.0/2.2)),b.a);}`;
 
   /** Set up a canvas for one layer. `data` is the model file in base64. */
@@ -213,6 +214,7 @@ colour=vec4(pow(c/(c*0.25+1.0)*1.2,vec3(1.0/2.2)),b.a);}`;
             low[k] = Math.min(low[k]!, v);
             high[k] = Math.max(high[k]!, v);
           }
+        const tint = primitive.attributes.COLOR_0;
         const vao = gl.createVertexArray()!;
         gl.bindVertexArray(vao);
         const attribute = (location: number, size: number, values: Float32Array) => {
@@ -224,6 +226,7 @@ colour=vec4(pow(c/(c*0.25+1.0)*1.2,vec3(1.0/2.2)),b.a);}`;
         attribute(0, 3, position);
         attribute(1, 3, normal);
         if (primitive.attributes.TEXCOORD_0 !== undefined) attribute(2, 2, read(json, bin, primitive.attributes.TEXCOORD_0, false) as Float32Array);
+        if (tint !== undefined) attribute(3, SIZES[json.accessors[tint].type]!, read(json, bin, tint, false) as Float32Array);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
         draws.push({ vao, count: indices.length, world, material: json.materials?.[primitive.material] || {} });
@@ -267,6 +270,8 @@ colour=vec4(pow(c/(c*0.25+1.0)*1.2,vec3(1.0/2.2)),b.a);}`;
           gl.uniform3fv(u("glow"), d.material.emissiveFactor || [0, 0, 0]);
           gl.uniform1i(u("mapped"), map ? 1 : 0);
           if (map) gl.bindTexture(gl.TEXTURE_2D, map);
+          // Where a shape has no colours of its own, its material's colour is used as it is.
+          gl.vertexAttrib4f(3, 1, 1, 1, 1);
           gl.bindVertexArray(d.vao);
           gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0);
         }
@@ -366,48 +371,18 @@ colour=vec4(pow(c/(c*0.25+1.0)*1.2,vec3(1.0/2.2)),b.a);}`;
   return { create, live, BACKDROPS };
 }
 
-/** A knot in polished metal, made here so that the sample needs no one's licence. */
-export function sampleModel(): string {
-  const around = 180;
-  const across = 20;
-  const position = new Float32Array((around + 1) * (across + 1) * 3);
-  const normal = new Float32Array(position.length);
-  const indices = new Uint16Array(around * across * 6);
-  const curve = (t: number) => {
-    const r = 2 + Math.cos(3 * t);
-    return [r * Math.cos(2 * t), Math.sin(3 * t), r * Math.sin(2 * t)];
-  };
-  const unit = (v: number[]) => {
-    const l = Math.hypot(v[0]!, v[1]!, v[2]!);
-    return v.map((x) => x / l);
-  };
-  const cross = (a: number[], b: number[]) => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
-  for (let i = 0; i <= around; i++) {
-    const t = (i / around) * Math.PI * 2;
-    const p = curve(t);
-    const ahead = curve(t + 0.01);
-    const forward = unit(ahead.map((v, k) => v - p[k]!));
-    const side = unit(cross(forward, ahead.map((v, k) => v + p[k]!)));
-    const up = cross(side, forward);
-    for (let j = 0; j <= across; j++) {
-      const a = (j / across) * Math.PI * 2;
-      const n = [0, 1, 2].map((k) => Math.cos(a) * side[k]! + Math.sin(a) * up[k]!);
-      const at = (i * (across + 1) + j) * 3;
-      for (let k = 0; k < 3; k++) {
-        position[at + k] = p[k]! + n[k]! * 0.5;
-        normal[at + k] = n[k]!;
-      }
-    }
-  }
-  let o = 0;
-  for (let i = 0; i < around; i++)
-    for (let j = 0; j < across; j++) {
-      const a = i * (across + 1) + j;
-      const b = a + across + 1;
-      indices.set([a, b, a + 1, b, b + 1, a + 1], o);
-      o += 6;
-    }
-  const parts = [new Uint8Array(position.buffer), new Uint8Array(normal.buffer), new Uint8Array(indices.buffer)];
+/** Triangles with a colour at each corner, as sRGB from 0 to 1. */
+export interface Mesh {
+  position: number[];
+  normal: number[];
+  color: number[];
+}
+
+/** Meshes written as a .glb file in base64, all in one glossy material. */
+export function toGlb(mesh: Mesh, metal = 0.35, rough = 0.18): string {
+  const count = mesh.position.length / 3;
+  const linear = mesh.color.map((c) => c ** 2.2);
+  const parts = [mesh.position, mesh.normal, linear].map((v) => new Uint8Array(new Float32Array(v).buffer));
   const bin = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let offset = 0;
   const views = parts.map((p) => {
@@ -416,33 +391,68 @@ export function sampleModel(): string {
     offset += p.length;
     return view;
   });
+  const bound = (pick: (...v: number[]) => number) => [0, 1, 2].map((k) => Math.fround(pick(...mesh.position.filter((_, i) => i % 3 === k))));
   const json = {
     asset: { version: "2.0", generator: "Viewport" },
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [{ mesh: 0 }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.09, 0.33, 0.95, 1], metallicFactor: 0.75, roughnessFactor: 0.28 } }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 }, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: metal, roughnessFactor: rough } }],
     buffers: [{ byteLength: bin.length }],
     bufferViews: views,
     accessors: [
-      { bufferView: 0, componentType: 5126, count: position.length / 3, type: "VEC3", min: [-3.5, -1.5, -3.5], max: [3.5, 1.5, 3.5] },
-      { bufferView: 1, componentType: 5126, count: normal.length / 3, type: "VEC3" },
-      { bufferView: 2, componentType: 5123, count: indices.length, type: "SCALAR" },
+      { bufferView: 0, componentType: 5126, count, type: "VEC3", min: bound(Math.min), max: bound(Math.max) },
+      { bufferView: 1, componentType: 5126, count, type: "VEC3" },
+      { bufferView: 2, componentType: 5126, count, type: "VEC3" },
     ],
   };
   let text = JSON.stringify(json);
   while (text.length % 4) text += " ";
   const head = new TextEncoder().encode(text);
-  const pad = (4 - (bin.length % 4)) % 4;
-  const file = new Uint8Array(12 + 8 + head.length + 8 + bin.length + pad);
+  const file = new Uint8Array(12 + 8 + head.length + 8 + bin.length);
   const view = new DataView(file.buffer);
   [0x46546c67, 2, file.length, head.length, 0x4e4f534a].forEach((v, i) => view.setUint32(i * 4, v, true));
   file.set(head, 20);
-  view.setUint32(20 + head.length, bin.length + pad, true);
+  view.setUint32(20 + head.length, bin.length, true);
   view.setUint32(24 + head.length, 0x004e4942, true);
   file.set(bin, 28 + head.length);
   let binary = "";
   for (let i = 0; i < file.length; i += 0x8000) binary += String.fromCharCode(...file.subarray(i, i + 0x8000));
   return btoa(binary);
+}
+
+/** A cut gem, made here so that the sample needs no one's licence. */
+export function sampleModel(): string {
+  const sides = 10;
+  const ring = (radius: number, y: number, turn = 0) => Array.from({ length: sides }, (_, i) => {
+    const a = ((i + turn) / sides) * Math.PI * 2;
+    return [radius * Math.cos(a), y, -radius * Math.sin(a)];
+  });
+  const table = ring(0.62, 0.62);
+  const crown = ring(1, 0.3, 0.5);
+  const girdle = ring(1, 0.16, 0.5);
+  const faces: number[][][] = [];
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    faces.push([[0, 0.62, 0], table[i]!, table[j]!]);
+    faces.push([table[i]!, crown[i]!, table[j]!], [table[j]!, crown[i]!, crown[j]!]);
+    faces.push([crown[i]!, girdle[i]!, crown[j]!], [crown[j]!, girdle[i]!, girdle[j]!]);
+    faces.push([girdle[i]!, [0, -1, 0], girdle[j]!]);
+  }
+  const mesh: Mesh = { position: [], normal: [], color: [] };
+  for (const [a, b, c] of faces as [number[], number[], number[]][]) {
+    const u = b.map((v, k) => v - a[k]!);
+    const v = c.map((w, k) => w - a[k]!);
+    const f = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    const length = Math.hypot(...f);
+    for (const p of [a, b, c]) {
+      // Violet at the top, through blue, to cyan at the point.
+      const t = (p[1]! + 1) / 1.62;
+      mesh.position.push(...p);
+      mesh.normal.push(...f.map((x) => x / length));
+      mesh.color.push(t < 0.5 ? 0.05 : 0.05 + (t - 0.5) * 1.3, t < 0.5 ? 0.8 - t * 0.9 : 0.35, 1);
+    }
+  }
+  return toGlb(mesh, 0.55, 0.12);
 }

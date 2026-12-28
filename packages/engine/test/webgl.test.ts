@@ -15,7 +15,7 @@ describe("WebGL layers", () => {
     expect(bytes.subarray(0, 4).toString()).toBe("glTF");
     expect(bytes.readUInt32LE(8)).toBe(bytes.length);
     const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
-    expect(json.meshes[0].primitives[0].attributes).toEqual({ POSITION: 0, NORMAL: 1 });
+    expect(json.meshes[0].primitives[0].attributes).toEqual({ POSITION: 0, NORMAL: 1, COLOR_0: 2 });
   });
 
   it("publishes the code and the model only for a page that uses them", () => {

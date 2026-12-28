@@ -1,5 +1,6 @@
 /** What moves on the landing page. Without this script every word and picture is still there. */
-import { sampleModel, sceneRuntime, type Scene, type SceneView } from "@viewport/engine";
+import { sceneRuntime, type Scene, type SceneView } from "@viewport/engine";
+import { logoModel } from "./logo3d";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 document.documentElement.classList.add("js");
@@ -166,7 +167,7 @@ const toy = () => {
   // Someone who asked for less motion gets a still, and may ask for it to move.
   let moving = !still;
   let scene: Scene = { kind: "backdrop", preset: "aurora", colors: ["#509dfc", "#b44cff"] };
-  let shape: Scene = { kind: "model", yaw: 35, pitch: 25, spin: true };
+  let shape: Scene = { kind: "model", yaw: -24, pitch: 8, spin: true };
   let back: SceneView | undefined;
   let front: SceneView | undefined;
   const say = (e: unknown) => (note.textContent = (e as Error).message);
@@ -188,7 +189,7 @@ const toy = () => {
   };
 
   void runtime.live(stageBack, scene, undefined, () => moving).then((view) => (back = view), say);
-  void show(sampleModel()).catch(say);
+  void show(logoModel()).catch(say);
 
   for (const chip of chips) chip.addEventListener("click", () => paint({ preset: chip.dataset.preset as Scene["preset"] }));
   for (const input of [one, two]) input.addEventListener("input", () => paint({ colors: [one.value, two.value] }));
