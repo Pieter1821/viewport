@@ -8,7 +8,8 @@
     <meta property="og:title" content="Viewport: design once, fit every screen" />
     <meta property="og:description" content="A free, open-source design tool that publishes real websites. No account." />
     <meta property="og:image" content="https://viewport-design.vercel.app/site/editor.jpg" />
-    <meta name="theme-color" content="#0a4fe0" />
+    <meta name="theme-color" content="#0a0c11" />
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/site/site.css" />
@@ -16,120 +17,125 @@
   </head>
   <body>
     <header class="bar">
-      <a class="logo" href="/"><img src="/brand/symbol-96.png" width="44" height="26" alt="" /><img src="/brand/wordmark-dark-64.png" width="92" height="22" alt="Viewport" /></a>
-      <nav aria-label="Page">
-        <a href="#make">What you can make</a>
-        <a href="#features">Features</a>
+      <a class="logo" href="/"><img src="/brand/symbol-96.png" width="44" height="26" alt="" /><img src="/brand/wordmark-64.png" width="92" height="22" alt="Viewport" /></a>
+      <nav aria-label="Page" id="menu">
+        <a href="#make">Features</a>
+        <a href="#included">Everything included</a>
         <a href="#questions">Questions</a>
         <a href="https://github.com/Pieter1821/viewport">GitHub</a>
       </nav>
-      <a class="button" href="/app/">Start designing</a>
+      <a class="button small" href="/app/">Start designing</a>
+      <button type="button" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
     </header>
 
     <main>
       <section class="hero" aria-labelledby="hero-title">
-        <h1 id="hero-title">Design once.<br />Fits every screen.</h1>
-        <p>Resize this window. It is a real website, published from Viewport.</p>
-        <a class="button big" href="/app/">Start designing</a>
-        <div class="stage">
-          <div class="sizes" role="group" aria-label="Screen size">
-            <button type="button" data-width="390">Phone</button>
-            <button type="button" data-width="834">Tablet</button>
-            <button type="button" data-width="1280">Desktop</button>
-            <output id="size" aria-live="polite">1280 wide</output>
+        <div class="frame">
+          <h1 id="hero-title">Design once. Fits every screen.</h1>
+          <p class="lede">Draw it, bring it to life and publish a real website, all in your browser.</p>
+          <a class="button" href="/app/">Start designing</a>
+          <p class="caption">Free. No account, nothing to install.</p>
+          <div class="stage">
+            <div class="shell">
+              <div class="chrome">
+                <div class="sizes" role="group" aria-label="Screen size">
+                  <button type="button" data-width="390">Phone</button>
+                  <button type="button" data-width="834">Tablet</button>
+                  <button type="button" data-width="1280">Desktop</button>
+                </div>
+                <output id="size" aria-live="polite">1280 wide</output>
+              </div>
+              <div class="screen"><iframe src="/site/demo/index.html" title="A made-up bakery's website, published from Viewport"></iframe></div>
+              <button type="button" class="grip" role="slider" aria-label="Width of the window" aria-valuemin="390" aria-valuemax="1280" aria-valuenow="1280"></button>
+            </div>
           </div>
-          <div class="window">
-            <div class="screen"><iframe src="/site/demo/index.html" title="A made-up bakery's website, published from Viewport"></iframe></div>
-            <button type="button" class="grip" role="slider" aria-label="Width of the window" aria-valuemin="390" aria-valuemax="1280" aria-valuenow="1280"></button>
+          <p class="caption">A real website published from Viewport. Change its size.</p>
+        </div>
+      </section>
+
+      <section class="strip" aria-label="Designed in Viewport">
+        <p>Posters, apps, slides and websites, all designed in Viewport</p>
+        <div class="marquee"><div><img src="/site/art/surf.jpg" width="960" height="600" alt="Surf school website" loading="lazy" /><img src="/site/art/market.jpg" width="600" height="760" alt="Night market poster" loading="lazy" /><img src="/site/art/bank.jpg" width="390" height="760" alt="Banking app screen" loading="lazy" /><img src="/site/art/slide.jpg" width="960" height="540" alt="Annual review slide" loading="lazy" /><img src="/site/art/sun.jpg" width="640" height="640" alt="Summer social post" loading="lazy" /><img src="/site/art/club.jpg" width="760" height="480" alt="Run club banner" loading="lazy" /><img src="/site/art/studio.jpg" width="600" height="760" alt="Open studio poster" loading="lazy" /><img src="/site/art/stats.jpg" width="640" height="420" alt="Visitor dashboard" loading="lazy" /><img src="/site/art/lamp.jpg" width="520" height="640" alt="Lamp product card" loading="lazy" /><img src="/site/art/player.jpg" width="390" height="760" alt="Music player screen" loading="lazy" /></div><div aria-hidden="true"><img src="/site/art/surf.jpg" width="960" height="600" alt="" loading="lazy" /><img src="/site/art/market.jpg" width="600" height="760" alt="" loading="lazy" /><img src="/site/art/bank.jpg" width="390" height="760" alt="" loading="lazy" /><img src="/site/art/slide.jpg" width="960" height="540" alt="" loading="lazy" /><img src="/site/art/sun.jpg" width="640" height="640" alt="" loading="lazy" /><img src="/site/art/club.jpg" width="760" height="480" alt="" loading="lazy" /><img src="/site/art/studio.jpg" width="600" height="760" alt="" loading="lazy" /><img src="/site/art/stats.jpg" width="640" height="420" alt="" loading="lazy" /><img src="/site/art/lamp.jpg" width="520" height="640" alt="" loading="lazy" /><img src="/site/art/player.jpg" width="390" height="760" alt="" loading="lazy" /></div></div>
+      </section>
+
+      <section class="chapter frame" id="make" aria-labelledby="make-title">
+        <h2 id="make-title">Draw. Animate. <em>Publish.</em></h2>
+        <div class="cards">
+          <article class="card rise">
+            <h3>Build with ready parts.</h3>
+            <p>Click a navbar, a pricing table or a footer onto the page, then make it yours.</p>
+            <div class="well"><video src="/site/editor.webm" poster="/site/editor.jpg" width="960" height="540" muted loop playsinline preload="auto" autoplay aria-label="The editor adding ready-made sections to a website"></video></div>
+          </article>
+          <article class="card rise">
+            <h3>Give it depth.</h3>
+            <p>Animations on springs, and 3D tilt for any layer. Move your pointer over the poster.</p>
+            <div class="well tilt"><img src="/site/art/studio.jpg" width="600" height="760" alt="Open studio poster" draggable="false" loading="lazy" /></div>
+          </article>
+          <article class="card wide rise" id="play">
+            <div>
+              <h3>Go on, press things.</h3>
+              <p>Menus, tabs, questions and a dark mode switch work the moment you add them. Each part here was added with one click.</p>
+              <button type="button" class="quiet" id="replay">Play the animations again</button>
+            </div>
+            <div class="well handset"><iframe src="/site/play/index.html" title="A page of working parts made in Viewport" loading="lazy"></iframe></div>
+          </article>
+          <article class="card rise">
+            <h3>Send a link, not a file.</h3>
+            <p>Your client uses the working design in their browser, with no account.</p>
+            <div class="well"><img src="/site/client.jpg" width="960" height="600" alt="A design opened from a client link" loading="lazy" /></div>
+          </article>
+          <article class="card rise">
+            <h3>Hand it to a developer.</h3>
+            <p>Measurements, CSS and tokens, plus a command line and MCP server for AI agents.</p>
+            <div class="well"><img src="/site/dev.jpg" width="1280" height="800" alt="Dev mode showing the CSS of a layer" loading="lazy" /></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="chapter frame" id="included" aria-labelledby="included-title">
+        <h2 id="included-title">Everything included. <em>Nothing to pay.</em></h2>
+        <div class="offer rise">
+          <div class="groups">
+            <div><h3>Draw</h3><ul><li>Ready-made parts in four styles</li><li>Your own reusable components</li><li>Your logo, added once</li><li>Templates and screen sizes</li><li>Auto layout, snapping and guides</li><li>Lucide and other open icons</li><li>Light and dark, custom shortcuts</li></ul></div>
+            <div><h3>Bring to life</h3><ul><li>Hover, pressed and open states</li><li>Tabs, menus and accordions</li><li>Dark mode switch</li><li>Spring animations</li><li>Click-through prototypes</li><li>3D tilt and scroll stories</li></ul></div>
+            <div><h3>Send out</h3><ul><li>Websites with several pages</li><li>Phone and tablet layouts</li><li>Client links and review files</li><li>Slideshows and documents</li><li>PNG and SVG export</li></ul></div>
+            <div><h3>Hand over</h3><ul><li>Dev mode with CSS</li><li>Design tokens</li><li>Command line and MCP server</li><li>Open files that you keep</li><li>Apache 2.0 open source</li></ul></div>
+          </div>
+          <div class="price">
+            <p class="label">Free and open source</p>
+            <p class="figure"><sup>$</sup>0</p>
+            <p>No account, no trial and no paid tier. Your work stays in your browser until you choose to share it.</p>
+            <a class="button" href="/app/">Start designing</a>
           </div>
         </div>
       </section>
 
-      <section class="make" id="make" aria-labelledby="make-title">
-        <h2 id="make-title">Posters, apps, presentations and websites.</h2>
-        <p>Each of these was designed in Viewport. Drag to rearrange.</p>
-        <div class="wall">
-          <figure class="tile" style="--x:-3%;--y:9%;--w:25vw;--d:0.0s"><img src="/site/art/surf.jpg" width="960" height="600" alt="Surf school website" draggable="false" /><figcaption>960 × 600</figcaption></figure>
-          <figure class="tile" style="--x:24%;--y:6%;--w:13vw;--d:0.7s"><img src="/site/art/market.jpg" width="600" height="760" alt="Night market poster" draggable="false" /><figcaption>600 × 760</figcaption></figure>
-          <figure class="tile" style="--x:40%;--y:3%;--w:9vw;--d:1.4s"><img src="/site/art/bank.jpg" width="390" height="760" alt="Banking app screen" draggable="false" /><figcaption>390 × 760</figcaption></figure>
-          <figure class="tile" style="--x:52%;--y:7%;--w:23vw;--d:2.1s"><img src="/site/art/slide.jpg" width="960" height="540" alt="Annual review slide" draggable="false" /><figcaption>960 × 540</figcaption></figure>
-          <figure class="tile" style="--x:79%;--y:10%;--w:15vw;--d:2.8s"><img src="/site/art/studio.jpg" width="600" height="760" alt="Open studio poster" draggable="false" /><figcaption>600 × 760</figcaption></figure>
-          <figure class="tile" style="--x:3%;--y:45%;--w:17vw;--d:3.5s"><img src="/site/art/sun.jpg" width="640" height="640" alt="Summer social post" draggable="false" /><figcaption>640 × 640</figcaption></figure>
-          <figure class="tile" style="--x:22%;--y:62%;--w:10vw;--d:4.2s"><img src="/site/art/player.jpg" width="390" height="760" alt="Music player screen" draggable="false" /><figcaption>390 × 760</figcaption></figure>
-          <figure class="tile" style="--x:34%;--y:77%;--w:22vw;--d:4.9s"><img src="/site/art/club.jpg" width="760" height="480" alt="Run club banner" draggable="false" /><figcaption>760 × 480</figcaption></figure>
-          <figure class="tile" style="--x:60%;--y:76%;--w:19vw;--d:0.6s"><img src="/site/art/stats.jpg" width="640" height="420" alt="Visitor dashboard" draggable="false" /><figcaption>640 × 420</figcaption></figure>
-          <figure class="tile" style="--x:82%;--y:56%;--w:13vw;--d:1.3s"><img src="/site/art/lamp.jpg" width="520" height="640" alt="Lamp product card" draggable="false" /><figcaption>520 × 640</figcaption></figure>
-          <figure class="tile" style="--x:-4%;--y:79%;--w:13vw;--d:2.0s"><img src="/site/art/type.jpg" width="520" height="520" alt="Type specimen" draggable="false" /><figcaption>520 × 520</figcaption></figure>
-          <figure class="tile" style="--x:91%;--y:38%;--w:12vw;--d:2.7s"><img src="/site/art/field.jpg" width="600" height="600" alt="Field notes cover" draggable="false" /><figcaption>600 × 600</figcaption></figure>
-        </div>
+      <section class="chapter faq" id="questions" aria-labelledby="faq-title">
+        <h2 id="faq-title">Good <em>questions.</em></h2>
+        <details><summary>Do I need to know code?</summary><p>No. You place parts and change them on the canvas, then press Publish.</p></details>
+        <details><summary>How does a client see my design?</summary><p>Press Share and send the link. They use it like the finished thing, with buttons, menus and animations working. The link stays until you delete it.</p></details>
+        <details><summary>Where is my work kept?</summary><p>In your browser, on your computer. Save it as a file to keep a copy. A client link stores a copy of that page online until you delete the link. Searching the extra icon libraries sends your search words to Iconify.</p></details>
+        <details><summary>Where does it run?</summary><p>In your browser on computers, tablets and phones, tested in Edge and Chrome's engine. Arranging is most comfortable on a larger screen.</p></details>
       </section>
 
-      <section class="watch" aria-labelledby="watch-title">
-        <h2 id="watch-title">Build pages from ready-made sections.</h2>
-        <p>Navigation, content sections and footers are ready to use and simple to restyle.</p>
-        <video class="rise" src="/site/editor.webm" poster="/site/editor.jpg" width="960" height="540" muted loop playsinline autoplay aria-label="The Viewport editor adding ready-made sections to a website"></video>
-      </section>
-
-      <section class="features" id="features" aria-labelledby="features-title">
-        <h2 id="features-title">Everything you need to ship.</h2>
-        <article class="panel wide green rise">
-          <h3>Publish responsive websites</h3>
-          <p>A page for every screen, with tablet and phone layouts. Host it anywhere.</p>
-          <div class="devices">
-            <img src="/site/agent-site.jpg" width="1280" height="800" loading="lazy" alt="A bakery website made in Viewport" />
-            <img src="/site/agent-phone.jpg" width="390" height="780" loading="lazy" alt="The same website on a phone" />
+      <div class="ending">
+        <section class="close" aria-labelledby="close-title">
+          <h2 id="close-title">Ready to see your idea on <em>every screen?</em></h2>
+          <a class="button" href="/app/">Start designing</a>
+          <p class="caption">Opens in your browser.</p>
+        </section>
+        <footer class="frame">
+          <div class="plate">
+            <a class="logo" href="/"><img src="/brand/symbol-96.png" width="44" height="26" alt="" /><img src="/brand/wordmark-64.png" width="92" height="22" alt="Viewport" /></a>
+            <nav aria-label="Footer">
+              <a href="/app/">Open the editor</a>
+              <a href="https://github.com/Pieter1821/viewport">Code on GitHub</a>
+              <a href="#">Back to top</a>
+            </nav>
+            <p>Viewport is open source under the Apache 2.0 licence.</p>
           </div>
-        </article>
-        <article class="panel purple rise">
-          <h3>3D transforms</h3>
-          <p>Move the pointer across the poster.</p>
-          <div class="tilt"><img src="/site/art/studio.jpg" width="600" height="760" alt="Open studio poster" draggable="false" loading="lazy" /></div>
-        </article>
-        <article class="panel yellow rise">
-          <h3>A complete icon library</h3>
-          <p>All of Lucide built in, with search across other open collections.</p>
-          <img class="shot" src="/site/icons.jpg" width="1280" height="800" loading="lazy" alt="The icon library open beside the canvas" />
-        </article>
-        <article class="panel pink rise">
-          <h3>Interactive prototypes</h3>
-          <p>Link screens and share the result as a single page.</p>
-          <img class="shot" src="/site/prototype.jpg" width="1280" height="800" loading="lazy" alt="Prototype mode" />
-        </article>
-        <article class="panel blue rise">
-          <h3>Developer handover</h3>
-          <p>Measurements, tokens, a command line and an MCP server.</p>
-          <img class="shot" src="/site/dev.jpg" width="1280" height="800" loading="lazy" alt="Dev mode showing the CSS of a layer" />
-        </article>
-      </section>
-
-      <section class="all" aria-labelledby="all-title">
-        <h2 id="all-title">Also included</h2>
-        <ul>
-          <li>Auto layout</li><li>Snapping and guides</li><li>Reusable components</li><li>Your logo everywhere</li><li>Phone and tablet versions</li>
-          <li>Toggles, tabs and accordions</li><li>Dark mode switch</li><li>Animations on springs</li><li>3D scroll stories</li><li>Client review pages</li>
-          <li>Slideshows</li><li>Printable documents</li><li>PNG and SVG export</li><li>Your own shortcuts</li><li>Open source, Apache 2.0</li>
-        </ul>
-      </section>
-
-      <section class="faq" id="questions" aria-labelledby="faq-title">
-        <h2 id="faq-title">Questions</h2>
-        <details><summary>Is Viewport free?</summary><p>Yes. Viewport is open source under the Apache 2.0 licence, and no account is required.</p></details>
-        <details><summary>How does a client see my design?</summary><p>Press Share and send the link. Your client views it in their browser, pins comments and approves, with no account. The link stays until you delete it.</p></details>
-        <details><summary>Where is my work kept?</summary><p>In your browser, on your computer. Save it as a file to keep a copy. When you create a client link, a copy of that page is stored online until you delete the link. Searching the extra icon libraries sends your search words to Iconify.</p></details>
-        <details><summary>Where does it run?</summary><p>The editor runs on a computer, tested in Edge and Chrome's engine. The pages you publish work on phones too.</p></details>
-      </section>
-
-      <section class="close" aria-labelledby="close-title">
-        <h2 id="close-title">Start your next design.</h2>
-        <p>Opens in your browser. Nothing to install.</p>
-        <a class="button big" href="/app/">Start designing</a>
-      </section>
+        </footer>
+      </div>
     </main>
-
-    <footer>
-      <p>Viewport is open source under the Apache 2.0 licence.</p>
-      <a href="https://github.com/Pieter1821/viewport">Read the code on GitHub</a>
-      <a href="#">Back to top</a>
-    </footer>
   </body>
 </html>

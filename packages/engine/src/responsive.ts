@@ -70,6 +70,7 @@ function fit(doc: Doc, n: ViewportNode, avail: number, narrow: boolean): void {
   if (n.type === "text") return fitText(n, avail, narrow);
   if (n.type === "frame" && n.layout) return fitStack(doc, n, avail, narrow);
   if (n.width <= avail) return;
+  if (n.type === "frame" && stacks(doc, n)) return fitStack(doc, n, avail, narrow);
   const k = avail / n.width;
   if (n.type === "frame" || n.type === "group") {
     // Freely placed layers keep their arrangement, scaled down. Pictures stay tall enough to see.
@@ -82,6 +83,23 @@ function fit(doc: Doc, n: ViewportNode, avail: number, narrow: boolean): void {
     n.height = Math.max(1, Math.round(n.height * (n.type === "rectangle" && n.height < 8 ? 1 : k)));
     n.width = avail;
   }
+}
+
+/**
+ * A freely placed frame holding full-width parts one above another is a page of
+ * sections. It is given the stack it looks like, so each part reflows instead of
+ * the whole being shrunk.
+ */
+function stacks(doc: Doc, n: ViewportNode): boolean {
+  const kids = n.children.map((c) => doc.nodes[c]!).filter((c) => c.visible).sort((a, b) => a.y - b.y);
+  if (!kids.some((c) => c.type === "frame" && c.layout && c.width >= n.width * 0.9)) return false;
+  if (kids.some((c, i) => i > 0 && c.y < kids[i - 1]!.y + kids[i - 1]!.height - 1)) return false;
+  const gaps = kids.slice(1).map((c, i) => c.y - kids[i]!.y - kids[i]!.height);
+  const gap = gaps.length ? Math.max(0, Math.round(Math.min(...gaps))) : 0;
+  n.children = [...kids.map((c) => c.id), ...n.children.filter((id) => !kids.some((c) => c.id === id))];
+  n.layout = { direction: "vertical", gap, padding: { top: Math.max(0, kids[0]!.y), right: 0, bottom: 0, left: 0 }, primaryAlign: "start", counterAlign: "center" };
+  n.verticalSizing = "hug";
+  return true;
 }
 
 function scale(doc: Doc, n: ViewportNode, k: number, dy: number) {

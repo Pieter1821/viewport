@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the landing page shows the work, lets it be moved and leads to the editor", async ({ page }) => {
+test("the landing page shows the work, lets it be pressed and leads to the editor", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("response", (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
@@ -9,7 +9,7 @@ test("the landing page shows the work, lets it be moved and leads to the editor"
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once\.\s*Fits every screen\./);
 
   // The window narrows to a phone, where the site inside folds its menu into a button.
-  const site = page.frameLocator("iframe");
+  const site = page.frameLocator(".screen iframe");
   await expect(site.getByRole("link", { name: "Visiting us" }).first()).toBeVisible();
   await page.getByRole("button", { name: "Phone" }).click();
   await expect(page.locator("#size")).toHaveText("390 wide");
@@ -30,26 +30,28 @@ test("the landing page shows the work, lets it be moved and leads to the editor"
   await grip.press("ArrowLeft");
   expect(await width()).toBeLessThan(before);
 
-  // The artwork can be picked up and moved.
-  const tile = page.locator(".tile").first();
-  await tile.evaluate((t) => t.scrollIntoView({ block: "center", behavior: "instant" }));
-  const from = (await tile.boundingBox())!;
-  await page.mouse.move(from.x + from.width - 30, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width + 170, from.y + from.height / 2 + 40, { steps: 5 });
-  await page.mouse.up();
-  expect((await tile.boundingBox())!.x).toBeGreaterThan(from.x + 150);
+  // The working parts work: the page turns dark.
+  const parts = page.frameLocator(".handset iframe");
+  await page.locator(".handset").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+  await parts.getByRole("button", { name: "Dark mode" }).click();
+  await expect(parts.locator("html")).toHaveClass(/dark/);
 
   // Every picture arrives, and none is squeezed out of shape.
+  // The strip of work repeats itself and keeps moving, so its pictures are only checked for arriving.
   for (const image of await page.locator("img").all()) {
-    await image.evaluate((i) => i.scrollIntoView({ block: "center" }));
+    await image.evaluate((i) => i.scrollIntoView({ block: "center", behavior: "instant" }));
     await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   }
-  const phone = page.getByRole("img", { name: "The same website on a phone" });
-  expect(await phone.evaluate((i: HTMLImageElement) => Math.abs(i.clientWidth / i.clientHeight - i.naturalWidth / i.naturalHeight))).toBeLessThan(0.02);
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  // On a phone the links are behind a menu button.
+  const links = page.getByRole("navigation", { name: "Page" });
+  await expect(links).toBeHidden();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await links.getByRole("link", { name: "Questions" }).click();
+  await expect(links).toBeHidden();
 
   await page.getByRole("link", { name: "Start designing" }).first().click();
   await expect(page).toHaveURL(/\/app\/$/);

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
-import { buildReviewPage, parseEntry, type Comment, type Decision } from "@viewport/engine";
+import { buildReviewPage } from "@viewport/engine";
 import { readDocumentFile, writeFileAtomic } from "./files";
 
 /**
@@ -10,8 +10,21 @@ import { readDocumentFile, writeFileAtomic } from "./files";
  * next to the document; nothing leaves this machine.
  */
 
-export { parseEntry };
-
+export interface Comment {
+  type: "comment";
+  frame: string;
+  x: number;
+  y: number;
+  author: string;
+  text: string;
+  at: string;
+}
+export interface Decision {
+  type: "decision";
+  approved: boolean;
+  author: string;
+  at: string;
+}
 export interface Review {
   token: string;
   comments: Comment[];
@@ -27,6 +40,26 @@ export function loadReview(documentPath: string): Review {
   const path = reviewPath(documentPath);
   if (!existsSync(path)) return { token: randomBytes(18).toString("base64url"), comments: [], decision: null };
   return JSON.parse(readFileSync(path, "utf8")) as Review;
+}
+
+/** Accept only the known fields, with sane sizes. Returns null for anything else. */
+export function parseEntry(body: unknown): Comment | Decision | null {
+  const b = body as Record<string, unknown> | null;
+  if (!b || typeof b !== "object") return null;
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const unit = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? v : null);
+  const author = text(b.author, 80);
+  if (!author) return null;
+  const at = new Date().toISOString();
+  if (b.type === "decision" && typeof b.approved === "boolean") return { type: "decision", approved: b.approved, author, at };
+  if (b.type === "comment") {
+    const frame = text(b.frame, 80);
+    const comment = text(b.text, 2000);
+    const x = unit(b.x);
+    const y = unit(b.y);
+    if (frame && comment && x !== null && y !== null) return { type: "comment", frame, x, y, author, text: comment, at };
+  }
+  return null;
 }
 
 function readBody(req: IncomingMessage): Promise<string | null> {

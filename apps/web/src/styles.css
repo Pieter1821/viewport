@@ -937,8 +937,16 @@ button:active:not(:disabled) {
     display: none;
   }
 }
-/* Phones: the design and the publish actions; editing panels need a wider screen. */
+/* Phones: the canvas fills the screen, and the side panels slide over it from the top bar. */
+.topbar .phone-only, .scrim { display: none; }
 @media (max-width: 700px) {
+  .topbar .phone-only { display: inline-flex; }
+  .topbar .desk-only, .topbar .save-state:not(.unsaved) { display: none; }
+  .topbar { gap: 4px; padding-inline: 8px; }
+  .scrim { display: block; grid-area: center; z-index: 55; border: 0; background: rgba(0, 0, 0, 0.55); }
+  .app.show-left .left, .app.show-right .right { display: flex; grid-area: center; z-index: 60; width: min(320px, 88%); min-height: 0; overflow: auto; }
+  .app.show-left .left { justify-self: start; }
+  .app.show-right .right { justify-self: end; flex-direction: column; }
   .app {
     grid-template-columns: 1fr;
     grid-template-areas: "top" "center" "status";
@@ -1211,11 +1219,6 @@ button:active:not(:disabled) {
   from {
     opacity: 0;
     transform: translateY(16px) scale(0.98);
-  }
-}
-@media (max-width: 700px) {
-  .add-panel {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

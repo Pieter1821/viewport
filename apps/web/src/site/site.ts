@@ -16,46 +16,21 @@ const seen = new IntersectionObserver(
 );
 for (const el of all(".rise")) seen.observe(el);
 
-// The artwork on the first screen can be picked up and moved, as on the canvas.
-let highest = 1;
-for (const tile of all<HTMLElement>(".tile")) {
-  let dx = 0;
-  let dy = 0;
-  tile.addEventListener("pointerdown", (down) => {
-    const x = down.clientX - dx;
-    const y = down.clientY - dy;
-    tile.setPointerCapture(down.pointerId);
-    tile.classList.add("held");
-    tile.style.zIndex = String(++highest);
-    const move = (e: PointerEvent) => {
-      dx = e.clientX - x;
-      dy = e.clientY - y;
-      tile.style.translate = `${dx}px ${dy}px`;
-    };
-    const drop = () => {
-      tile.classList.remove("held");
-      tile.removeEventListener("pointermove", move);
-      tile.removeEventListener("pointerup", drop);
-      tile.removeEventListener("pointercancel", drop);
-    };
-    tile.addEventListener("pointermove", move);
-    tile.addEventListener("pointerup", drop);
-    tile.addEventListener("pointercancel", drop);
-  });
-}
-
 // The window: the page inside is laid out at the width chosen, then shrunk to fit if it must.
 const frame = document.querySelector<HTMLIFrameElement>(".screen iframe")!;
 const pane = document.querySelector<HTMLElement>(".screen")!;
 const grip = document.querySelector<HTMLButtonElement>(".grip")!;
 const stage = document.querySelector<HTMLElement>(".stage")!;
+const shell = document.querySelector<HTMLElement>(".shell")!;
 const readout = document.querySelector<HTMLOutputElement>("#size")!;
 const presets = all<HTMLButtonElement>(".sizes button");
 const [NARROW, WIDE] = [390, 1280];
 let width = WIDE;
 function size(next: number) {
   width = Math.round(Math.min(WIDE, Math.max(NARROW, next)));
-  const scale = Math.min(1, stage.clientWidth / width);
+  // The frame around the window takes a little of the room.
+  const edge = parseFloat(getComputedStyle(shell).paddingLeft) * 2;
+  const scale = Math.min(1, (stage.clientWidth - edge) / width);
   const height = pane.clientHeight;
   pane.style.width = `${width * scale}px`;
   frame.style.width = `${width}px`;
@@ -97,6 +72,33 @@ tilt.addEventListener("pointermove", (e) => {
   tilt.style.setProperty("--ry", `${((e.clientX - box.left) / box.width - 0.5) * 50}deg`);
   tilt.style.setProperty("--rx", `${(0.5 - (e.clientY - box.top) / box.height) * 36}deg`);
 });
+
+// The menu on a phone.
+const burger = document.querySelector<HTMLButtonElement>(".burger")!;
+const menu = document.querySelector<HTMLElement>("#menu")!;
+const openMenu = (open: boolean) => {
+  menu.classList.toggle("open", open);
+  burger.setAttribute("aria-expanded", String(open));
+};
+burger.addEventListener("click", () => openMenu(!menu.classList.contains("open")));
+menu.addEventListener("click", (e) => (e.target as HTMLElement).closest("a") && openMenu(false));
+addEventListener("keydown", (e) => e.key === "Escape" && openMenu(false));
+
+// The working parts start over, so their entrances can be seen again.
+const parts = document.querySelector<HTMLIFrameElement>(".handset iframe")!;
+document.querySelector("#replay")!.addEventListener("click", () => (parts.src = parts.getAttribute("src")!));
+
+// The recording opens on the editor's loading screen, so it starts, and starts again, after it.
+const clip = document.querySelector<HTMLVideoElement>(".well video")!;
+const START = 1.5;
+const rewind = () => {
+  clip.currentTime = START;
+  if (!still) void clip.play().catch(() => {});
+};
+clip.loop = false;
+clip.addEventListener("ended", rewind);
+if (clip.readyState > 0) rewind();
+else clip.addEventListener("loadedmetadata", rewind, { once: true });
 
 // Someone who has turned animation off gets the still pictures.
 if (still) {

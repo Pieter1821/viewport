@@ -34,7 +34,7 @@ export function ShareDialog({ doc, pageId, onClose }: { doc: Readonly<ViewportDo
           Close
         </button>
         <h2>Share with a client</h2>
-        <p>A copy of this page is uploaded. Anyone with the link can view it, comment and approve, with no account. It stays online until you delete it.</p>
+        <p>Your client sees the design working: clicks, animations, menus and phone layouts, with no account. A copy of this page is uploaded and stays online until you delete the link.</p>
         <button className="primary-btn" disabled={busy} onClick={() => run(async () => copy(await createLink(doc, pageId)))}>
           Create link
         </button>

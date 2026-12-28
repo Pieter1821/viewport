@@ -105,6 +105,22 @@ it("keeps the button beside the menu when a folded bar is made wider", () => {
   expect(part("Menu icon").x - (button.x + button.width)).toBeLessThan(40);
 });
 
+it("reflows a plain page of stacked parts on a phone instead of shrinking it", () => {
+  const doc = buildTemplate("blank");
+  const bar = box("Navbar", { width: 1280, height: 80, stack: "horizontal", primary: "space-between", pad: 40 }, [
+    box("Brand", { width: 140, height: 30 }, []),
+    box("Links", { width: 900, height: 30, stack: "horizontal" }, []),
+  ]);
+  const screen = createNode("frame", { parentId: doc.pageIds[0]!, width: 1280, height: 800 });
+  applyOps(doc, [{ op: "create", node: screen }]);
+  applyOps(doc, buildOps(bar, screen.id, { x: 0, y: 0 }).ops);
+  const links = Object.values(doc.nodes).find((n) => n.name === "Links")!;
+  applyOps(doc, [{ op: "create", node: createNode("text", { parentId: links.id, characters: "Home", width: 80 }) }]);
+  const phone = adapted(doc, screen.id, 390);
+  expect(Object.values(phone.nodes).some((n) => n.name === "Menu icon")).toBe(true);
+  expect(phone.nodes[links.id]!.visible).toBe(false);
+});
+
 it("keeps a stacked header to the left on a phone when it was not centred", () => {
   const doc = buildTemplate("blank");
   const bar = box("Bar", { width: 1280, height: 120, stack: "horizontal", primary: "space-between", counter: "center", pad: 40 }, [

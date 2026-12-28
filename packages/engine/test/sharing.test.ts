@@ -20,7 +20,17 @@ describe("client links", () => {
     expect(Object.keys(forSharing(doc).nodes).length).toBeGreaterThan(1);
   });
 
-  it("makes a link, takes comments, and lets only its maker change or delete it", async () => {
+  it("keeps what a click reveals, so menus and answers still open", () => {
+    const doc = sample();
+    const page = doc.pageIds[0]!;
+    const frame = createNode("frame", { parentId: page, width: 200, height: 100 });
+    const answer = createNode("text", { parentId: frame.id, characters: "Yes, on Sundays", visible: false });
+    applyOps(doc, [{ op: "create", node: frame }, { op: "create", node: answer }]);
+    doc.nodes[frame.id]!.states = [{ name: "Open", changes: { [answer.id]: { visible: true } } }];
+    expect(forSharing(doc).nodes[answer.id]?.characters).toBe("Yes, on Sundays");
+  });
+
+  it("makes a link and lets only its maker change or delete it", async () => {
     const handle = shareHandler(memoryStore());
     const made = await call(handle, "", "POST", serializeDocument(sample()));
     expect(made.status).toBe(201);
@@ -29,12 +39,6 @@ describe("client links", () => {
     const read = (await (await call(handle, `?id=${id}`)).json()) as Record<string, unknown>;
     expect(Object.keys(read)).toEqual(["document"]);
 
-    await call(handle, `?id=${id}&feedback`, "POST", { type: "comment", frame: "f", x: 0.5, y: 0.5, author: "Ann", text: "Bigger logo" });
-    await call(handle, `?id=${id}&feedback`, "POST", { type: "decision", approved: true, author: "Ann" });
-    const feedback = (await (await call(handle, `?id=${id}&feedback`)).json()) as { comments: { text: string }[]; decision: { approved: boolean } };
-    expect(feedback.comments.map((c) => c.text)).toEqual(["Bigger logo"]);
-    expect(feedback.decision.approved).toBe(true);
-
     const wrong = { ...json, Authorization: "Bearer nope" };
     expect((await call(handle, `?id=${id}`, "DELETE", undefined, wrong)).status).toBe(403);
     expect((await call(handle, `?id=${id}`, "PUT", serializeDocument(sample()), wrong)).status).toBe(403);
@@ -42,7 +46,6 @@ describe("client links", () => {
     expect((await call(handle, `?id=${id}`, "PUT", serializeDocument(sample()), mine)).status).toBe(200);
     expect((await call(handle, `?id=${id}`, "DELETE", undefined, mine)).status).toBe(200);
     expect((await call(handle, `?id=${id}`)).status).toBe(404);
-    expect((await call(handle, `?id=${id}&feedback`)).status).toBe(404);
   });
 
   it("stores designs and nothing else", async () => {
