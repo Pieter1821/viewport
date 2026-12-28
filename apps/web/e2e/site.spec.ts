@@ -37,6 +37,16 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await parts.getByRole("button", { name: "Dark mode" }).click();
   await expect(parts.locator("html")).toHaveClass(/dark/);
 
+  // With less motion asked for, the parts hold still until the animations are asked for.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const moving = () => parts.locator(".anim").first().evaluate((e) => getComputedStyle(e).animationName);
+  expect(await moving()).toBe("none");
+  await page.getByRole("button", { name: "Play the animations" }).click();
+  await expect.poll(moving).not.toBe("none");
+  // The phone is scaled to fit, never squeezed: its words keep their places.
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await parts.locator("html").evaluate((h) => h.clientWidth)).toBe(430);
+
   // Every picture arrives, and none is squeezed out of shape.
   // The strip of work repeats itself and keeps moving, so its pictures are only checked for arriving.
   for (const image of await page.locator("img").all()) {
