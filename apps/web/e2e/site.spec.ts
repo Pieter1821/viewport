@@ -10,10 +10,11 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
 
   // The window narrows to a phone, where the site inside folds its menu into a button.
   const site = page.frameLocator(".screen iframe");
-  await expect(site.getByRole("link", { name: "Visiting us" }).first()).toBeVisible();
+  await expect(site.getByRole("link", { name: "Harvest" }).first()).toBeVisible();
+  await expect.poll(() => site.locator("img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Phone" }).click();
   await expect(page.locator("#size")).toHaveText("390 wide");
-  await expect(site.locator("header").getByRole("link", { name: "Visiting us" }).first()).toBeHidden();
+  await expect(site.locator("header").getByRole("link", { name: "Harvest" }).first()).toBeHidden();
   const width = () => page.locator(".screen").evaluate((s) => s.clientWidth);
   expect(await width()).toBe(390);
 

@@ -36,6 +36,10 @@ test("a client's link runs the design: states, pages, devices, and nothing to fi
   await expect(site.locator("header nav").last()).toBeVisible();
   await client.screenshot({ path: info.outputPath("client.png") });
 
+  // On a phone every page tab is in sight.
+  await client.setViewportSize({ width: 360, height: 780 });
+  expect(await client.locator("header nav").evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+
   // Publishing again keeps the address.
   await page.getByRole("dialog", { name: "Publish" }).getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Publish" }).click();

@@ -14,7 +14,7 @@ export const wrapped = (name: string, characters: string, size: number, color: s
 export const link = (label: string, color = MUTED) => text(label, label, 16, color, 500);
 export const row = (name: string, gap: number, kids: Spec[]) => box(name, { stack: "horizontal", gap, counter: "center" }, kids);
 export const column = (name: string, gap: number, kids: Spec[]) => box(name, { stack: "vertical", gap }, kids);
-export const brand = (color: string) => row("Brand", 10, [box("Logo", { width: 28, height: 28, radius: CONTROL, fill: BLUE }), text("Name", "Your brand", 20, color, 700)]);
+export const brand = (color: string) => row("Brand", 10, [box("Logo", { width: 28, height: 28 }, [glyph("Image", 28, FAINT, 0, 0)]), text("Name", "Your brand", 20, color, 700)]);
 /** An empty picture: a soft field with a small photo mark in the middle, ready for a file to be dropped on it. */
 export const picture = (width: number, height: number, name = "Picture goes here", radius = PANEL) => {
   const mark = Math.max(20, Math.min(56, Math.round(Math.min(width, height) * 0.22)));
