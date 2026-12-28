@@ -31,4 +31,5 @@ export * from "./ungroup";
 export * from "./query";
 export * from "./designmd";
 export * from "./sample";
+export * from "./webgl";
 export * from "./sharing";

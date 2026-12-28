@@ -13,7 +13,7 @@ export interface Clip {
 export function copyLayers(doc: Readonly<ViewportDocument>, ids: NodeId[]): Clip {
   const all = ids.flatMap((id) => subtreeIds(doc as ViewportDocument, id));
   const nodes = Object.fromEntries(all.map((id) => [id, structuredClone(doc.nodes[id]!)]));
-  const used = new Set(all.map((id) => nodes[id]!.assetId));
+  const used = new Set(all.flatMap((id) => [nodes[id]!.assetId, nodes[id]!.scene?.assetId]));
   return { roots: [...ids], nodes, assets: Object.values(doc.assets).filter((a) => used.has(a.id)) };
 }
 

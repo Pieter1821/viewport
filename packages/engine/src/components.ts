@@ -1,4 +1,6 @@
 import * as p from "./parts";
+import type { Scene } from "./model";
+import { SAMPLE_MODEL } from "./webgl";
 import { ACCENT as BLUE, BONE as SOFT, box, card, circle, CONTROL, INK, LINE, MUTED, PALE, PANEL, text, TINT, WHITE, type Spec } from "./spec";
 
 /**
@@ -34,6 +36,8 @@ interface Extra {
   place?: "top" | "bottom" | "left";
 }
 
+const withScene = (spec: Spec, scene: Scene): Spec => ((spec.props.scene = scene), spec);
+
 function part(group: Group, key: string, label: string, make: (v: Variant) => Spec, extra: Extra = {}): Insertable {
   const properties = Object.entries(extra.props ?? {}).map(([name, values]) => ({ name, values }));
   const defaults = Object.fromEntries(properties.map((q) => [q.name, q.values[0]!]));
@@ -62,6 +66,8 @@ const basics = [
   }, { props: { Columns: ["3", "2", "4"], Rows: ["2", "1", "3"] } }),
   part("Basics", "flex", "Flex layout", (v) => box("Flex layout", { stack: v.Direction === "Column" ? "vertical" : "horizontal", gap: 16, pad: 16, radius: PANEL, line: LINE }, [slot(200, 120, "Item 1"), slot(200, 120, "Item 2"), slot(200, 120, "Item 3")]), { props: { Direction: ["Row", "Column"] } }),
   part("Basics", "columns", "Columns", (v) => columns(Number(v.Count)), { props: { Count: ["2", "3", "4"] } }),
+  part("Basics", "model", "3D model", () => withScene(box("3D model", { width: 560, height: 420 }), { kind: "model", assetId: SAMPLE_MODEL, yaw: 35, pitch: 25, spin: true })),
+  part("Basics", "backdrop", "3D backdrop", () => withScene(box("Backdrop section", { width: 1440, height: 560, stack: "vertical", gap: 16, pad: 64, fill: "#0B0D12", align: "center" }, [text("Title", "Something in motion", 56, WHITE, 700), text("Line", "Say what you do while the background moves.", 20, "#C9CFDB")]), { kind: "backdrop", preset: "aurora", colors: ["#509DFC", "#B44CFF"] }), { section: true }),
   part("Basics", "spacer", "Spacer", (v) => box("Spacer", { width: 320, height: Number(v.Height) }), { props: { Height: ["48", "16", "24", "96"] } }),
   part("Basics", "divider", "Divider", (v) => box("Divider", { width: 640, height: v.Weight === "Thick" ? 4 : 1, fill: LINE }), { props: { Weight: ["Thin", "Thick"] } }),
   part("Basics", "heading", "Heading", (v) => text("Heading", "Your heading", v.Level === "Page" ? 64 : v.Level === "Small" ? 24 : 48, INK, 700), { props: { Level: ["Section", "Page", "Small"] } }),
