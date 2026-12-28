@@ -16,13 +16,14 @@ A free, open-source design tool that runs in your browser and keeps your work on
 - Animate any layer with one tap: rise, drop, pop, float, wiggle and more, on springs from [Motion](https://motion.dev).
 - Link screens in Prototype mode, play them, and send the result as one web page.
 - Tilt and turn any layer in 3D with adjustable perspective.
+- Add WebGL: your own `.glb` models that visitors drag to turn, and moving backgrounds in your colours.
 - Line things up with snapping and alignment guides. Hold Ctrl to place freely.
 - Ungroup without losing how it looks, and underline text in solid, dotted or dashed.
 - Work in dark or light, and change any keyboard shortcut.
 - Press Publish and send your client one link to the working design.
 - Publish a website, a slideshow, a printable document, a picture or a 3D scroll story.
 - Hand off to developers with inspect, CSS, design tokens and an MCP server.
-- Let Claude Code or Codex design, preview, check and publish a site (see below).
+- Let Claude, Codex, VS Code, Grok Build or Grok Bot design, preview, check and publish a site (see below).
 
 ## Try it
 
@@ -92,15 +93,25 @@ Browser tests use Microsoft Edge locally and Chromium in CI. If a dev server is 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache-2.0](LICENSE).
 
-## Designing with Claude Code or Codex
+## Designing with an AI tool
 
 ```sh
 pnpm install && pnpm build
 node packages/cli/dist/viewport.js agent init path/to/your-site
-cd path/to/your-site   # then run claude or codex and describe the website
+cd path/to/your-site   # then run claude, codex or grok, or open VS Code, and describe the website
 ```
 
-`agent init` writes the agent instructions and the MCP setup for both tools, and keeps any file that is
-already there. The paths it writes are for your computer. Agents can only change files inside that
+`agent init` writes the agent instructions and the MCP setup for Claude, Codex, VS Code and Grok Build,
+and keeps any file that is already there. The paths it writes are for your computer. Agents can only change files inside that
 folder, and publishing never replaces a page Viewport did not make.
 Publishing writes semantic HTML and CSS, one file per page. Forms in it do not send anything.
+
+Assistants that run in the cloud, such as Grok Bot, need a web address:
+
+```sh
+node packages/cli/dist/viewport.js mcp --dir path/to/your-site --write --http
+cloudflared tunnel --url http://localhost:7717
+```
+
+The server listens on your computer only, at a secret path that changes every start. Once you put it
+online, anyone with the full address can change the designs in that folder until you stop it.

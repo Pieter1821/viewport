@@ -33,7 +33,7 @@ em { font-style: normal; color: var(--light); }
 .button.small:hover { background: var(--raised); }
 
 /* A narrow bar that floats. */
-.bar { position: fixed; z-index: 100; top: 16px; left: 50%; translate: -50% 0; width: min(800px, calc(100% - 24px)); display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #090b0e; border: 1px solid #1d2738; border-radius: 16px; }
+.bar { position: fixed; z-index: 100; top: 16px; left: 50%; translate: -50% 0; width: min(940px, calc(100% - 24px)); display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #090b0e; border: 1px solid #1d2738; border-radius: 16px; }
 .logo { display: flex; align-items: center; gap: 8px; }
 .bar .logo { margin-right: auto; }
 .bar nav { display: flex; gap: 22px; margin-right: auto; font-size: 15px; }
@@ -74,6 +74,32 @@ em { font-style: normal; color: var(--light); }
 .handset { height: 640px; margin: 0; padding: 32px 32px 0; }
 .handset { overflow: hidden; }
 .handset iframe { display: block; width: 100%; height: 100%; transform-origin: top left; border: 0; border-radius: 24px 24px 0 0; background: #fff; box-shadow: 0 0 0 6px #05070b, 0 18px 40px rgb(0 0 0 / 0.5); }
+
+/* A thing to play with. */
+.toy { background: rgb(238 241 234 / 0.05); border: 1px solid var(--edge); border-radius: 18px; padding: 12px; }
+.toy-stage { position: relative; height: clamp(360px, 46vw, 560px); overflow: hidden; border-radius: 10px; background: #0b0d12; }
+.toy-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.toy-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 4px 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.quiet[aria-pressed="true"], .quiet[aria-selected="true"] { background: var(--blue); border-color: var(--bevel); color: var(--canvas); }
+.swatch { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.swatch input { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.own { position: relative; font-size: 14px; }
+.own input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.own:focus-within { outline: 2px solid var(--bevel); outline-offset: 3px; }
+#surprise { border: 0; font: 500 14px/1 inherit; font-family: inherit; cursor: pointer; }
+.toy-note { padding: 10px 4px 4px; font-size: 15px; }
+
+/* Settings for an AI tool, ready to copy. */
+.connect { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); max-width: 860px; margin: 0 auto; padding: 32px; background: rgb(238 241 234 / 0.05); border: 1px solid var(--edge); border-radius: 18px; }
+.tool { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.tool[hidden] { display: none; }
+.tool h3 { font-size: 22px; }
+.connect code { font: 13px/1.6 ui-monospace, Consolas, monospace; color: var(--ink); }
+.connect p code { overflow-wrap: anywhere; }
+.snippet { position: relative; background: #05070b; border: 1px solid var(--edge); border-radius: 10px; }
+.snippet pre { overflow-x: auto; padding: 16px 90px 16px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.copy { position: absolute; top: 8px; right: 8px; background: #090b0e; }
 
 /* The showcase: a row that is swiped, or turned with the arrows. */
 .showcase { padding: 96px 0 0; }
@@ -148,6 +174,8 @@ details p { padding-bottom: 20px; max-width: 68ch; }
   .bar { padding: 10px 12px; gap: 10px; }
   .bar .logo img:last-child { display: none; }
   .groups { grid-template-columns: 1fr; }
+  .connect { padding: 16px; }
+  .snippet pre { padding: 48px 12px 12px; }
   .grip { display: none; }
   .screen { height: 460px; }
   .chrome output { display: none; }
