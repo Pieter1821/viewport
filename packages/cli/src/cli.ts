@@ -21,7 +21,7 @@ import {
 } from "@viewport/engine";
 import { DocumentSource, readDocumentFile, saveDocumentFile, writeFileAtomic } from "./files";
 import { initAgentProject } from "./agent";
-import { runMcp } from "./mcp";
+import { runMcp, runMcpHttp } from "./mcp";
 import { renderNodePng } from "./render";
 import { createShareServer, reviewPath } from "./share";
 import { VERSION } from "./version";
@@ -42,6 +42,8 @@ Usage:
   viewport tokens export <file> [--format css|dtcg] [-o <out>]
   viewport design-md generate <file> [-o <out>]
   viewport mcp [--doc <file>]... [--dir <folder>]   MCP server over stdio (read-only)
+      --write        Let it change the files in --dir
+      --http         Serve it at a secret local address instead (--port, default 7717)
 
 Options:
   --json        Machine-readable output
@@ -103,6 +105,7 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" },
       write: { type: "boolean" },
+      http: { type: "boolean" },
       showcase: { type: "boolean" },
     },
   });
@@ -251,7 +254,15 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       case "mcp": {
         if (!values.doc?.length && !values.dir) throw new CliError("viewport mcp needs --doc <file> or --dir <folder>.", 2);
         if (values.write && !values.dir) throw new CliError("--write needs --dir <folder>: agents only change files in that folder.", 2);
-        runMcp(new DocumentSource({ files: values.doc, dir: values.dir }), values.write ? values.dir : undefined);
+        const source = new DocumentSource({ files: values.doc, dir: values.dir });
+        const writeDir = values.write ? values.dir : undefined;
+        if (values.http) {
+          const port = values.port === undefined ? 7717 : Number(values.port);
+          if (!Number.isInteger(port) || port < 0 || port > 65535) throw new CliError("--port must be a number from 0 to 65535.", 2);
+          const { url } = await runMcpHttp(source, writeDir, port);
+          io.out(`${url}\n`);
+          io.err(`Anyone with this address can ${writeDir ? "read and change" : "read"} the designs while this runs. Keep it private.`);
+        } else runMcp(source, writeDir);
         return -1; // keep running
       }
       default:

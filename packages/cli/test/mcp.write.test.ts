@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { Client } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 /** An agent's whole job over the real connection: set up, design, look, check, publish. */
@@ -36,7 +36,7 @@ afterAll(async () => {
 });
 
 test("setup writes instructions for both agents and keeps existing files", () => {
-  for (const f of ["AGENTS.md", "CLAUDE.md", ".mcp.json", ".codex/config.toml", ".claude/skills/viewport-website/SKILL.md"]) expect(existsSync(join(dir, f)), f).toBe(true);
+  for (const f of ["AGENTS.md", "CLAUDE.md", ".mcp.json", ".codex/config.toml", ".grok/config.toml", ".vscode/mcp.json", ".claude/skills/viewport-website/SKILL.md"]) expect(existsSync(join(dir, f)), f).toBe(true);
   writeFileSync(join(dir, "AGENTS.md"), "mine");
   execFileSync(process.execPath, [CLI, "agent", "init", dir]);
   expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toBe("mine");
@@ -124,4 +124,21 @@ test("an agent can publish a site of several pages", async () => {
   mkdirSync(out);
   execFileSync(process.execPath, [CLI, "publish", join(dir, "shop.viewport"), "-o", join(out, "index.html")]);
   expect(existsSync(join(out, "contact.html"))).toBe(true);
+});
+
+test("a cloud assistant can reach the same server at its secret address, and nowhere else", async () => {
+  const child = spawn(process.execPath, [CLI, "mcp", "--dir", dir, "--http", "--port", "0"]);
+  try {
+    const url = await new Promise<string>((done) => child.stdout.once("data", (d) => done(String(d).trim())));
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{48}$/);
+    const remote = new Client({ name: "viewport-http-test", version: "1.0.0" });
+    await remote.connect(new StreamableHTTPClientTransport(new URL(url)));
+    expect((await remote.listTools()).tools.map((t) => t.name)).toContain("get_document_summary");
+    // Without --write it only reads.
+    expect((await remote.listTools()).tools.map((t) => t.name)).not.toContain("add_layer");
+    await remote.close();
+    expect((await fetch(url.slice(0, -1), { method: "POST", body: "{}" })).status).toBe(404);
+  } finally {
+    child.kill();
+  }
 });
