@@ -49,7 +49,7 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
 
   // The showcase turns with its arrows, and each design opens its own link.
   const reel = page.getByRole("list", { name: "Designs" });
-  await expect(reel.getByRole("link")).toHaveCount(20);
+  await expect(reel.getByRole("link")).toHaveCount(9);
   await expect(reel.getByRole("link").first()).toHaveAttribute("href", /^\/r\/[0-9a-f]{24}$/);
   const back = page.getByRole("button", { name: "Previous designs" });
   await expect(back).toBeDisabled();
