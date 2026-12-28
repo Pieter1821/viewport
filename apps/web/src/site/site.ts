@@ -85,43 +85,6 @@ burger.addEventListener("click", () => openMenu(!menu.classList.contains("open")
 menu.addEventListener("click", (e) => (e.target as HTMLElement).closest("a") && openMenu(false));
 addEventListener("keydown", (e) => e.key === "Escape" && openMenu(false));
 
-// The working parts start over, so their entrances can be seen again.
-const parts = document.querySelector<HTMLIFrameElement>(".handset iframe")!;
-// It is drawn as a full phone screen and scaled to the room there is, so words never crowd a narrow one.
-const PHONE = 430;
-const handset = parts.parentElement!;
-new ResizeObserver(() => {
-  const style = getComputedStyle(handset);
-  const room = handset.clientWidth - parseFloat(style.paddingLeft) * 2;
-  const scale = Math.min(390, room) / PHONE;
-  parts.style.width = `${PHONE}px`;
-  parts.style.height = `${(handset.clientHeight - parseFloat(style.paddingTop)) / scale}px`;
-  parts.style.scale = String(scale);
-  parts.style.marginLeft = `${(room - PHONE * scale) / 2}px`;
-}).observe(handset);
-
-/** Asked for by hand, the animations play even where the computer asks for less motion. */
-let asked = false;
-document.querySelector("#replay")!.addEventListener("click", () => {
-  asked = true;
-  parts.src = parts.getAttribute("src")!;
-});
-const dress = () => {
-  const page = parts.contentDocument;
-  if (!page?.head) return;
-  // A phone shows no scrollbar.
-  page.head.append(Object.assign(page.createElement("style"), { textContent: "html{scrollbar-width:none}" }));
-  if (!asked) return;
-  for (const sheet of page.styleSheets) {
-    for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
-      // Read by name: the frame has its own CSSMediaRule, so instanceof would never match.
-      if ((sheet.cssRules[i] as Partial<CSSMediaRule>).conditionText?.includes("prefers-reduced-motion")) sheet.deleteRule(i);
-    }
-  }
-};
-parts.addEventListener("load", dress);
-if (parts.contentDocument?.readyState === "complete") dress();
-
 // The recording opens on the editor's loading screen, so it starts, and starts again, after it.
 const clip = document.querySelector<HTMLVideoElement>(".well video")!;
 const START = 1.5;
