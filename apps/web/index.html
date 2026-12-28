@@ -19,7 +19,9 @@
     <header class="bar">
       <a class="logo" href="/"><img src="/brand/symbol-96.png" width="44" height="26" alt="" /><img src="/brand/wordmark-64.png" width="92" height="22" alt="Viewport" /></a>
       <nav aria-label="Page" id="menu">
+        <a href="#spin">Play</a>
         <a href="#make">Features</a>
+        <a href="#connect">AI tools</a>
         <a href="#included">Everything included</a>
         <a href="#questions">Questions</a>
         <a href="/guide/">Guide</a>
@@ -51,6 +53,30 @@
             </div>
           </div>
           <p class="caption">Designed in Viewport. Change its size.</p>
+        </div>
+      </section>
+
+      <section class="chapter frame" id="spin" aria-labelledby="spin-title">
+        <h2 id="spin-title">Grab it. <em>Spin it.</em></h2>
+        <div class="toy rise">
+          <div class="toy-stage">
+            <canvas id="toy-back" aria-hidden="true"></canvas>
+            <canvas id="toy-model"></canvas>
+          </div>
+          <div class="toy-bar">
+            <div class="chips" role="group" aria-label="Background">
+              <button type="button" class="quiet" data-preset="aurora" aria-pressed="true">Aurora</button>
+              <button type="button" class="quiet" data-preset="waves" aria-pressed="false">Waves</button>
+              <button type="button" class="quiet" data-preset="grid" aria-pressed="false">Grid</button>
+              <button type="button" class="quiet" data-preset="orbs" aria-pressed="false">Orbs</button>
+            </div>
+            <label class="swatch">First colour <input type="color" id="toy-one" value="#509dfc" /></label>
+            <label class="swatch">Second colour <input type="color" id="toy-two" value="#b44cff" /></label>
+            <button type="button" class="button small" id="surprise">Surprise me</button>
+            <label class="quiet own">Try your own .glb<input type="file" id="toy-file" accept=".glb,model/gltf-binary" /></label>
+            <button type="button" class="quiet" id="toy-motion" hidden>Set it in motion</button>
+          </div>
+          <p class="toy-note" role="status">Drag the shape. Put the same 3D models and moving backgrounds in your own designs.</p>
         </div>
       </section>
 
@@ -112,12 +138,69 @@
         </div>
       </section>
 
+      <section class="chapter frame" id="connect" aria-labelledby="connect-title">
+        <h2 id="connect-title">Ask your AI <em>to design it.</em></h2>
+        <div class="connect rise">
+          <p>Get Viewport on your computer, then point it at a folder for your designs.</p>
+          <div class="snippet"><pre><code>git clone https://github.com/Pieter1821/viewport
+cd viewport
+pnpm install
+pnpm build
+node packages/cli/dist/viewport.js agent init ../my-designs</code></pre></div>
+          <div class="chips" role="tablist" aria-label="Your AI tool">
+            <button type="button" role="tab" class="quiet" id="tab-claude" aria-controls="tool-claude">Claude</button>
+            <button type="button" role="tab" class="quiet" id="tab-grok-bot" aria-controls="tool-grok-bot">Grok Bot</button>
+            <button type="button" role="tab" class="quiet" id="tab-vscode" aria-controls="tool-vscode">VS Code</button>
+            <button type="button" role="tab" class="quiet" id="tab-grok-build" aria-controls="tool-grok-build">Grok Build</button>
+          </div>
+          <div class="tool" role="tabpanel" id="tool-claude" aria-labelledby="tab-claude">
+            <h3>Claude</h3>
+            <p>The setup above writes <code>.mcp.json</code> in your folder. Open the folder with Claude Code and ask for a design.</p>
+            <div class="snippet"><pre><code>{
+  "mcpServers": {
+    "viewport": {
+      "command": "node",
+      "args": ["/path/to/viewport/packages/cli/dist/viewport.js", "mcp", "--dir", "/path/to/my-designs", "--write"]
+    }
+  }
+}</code></pre></div>
+          </div>
+          <div class="tool" role="tabpanel" id="tool-grok-bot" aria-labelledby="tab-grok-bot">
+            <h3>Grok Bot</h3>
+            <p>Grok Bot works in the cloud, so give it a web address. Start Viewport, put it online with a tunnel such as Cloudflare's, then add the address under Plugins.</p>
+            <div class="snippet"><pre><code>node packages/cli/dist/viewport.js mcp --dir ../my-designs --write --http
+cloudflared tunnel --url http://localhost:7717</code></pre></div>
+            <p>Join the tunnel's <code>https</code> address to the <code>/mcp/…</code> part that Viewport prints. That address is your key: share it only with Grok Bot, and stop both commands when you are done.</p>
+          </div>
+          <div class="tool" role="tabpanel" id="tool-vscode" aria-labelledby="tab-vscode">
+            <h3>VS Code</h3>
+            <p>The setup above writes <code>.vscode/mcp.json</code>. Open the folder, start the server and ask in agent mode.</p>
+            <div class="snippet"><pre><code>{
+  "servers": {
+    "viewport": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/path/to/viewport/packages/cli/dist/viewport.js", "mcp", "--dir", "/path/to/my-designs", "--write"]
+    }
+  }
+}</code></pre></div>
+          </div>
+          <div class="tool" role="tabpanel" id="tool-grok-build" aria-labelledby="tab-grok-build">
+            <h3>Grok Build</h3>
+            <p>The setup above writes <code>.grok/config.toml</code>. Run <code>grok</code> in the folder, and <code>grok mcp doctor</code> to check the connection.</p>
+            <div class="snippet"><pre><code>[mcp_servers.viewport]
+command = "node"
+args = ["/path/to/viewport/packages/cli/dist/viewport.js", "mcp", "--dir", "/path/to/my-designs", "--write"]</code></pre></div>
+          </div>
+        </div>
+      </section>
+
       <section class="chapter frame" id="included" aria-labelledby="included-title">
         <h2 id="included-title">Everything included. <em>Nothing to pay.</em></h2>
         <div class="offer rise">
           <div class="groups">
             <div><h3>Draw</h3><ul><li>Ready-made parts in four styles</li><li>Your own reusable components</li><li>Your logo, added once</li><li>Templates and screen sizes</li><li>Auto layout, snapping and guides</li><li>Lucide and other open icons</li><li>Light and dark, custom shortcuts</li></ul></div>
-            <div><h3>Bring to life</h3><ul><li>Hover, pressed and open states</li><li>Tabs, menus and accordions</li><li>Dark mode switch</li><li>Spring animations</li><li>Click-through prototypes</li><li>3D tilt and scroll stories</li></ul></div>
+            <div><h3>Bring to life</h3><ul><li>Hover, pressed and open states</li><li>Tabs, menus and accordions</li><li>Dark mode switch</li><li>Spring animations</li><li>3D models and WebGL backgrounds</li><li>Click-through prototypes</li><li>3D tilt and scroll stories</li></ul></div>
             <div><h3>Send out</h3><ul><li>Websites with several pages</li><li>Phone and tablet layouts</li><li>One link to send your client</li><li>Slideshows and documents</li><li>PNG and SVG export</li></ul></div>
             <div><h3>Hand over</h3><ul><li>Dev mode with CSS</li><li>Design tokens</li><li>Command line and MCP server</li><li>Open files that you keep</li><li>Apache 2.0 open source</li></ul></div>
           </div>
