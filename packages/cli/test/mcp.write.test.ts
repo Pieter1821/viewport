@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { runCli } from "../src/cli";
 
 /** An agent's whole job over the real connection: set up, design, look, check, publish. */
 
@@ -40,6 +41,26 @@ test("setup writes instructions for both agents and keeps existing files", () =>
   writeFileSync(join(dir, "AGENTS.md"), "mine");
   execFileSync(process.execPath, [CLI, "agent", "init", dir]);
   expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toBe("mine");
+});
+
+test("the docs name every tool, every setting and every command", async () => {
+  const page = (name: string) => readFileSync(resolve(__dirname, `../../../apps/web/guide/pages/${name}.md`), "utf8");
+  const docs = page("mcp-tools");
+  const { tools } = await client.listTools();
+  for (const tool of tools) {
+    const row = docs.split("\n").find((line) => line.startsWith(`| \`${tool.name}\` |`));
+    expect(row, tool.name).toBeDefined();
+    for (const setting of Object.keys(tool.inputSchema.properties ?? {})) expect(row, `${tool.name} ${setting}`).toContain(`\`${setting}\``);
+  }
+  expect(docs.match(/^\| `[a-z]+_[a-z_]+` \|/gm)).toHaveLength(tools.length);
+  const props = (tools.find((t) => t.name === "update_layer")!.inputSchema.properties as Record<string, { properties: object }>).props!.properties;
+  for (const name of Object.keys(props)) expect(docs, name).toContain(`\`${name}\``);
+
+  let help = "";
+  await runCli(["--help"], { out: (s) => (help += s), err: () => {} });
+  const commands = [...help.matchAll(/^ {2}viewport ([a-z-]+(?: [a-z]+)?)/gm)].map((m) => m[1]!);
+  expect(commands.length).toBeGreaterThan(10);
+  for (const command of commands) expect(page("command-line"), command).toContain(`viewport ${command}`);
 });
 
 test("an agent can design, look at, check and publish a website", async () => {
