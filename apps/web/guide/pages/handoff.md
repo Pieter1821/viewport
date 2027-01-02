@@ -24,7 +24,7 @@ Point at another layer to see the distance to it.
 Select nothing in **Dev**. You can copy or download:
 
 - **CSS vars**: the tokens as CSS variables
-- **Tokens JSON**: the tokens in the W3C design tokens format
+- **Tokens JSON**: the tokens in the format of the W3C Design Tokens Community Group
 - **DESIGN.md**: a description of the style, for people and AI tools
 
 ## Leave a note

@@ -38,7 +38,7 @@ Do not know the id? Ask for the frame by name. The agent looks it up with `searc
 | See the design | `get_screenshot` | A picture on desktop, tablet or phone, in light or dark |
 | Get the structure | `get_document_tree` | Names, types, positions and sizes, a few levels at a time |
 | Get the details | `inspect_subtree` | Box, auto layout, type, colours and CSS for a part and everything in it |
-| Use your tokens | `get_design_tokens` | CSS variables or W3C design tokens |
+| Use your tokens | `get_design_tokens` | CSS variables, or JSON in the Design Tokens Community Group format |
 | Get the icons | `export_svg` | SVG for one layer |
 
 Auto layout comes across as flexbox, and a **Developer note** you left on a layer comes with it. See [Hand it to a developer](handoff.md).
