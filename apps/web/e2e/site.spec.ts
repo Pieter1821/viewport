@@ -8,15 +8,15 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once\.\s*Fits every screen\./);
 
-  await page.locator("#widths").scrollIntoViewIfNeeded();
+  await page.locator("#example").scrollIntoViewIfNeeded();
   // The window narrows to a phone, where the site inside folds its menu into a button.
-  const site = page.frameLocator("#widths iframe");
-  await expect(site.getByRole("link", { name: "Harvest" }).first()).toBeVisible();
+  const site = page.frameLocator("#example iframe");
+  await expect(site.getByText("Your box (6)", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect.poll(() => site.locator("img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Phone" }).click();
   await expect(page.locator("#size")).toHaveText("390 wide");
-  await expect(site.locator("header").getByRole("link", { name: "Harvest" }).first()).toBeHidden();
-  const width = () => page.locator("#widths .screen").evaluate((s) => s.clientWidth);
+  await expect(site.getByText("Your box (6)", { exact: true }).filter({ visible: true })).toHaveCount(0);
+  const width = () => page.locator("#example .screen").evaluate((s) => s.clientWidth);
   expect(await width()).toBe(390);
 
   // Its edge can be dragged, and moved with the arrow keys.
@@ -31,6 +31,10 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   const before = await width();
   await grip.press("ArrowLeft");
   expect(await width()).toBeLessThan(before);
+
+  // The bar holds four links and one action, and nothing else.
+  await expect(page.getByRole("navigation", { name: "Page" }).getByRole("link")).toHaveText(["Timelapse", "Example", "Docs", "GitHub"]);
+  await expect(page.locator("header").getByRole("button")).toHaveCount(0);
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 

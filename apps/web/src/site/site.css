@@ -9,6 +9,7 @@
   --paper: #fff;
   --stage: #e9ccff; /* the first and last band */
   --page: #fff;
+  --hush: #f1edf5; /* where a picture or a page has yet to arrive */
   --concrete: #ededed;
   --mint: #55db9c;
   --lavender: #e9ccff;
@@ -53,10 +54,10 @@ h3 { font-size: clamp(24px, 2.3vw, 32px); font-weight: 700; line-height: 1.1; le
 .bar > * { pointer-events: auto; translate: 0 41px; }
 .bar .logo { height: 46px; padding: 0 16px 0 12px; border: var(--line); border-radius: 1600px; background: var(--paper); transition: transform 0.35s var(--pop); }
 .bar .logo:hover { transform: rotate(-3deg) scale(1.04); }
-.bar nav, .ends { display: flex; gap: 4px; }
-.theme { width: 46px; padding: 0; }
-.theme svg { transition: rotate 0.5s var(--out); }
-:root[data-theme="dark"] .theme svg { rotate: 180deg; }
+.bar nav { display: flex; gap: 4px; }
+.theme { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; border: 0; background: none; color: inherit; font: 700 15px/1 var(--sans); cursor: pointer; }
+.theme:hover { color: var(--sunburst); }
+:root[data-theme="dark"] .moon, :root:not([data-theme="dark"]) .sun { display: none; }
 
 /* Letters stamp in from below their own line. */
 .line { display: block; overflow: clip; padding: 0.04em 0.05em 0.02em 0; margin: -0.04em -0.05em -0.13em 0; }
@@ -149,38 +150,35 @@ html:not(.moves) .statement { padding: 110px 20px 0; }
 /* The timelapse */
 #build .ribbon { width: 74vw; right: -16vw; top: -4vw; }
 .moves #build .ribbon { transform: translateY(calc((0.5 - var(--p)) * 46vh)) rotate(calc((var(--p) - 0.5) * 26deg)); }
-.lapse { margin-top: clamp(36px, 4vw, 60px); border: 1.5px solid var(--ink); border-radius: 40px; overflow: hidden; background: var(--paper); }
+/* As wide as leaves the whole of it in sight, its controls included. */
+.lapse { max-width: max(640px, (100svh - 150px) * 1.6); margin: clamp(36px, 4vw, 60px) auto 0; border: 1.5px solid var(--ink); border-radius: 40px; overflow: hidden; background: var(--paper); }
 .moves .lapse { transform: rotate(calc((1 - var(--in, 1)) * -7deg)) scale(calc(0.82 + var(--in, 1) * 0.18)); transform-origin: 50% 0; }
-.film { position: relative; border-bottom: 1.5px solid var(--ink); background: #e4e4e4; }
+.film { position: relative; background: var(--hush); }
 .film video { width: 100%; }
-.play { position: absolute; right: 18px; bottom: 18px; min-width: 76px; }
-.ledger { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 20px 40px; padding: 20px 28px; }
-.count { display: flex; align-items: baseline; gap: 12px; min-width: 330px; }
-.count output { font: 700 clamp(56px, 6.6vw, 104px)/1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.count strong { display: block; font-size: 20px; letter-spacing: -0.02em; white-space: nowrap; }
-.scenes { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
-.scenes button { position: relative; height: 38px; padding: 0 14px; border: var(--line); border-radius: 1600px; overflow: hidden; background: var(--paper); color: var(--ink); font: 700 13px/1 var(--sans); cursor: pointer; isolation: isolate; }
-.scenes button::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--sunburst); transform: scaleX(var(--done, 0)); transform-origin: 0 50%; }
-.scenes button:hover { background: var(--concrete); }
+/* Out of the way until it is wanted: on hover, from the keyboard, when stopped, and always on a touch screen. */
+.play { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #000c; color: #fff; cursor: pointer; opacity: 0; transition: opacity 0.2s; }
+.film:hover .play, .play:focus-visible, .play.paused { opacity: 1; }
+@media (hover: none) { .play { opacity: 0.7; } }
+.play .go, .play.paused .bars { display: none; }
+.play.paused .go { display: inline; }
+.lapse .caption { margin: 0; padding: 12px 20px 14px; border-top: 1.5px solid var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* Windows with a real website in them */
 .window-stage { margin-top: clamp(36px, 4vw, 60px); }
 .shell { position: relative; width: max-content; max-width: 100%; margin: 0 auto; padding: 10px; border: 1.5px solid var(--ink); border-radius: 30px; background: var(--lavender); }
 .chrome { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 2px 6px 10px; font-weight: 700; font-size: 14px; }
 .sizes { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px; }
-.sizes button, .sizes a { flex: none; display: flex; align-items: center; height: 36px; padding: 0 14px; border: var(--line); border-radius: 1600px; background: var(--paper); color: var(--ink); font: 700 13px/1 var(--sans); white-space: nowrap; cursor: pointer; transition: background 0.15s; }
-.sizes button:hover, .sizes a:hover { background: var(--sunburst); }
-.sizes button[aria-pressed="true"], .sizes a[aria-current] { background: var(--ink); color: var(--paper); }
+.sizes button { flex: none; display: flex; align-items: center; height: 36px; padding: 0 14px; border: var(--line); border-radius: 1600px; background: var(--paper); color: var(--ink); font: 700 13px/1 var(--sans); white-space: nowrap; cursor: pointer; transition: background 0.15s; }
+.sizes button:hover { background: var(--sunburst); }
+.sizes button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 #size { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.screen { box-sizing: content-box; overflow: hidden; height: clamp(460px, 44vw, 660px); border: 1.5px solid var(--ink); border-radius: 20px; background: var(--paper); }
+.screen { box-sizing: content-box; overflow: hidden; height: clamp(460px, 44vw, 660px); border: 1.5px solid var(--ink); border-radius: 20px; background: var(--hush); }
 .screen iframe { display: block; border: 0; transform-origin: 0 0; }
 .grip { position: absolute; top: 50%; right: -15px; width: 28px; height: 92px; margin-top: -46px; border: 1.5px solid var(--ink); border-radius: 1600px; background: var(--ember); cursor: ew-resize; touch-action: none; transition: scale 0.35s var(--pop); }
 .grip:hover { scale: 1.15; }
 .grip::after { content: ""; position: absolute; inset: 30px 9px; border: solid var(--ink); border-width: 0 2px; }
 .resizing iframe { pointer-events: none; }
-#bakery { width: 100%; margin-top: clamp(36px, 4vw, 60px); background: var(--mint); }
-#bakery .screen { height: clamp(520px, 54vw, 780px); background: #f9f6f0; }
-.moves #bakery { transform: perspective(1400px) rotateX(calc((1 - var(--in, 1)) * 26deg)) scale(calc(0.8 + var(--in, 1) * 0.2)); transform-origin: 50% 0; }
+.moves .window-stage { transform: perspective(1400px) rotateX(calc((1 - var(--in, 1)) * 26deg)) scale(calc(0.8 + var(--in, 1) * 0.2)); transform-origin: 50% 0; }
 
 /* A collage of four cards: each drifts at its own speed and straightens as it arrives. */
 #make .ribbon { width: 104vw; left: 4vw; top: 6vw; }
@@ -201,7 +199,7 @@ html:not(.moves) .statement { padding: 110px 20px 0; }
 .part h3 { margin-top: 22px; }
 .part p { margin-top: 8px; max-width: 420px; font-size: 17px; line-height: 1.35; }
 .part > .sticker { position: absolute; right: -14px; top: -38px; z-index: 2; }
-.media { overflow: hidden; border: 1.5px solid var(--ink); border-radius: 22px; background: var(--paper); }
+.media { overflow: hidden; border: 1.5px solid var(--ink); border-radius: 22px; background: var(--hush); }
 .media img, .media video { width: 100%; }
 .media.tilt { display: grid; grid-template-rows: 100%; place-items: center; height: clamp(300px, 30vw, 440px); background: var(--sunburst); perspective: 800px; }
 .media.tilt img { width: auto; height: 80%; max-height: 80%; border: 1.5px solid var(--ink); border-radius: 16px; transform: rotateX(var(--rx, 6deg)) rotateY(var(--ry, -24deg)); transition: transform 0.25s ease-out; }
@@ -236,7 +234,7 @@ html:not(.moves) .statement { padding: 110px 20px 0; }
 .moves .sums.in li { transform: none; }
 
 /* The close */
-.close { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+.close { min-height: 86vh; display: flex; flex-direction: column; justify-content: center; }
 .close h2 { font-size: clamp(50px, 11.9vw, 210px); }
 .close .ribbon { width: 130vw; left: -10vw; top: 50%; }
 .moves .close .ribbon { transform: translate(calc((0.5 - var(--p)) * 30vw), calc((0.5 - var(--p)) * 40vh)) rotate(calc((var(--p) - 0.5) * -14deg)); }
@@ -249,6 +247,9 @@ html:not(.moves) .statement { padding: 110px 20px 0; }
 .close small { font-size: 15px; }
 footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 40px; padding: 48px var(--gutter); background: #000; color: #fff; }
 footer nav { display: flex; flex-wrap: wrap; gap: 8px 26px; font-weight: 700; }
+footer nav span { max-width: 210px; }
+footer p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+footer small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.4; font-weight: 500; color: #bdbdbd; }
 footer a:hover { color: var(--sunburst); }
 
 /* ---- For an address that does not exist */
@@ -261,8 +262,6 @@ footer a:hover { color: var(--sunburst); }
 
 @media (max-width: 1000px) {
   .bar nav { display: none; }
-  .ledger { grid-template-columns: 1fr; }
-  .scenes { justify-content: flex-start; }
   .sums { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 720px) {
@@ -289,13 +288,8 @@ footer a:hover { color: var(--sunburst); }
   .statement p { border-radius: 20px; width: auto; font-size: 16px; }
   .moves .statement { inset: auto 12px 4vh; }
   .lapse, .part > div, .sums li, .close form { border-radius: 26px; }
-  .ledger { padding: 14px; }
-  .count { min-width: 0; }
-  .scenes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
-  .scenes button { flex: none; }
   .film { height: 64vw; overflow: hidden; }
   .film video { width: 168%; max-width: none; margin-left: -34%; }
-  .play { right: 10px; bottom: 10px; }
   .parts { display: flex; flex-direction: column; align-items: stretch; gap: 34px; }
   .part, .part:nth-child(n) { margin-top: 0; }
   .part > div { padding: 14px 14px 20px; }
@@ -308,7 +302,7 @@ footer a:hover { color: var(--sunburst); }
   .tap .left, .tap .right { align-self: stretch; max-width: none; }
   .screen { height: 480px; }
   .grip, #size { display: none; }
-  #widths .chrome { justify-content: center; }
+  .chrome { justify-content: center; }
   .sticker.float { top: 142px !important; right: 10px !important; }
   .close .sticker.float { top: 34% !important; }
   .sums strong { font-size: 24vw; }
