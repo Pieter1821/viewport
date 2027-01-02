@@ -1,15 +1,13 @@
 /**
- * The Viewport logo, cut from the owner's artwork (assets/brand/reference)
- * by `pnpm --filter @viewport/web brand`. The art keeps its own colours; never redraw it here.
+ * The Viewport logo, made from the owner's artwork (assets/brand/reference)
+ * by `pnpm --filter @viewport/web brand`. White on dark ground, black on light; never redraw it here.
  */
 export function LogoMark({ size = 28 }: { size?: number }) {
-  const mark = (name: string, ground: string) => (
-    <img className={`logo-mark ${ground}`} src={`/brand/${name}-96.png`} srcSet={`/brand/${name}-48.png 1x, /brand/${name}-96.png 2x, /brand/${name}-192.png 4x`} height={size} width={Math.round((size * 600) / 474)} alt="" draggable={false} />
-  );
+  const mark = (name: string, ground: string) => <img className={`logo-mark ${ground}`} src={`/brand/${name}.svg`} height={size} width={Math.round((size * 654) / 610)} alt="" draggable={false} />;
   return (
     <>
-      {mark("symbol", "on-dark")}
-      {mark("symbol-dark", "on-light")}
+      {mark(size > 48 ? "mark" : "mark-small", "on-dark")}
+      {mark(size > 48 ? "mark-dark" : "mark-small-dark", "on-light")}
     </>
   );
 }

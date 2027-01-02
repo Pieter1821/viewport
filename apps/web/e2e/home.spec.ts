@@ -75,6 +75,52 @@ test("a sticker can be peeled off and moved", async ({ page }) => {
   await expect.poll(async () => before.x - (await sticker.boundingBox())!.x).toBeGreaterThan(120);
 });
 
+test("light and dark follow the device, can be switched, and carry over to the docs", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  // Each ground gets the logo made for it.
+  const logo = page.locator(".bar .logo img:visible").first();
+  await expect(logo).toHaveAttribute("src", "/brand/mark-small.svg");
+
+  // The stars gather into the logo, and into something else further down.
+  const stars = page.locator(".stars");
+  await expect(stars).toBeVisible();
+  const lit = () =>
+    stars.evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext("2d")!.getImageData(c.width * 0.5, c.height * 0.1, c.width * 0.5, c.height * 0.8);
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i]! > 60) n++;
+      return n / (data.length / 4);
+    });
+  await expect.poll(lit).toBeGreaterThan(0.03);
+  await page.locator("#example").evaluate((e) => e.scrollIntoView({ behavior: "instant" }));
+  await expect.poll(lit).toBeLessThan(0.01);
+  await expect(page.locator("#lapse")).toHaveAttribute("src", "/site/timelapse-dark.webm");
+
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(logo).toHaveAttribute("src", "/brand/mark-small-dark.svg");
+  await expect(stars).toBeHidden();
+  await expect(page.locator("#lapse")).toHaveAttribute("src", "/site/timelapse.webm");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.goto("/docs/");
+  await expect(html).toHaveAttribute("data-theme", "light");
+});
+
+test("nothing is wider than the screen in the dark", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const width of [360, 820, 1440, 2200]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const title = (await page.getByRole("heading", { level: 1 }).locator(".line").last().boundingBox())!;
+    expect(title.x + title.width, String(width)).toBeLessThanOrEqual(width);
+  }
+});
+
 test("with motion turned off, everything is in place without scrolling for it", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");

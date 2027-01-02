@@ -1,4 +1,5 @@
 /** What moves on the landing page. Without this script every word and picture is still there. */
+import { stars, type Scene } from "./stars";
 import timelapse from "./timelapse.json";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -7,6 +8,50 @@ if (!still) root.classList.add("moves");
 
 const all = <T extends Element>(selector: string) => [...document.querySelectorAll<T>(selector)];
 const one = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
+
+// Light or dark, shared with the docs. Until someone chooses, the page follows the device.
+const KEY = "viewport.docs.theme";
+const toggle = one<HTMLButtonElement>(".theme");
+const device = matchMedia("(prefers-color-scheme: dark)");
+function setTheme(dark: boolean) {
+  root.dataset.theme = dark ? "dark" : "light";
+  toggle.ariaPressed = String(dark);
+  // The recordings of the editor are made in both of its themes.
+  for (const clip of all<HTMLVideoElement>("video[data-dark]")) {
+    const day = (clip.dataset.day ??= clip.getAttribute("src")!);
+    const src = dark ? clip.dataset.dark! : day;
+    if (clip.getAttribute("src") === src) continue;
+    const [at, playing] = [clip.currentTime, !clip.paused];
+    clip.poster = src.replace(/webm$/, "jpg");
+    clip.src = src;
+    if (at) clip.currentTime = at;
+    if (playing) void clip.play().catch(() => {});
+  }
+  void sky(dark);
+  one<HTMLMetaElement>('meta[name="theme-color"]').content = dark ? "#000000" : "#e9ccff";
+}
+/** The stars are only fetched into being when the page is first dark. */
+let night: ReturnType<typeof stars> | undefined;
+async function sky(dark: boolean) {
+  if (dark) night ??= stars(one<HTMLCanvasElement>(".stars"), still);
+  const s = await night;
+  s?.run(root.dataset.theme === "dark");
+  lastScene && s?.show(lastScene);
+}
+let lastScene: Scene | undefined;
+let chosen: string | null = null;
+try {
+  chosen = localStorage.getItem(KEY);
+} catch {} // Storage may be blocked: the switch still works for this visit.
+setTheme(chosen ? chosen === "dark" : device.matches);
+device.addEventListener("change", () => chosen || setTheme(device.matches));
+toggle.addEventListener("click", () => {
+  setTheme(root.dataset.theme !== "dark");
+  chosen = root.dataset.theme!;
+  try {
+    localStorage.setItem(KEY, chosen);
+  } catch {}
+});
 
 // Titles, rows and piles arrive once, when they come into view.
 const seen = new IntersectionObserver(
@@ -162,7 +207,7 @@ if (still) setPaused(true);
 count();
 
 // ---------- stickers can be peeled off and put somewhere else
-for (const sticker of all<SVGElement>(".sticker")) {
+for (const sticker of all<HTMLElement>(".sticker")) {
   let [x, y] = [0, 0];
   sticker.addEventListener("pointerdown", (down) => {
     sticker.setPointerCapture(down.pointerId);
@@ -196,7 +241,7 @@ const parts = all<HTMLElement>(".part");
 /** These arrive tilted and are straight by the time they are read. */
 const arriving = [one<HTMLElement>(".lapse"), bakery, ...parts];
 all<HTMLElement>(".card").forEach((card, i) => card.style.setProperty("--n", String(i)));
-all<SVGElement>(".stickers .sticker").forEach((s, i) => s.style.setProperty("--n", String(i)));
+all<HTMLElement>(".stickers .sticker").forEach((s, i) => s.style.setProperty("--n", String(i)));
 
 const kept = new WeakMap<HTMLElement, Record<string, string>>();
 const put = (el: HTMLElement, name: string, v: number) => {
@@ -209,6 +254,18 @@ const put = (el: HTMLElement, name: string, v: number) => {
 };
 /** Where things are on the page before anything tilts them. */
 const top = (el: HTMLElement): number => el.offsetTop + (el.offsetParent ? top(el.offsetParent as HTMLElement) : 0);
+
+/** What the stars should be making at this point of the page. */
+function look() {
+  const flight = (scrollY - opening.offsetTop) / Math.max(1, opening.offsetHeight - innerHeight);
+  const close = one(".close").getBoundingClientRect();
+  const next: Scene = close.top < innerHeight * 0.55 ? (innerWidth < 720 ? "sky" : "pen") : scrollY < innerHeight * 0.2 || (still && flight < 1) ? "mark" : flight < 0.4 ? "screens" : flight < 1.02 && !still ? "one" : "sky";
+  if (next === lastScene) return;
+  lastScene = next;
+  void night?.then((s) => s.show(next));
+}
+addEventListener("scroll", look, { passive: true });
+look();
 
 let y = scrollY;
 const aim = { x: 0, y: 0 };

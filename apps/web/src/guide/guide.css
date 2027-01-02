@@ -9,8 +9,8 @@
   --muted: #626262;
   --line: #e4e2e4;
   --code: #f4f3f4;
-  --accent: #5c4ade;
-  --wash: #f6eaf9;
+  --accent: #b83200;
+  --wash: #f3f3f3;
   --tip: #0a7a4b;
   --tip-wash: #e8f7ef;
   --warn: #945200;
@@ -25,8 +25,8 @@
   --muted: #b8b8b8;
   --line: #262326;
   --code: #161416;
-  --accent: #e9ccff;
-  --wash: #241a27;
+  --accent: #ffc14d;
+  --wash: #1c1c1c;
   --tip: #6fd6a2;
   --tip-wash: #0f2720;
   --warn: #f0bb68;
@@ -199,5 +199,6 @@ footer p { grid-column: 1 / -1; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { .top, .sidebar, .toc, .toc-small, .steps, .edit, .copy, footer { display: none; } .columns { display: block; } }
 
-:root[data-theme="dark"] .start { background: #e9ccff; color: #000; }
-:root[data-theme="dark"] .start:hover { background: #f4e6ff; }
+:root[data-theme="dark"] .start { background: #fff; color: #000; }
+:root[data-theme="dark"] .start:hover { background: #ffd731; }
+:root[data-theme="dark"] h1 { font-family: inherit; font-weight: 400; letter-spacing: -0.04em; line-height: 1.1; text-transform: none; }

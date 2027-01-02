@@ -312,14 +312,14 @@ h1{font-size:22px;margin:0;letter-spacing:-.02em}h2{font-size:14px;margin:0 0 10
 .art>svg{width:100%;height:auto;overflow:hidden}
 .over{position:absolute;pointer-events:none;container-type:inline-size}.over svg,.tilt{width:100%;height:100%}
 ${GROUP_CSS}
-.pin{position:absolute;width:26px;height:26px;margin:-26px 0 0 0;border:0;border-radius:13px 13px 13px 2px;background:#e9ccff;color:#000000;padding:0;font-size:12px;font-weight:600;line-height:26px;cursor:pointer}
+.pin{position:absolute;width:26px;height:26px;margin:-26px 0 0 0;border:0;border-radius:13px 13px 13px 2px;background:#ffd731;color:#000000;padding:0;font-size:12px;font-weight:600;line-height:26px;cursor:pointer}
 aside{position:sticky;top:0;height:100svh;background:#0f1011;padding:24px;display:flex;flex-direction:column;gap:16px;overflow:auto}
 input,textarea,button{font:inherit;color:inherit}
 input,textarea{width:100%;background:#161718;border:1px solid #2c2e34;border-radius:8px;padding:9px 11px}
 textarea{min-height:76px;resize:vertical}
 button{background:#1d1e22;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
-button:hover{background:#27292e}button.primary{background:#e9ccff;color:#000000}button.primary:hover{background:#f4e6ff}
-:focus-visible{outline:2px solid #e9ccff;outline-offset:2px}
+button:hover{background:#27292e}button.primary{background:#ffffff;color:#000000}button.primary:hover{background:#d9d9d9}
+:focus-visible{outline:2px solid #ffffff;outline-offset:2px}
 .decide{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 li{background:#161718;border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}

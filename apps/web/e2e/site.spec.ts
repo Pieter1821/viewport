@@ -34,10 +34,14 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-  // Every picture arrives, and none is squeezed out of shape.
-  for (const image of await page.locator("img").all()) {
-    await image.evaluate((i) => i.scrollIntoView({ block: "center", behavior: "instant" }));
-    await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  // Every picture arrives, in the dark and by day.
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    for (const image of await page.locator("img:visible").all()) {
+      await image.evaluate((i) => i.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    }
   }
 
   // The notices of everything shipped travel with the site.

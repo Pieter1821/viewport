@@ -6,15 +6,17 @@
     <meta name="robots" content="noindex" />
     <title>Page not found | Viewport</title>
     <meta name="theme-color" content="#e9ccff" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="stylesheet" href="/src/site/site.css" />
+    <!-- Before anything is drawn: the choice made here or in the docs, else what the device asks for. -->
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem("viewport.docs.theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch {}</script>
   </head>
   <body>
     <!-- The host shows this for every address that does not exist. -->
     <main class="lost">
       <img class="ribbon" src="/site/ribbon/ember.webp" width="1800" height="1000" alt="" />
-      <a class="logo" href="/"><img src="/brand/symbol-dark-96.png" width="41" height="32" alt="" /><img src="/brand/wordmark-dark-64.png" width="109" height="24" alt="Viewport" /></a>
+      <a class="logo" href="/"><img class="for-light" src="/brand/tile-light-192.png" width="72" height="72" alt="" /><img class="for-dark" src="/brand/tile-dark-192.png" width="72" height="72" alt="" /><img class="for-light" src="/brand/wordmark-dark-64.png" width="127" height="28" alt="Viewport" /><img class="for-dark" src="/brand/wordmark-64.png" width="127" height="28" alt="Viewport" /></a>
       <h1>This page does not exist.</h1>
       <p>The address may be wrong, or the page has moved.</p>
       <a class="button" href="/">Go to the front page</a>

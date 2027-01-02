@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/web/public/brand/icon-192.png" width="96" alt="Viewport logo"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/tile-dark-192.png"><img src="apps/web/public/brand/tile-light-192.png" width="96" alt="Viewport logo"></picture></p>
 
 # Viewport
 

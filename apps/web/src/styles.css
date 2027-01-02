@@ -1,4 +1,4 @@
-/* Viewport UI. Black surfaces, one lavender accent; the colours of the logo live on the logo only.
+/* Viewport UI. Black surfaces, white buttons, like the logo; on light ground both turn black.
    Dark by default, with a light theme. */
 :root {
   --bg: #000000;
@@ -10,11 +10,11 @@
   --text: #f6f6f6;
   --text-2: #b8b8b8;
   --muted: #969696;
-  --accent: #e9ccff;
-  --accent-strong: #e9ccff;
-  --accent-hover: #f4e6ff;
+  --accent: #ffffff;
+  --accent-strong: #ffffff;
+  --accent-hover: #d9d9d9;
   --on-accent: #000000;
-  --accent-soft: rgba(233, 204, 255, 0.14);
+  --accent-soft: rgba(255, 255, 255, 0.14);
   --dev: #3fc07a;
   --dev-soft: rgba(63, 192, 122, 0.12);
   --ok: #3fc07a;
@@ -38,17 +38,17 @@
   --text: #000000;
   --text-2: #3d3d3d;
   --muted: #636363;
-  --accent: #5c4ade;
+  --accent: #000000;
   --accent-strong: #000000;
   --accent-hover: #333333;
   --on-accent: #ffffff;
-  --accent-soft: rgba(92, 74, 222, 0.12);
+  --accent-soft: rgba(0, 0, 0, 0.09);
   --dev: #13784a;
   --dev-soft: rgba(19, 120, 74, 0.12);
   --ok: #13784a;
   --warn: #8a5a00;
   /* Mid-light, so both black and white artwork stay visible on it. */
-  --canvas-bg: #dcd6e2;
+  --canvas-bg: #e4e4e4;
   color-scheme: light;
 }
 /* Each ground gets the logo drawn for it. */

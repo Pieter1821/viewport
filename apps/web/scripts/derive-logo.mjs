@@ -1,15 +1,32 @@
-// Derives every logo file from the owner's artwork in assets/brand/reference: the same logo
-// on white (viewport-on-light.jpeg) and on near-black (viewport-on-dark.jpeg).
-// Where the two pictures agree there is ink; where they differ there is ground. That gives a
-// clean cut-out with soft edges. The shapes are never redrawn; small sizes only get bolder lines.
+// Makes every logo file from the owner's artwork in assets/brand/reference.
+// - The mark (the V with its selection box) is traced from tile-dark.webp as straight lines, so that it is
+//   sharp at any size. Small sizes get bolder lines and lose the cross, which would only be a smudge.
+// - The two tiles, dotted edge and all, are cut from tile-dark.webp and tile-light.png as they are.
+// - The name "Viewport" is cut from viewport-on-light.jpeg and viewport-on-dark.jpeg: where the two agree
+//   there is ink, where they differ there is ground.
 // Run: pnpm --filter @viewport/web brand   (uses Playwright and the installed Edge)
 import { chromium } from "@playwright/test";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** The mark, in the pixels of tile-dark.webp. `small` is the version for 48 pixels and under, `tiny` the one for browser tabs. */
+function mark(ink, { small = false, tiny = false, x = 176, y = 196, width = 654, height = 610, before = "" } = {}) {
+  const [line, side, ring] = tiny ? [30, 62, 0] : small ? [25, 46, 20] : [12.8, 30.2, 8.8];
+  small ||= tiny;
+  const corners = [[583.9, 228.2], [798.1, 279.4], [749.1, 486], [531.6, 432.7]];
+  const box = `M${corners.map((c) => c.join(" ")).join("L")}Z`;
+  const v = "M184 300H310L467 612L630 300H759L506 798H435Z";
+  const square = (size, extra) => corners.map(([cx, cy]) => `<rect x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" transform="rotate(13.4 ${cx} ${cy})" ${extra}/>`).join("");
+  const all = `x="${x}" y="${y}" width="${width}" height="${height}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${width} ${height}" width="${width}" height="${height}">${before}<defs><mask id="v" maskUnits="userSpaceOnUse" ${all}><path d="${v}" fill="#fff"/><path d="${box}" fill="none" stroke="#000" stroke-width="${small ? 34 : line}"/>${small ? "" : '<path d="M646.3 337.3l29.4 50M635.5 377l50.6-30" stroke="#000" stroke-width="10"/>'}</mask><mask id="b" maskUnits="userSpaceOnUse" ${all}><rect ${all} fill="#fff"/><path d="${v}"/>${square(side, "")}</mask></defs><rect ${all} fill="${ink}" mask="url(#v)"/><path d="${box}" fill="none" stroke="${ink}" stroke-width="${line}" mask="url(#b)"/>${square(side, `fill="${tiny ? ink : "none"}" stroke="${ink}" stroke-width="${ring}"`)}</svg>\n`;
+}
+/** A square icon with the mark on near-black, for places that cut their own corners or show it tiny. */
+const icon = (radius, edge, { x = 43, y = 54, size = 895, ...options } = {}) =>
+  mark("#fff", { x, y, width: size, height: size, before: `<rect x="${x + edge / 2}" y="${y + edge / 2}" width="${size - edge}" height="${size - edge}" rx="${radius}" fill="#141414"${edge ? ` stroke="#6a6a6a" stroke-width="${edge}"` : ""}/>`, ...options });
+
 const here = join(dirname(fileURLToPath(import.meta.url)), "../../../assets/brand");
-const art = (name) => `data:image/jpeg;base64,${readFileSync(join(here, "reference", name)).toString("base64")}`;
+const art = (name) => `data:image/${name.split(".").pop()};base64,${readFileSync(join(here, "reference", name)).toString("base64")}`;
 const outBrand = join(here, "png");
 const outWeb = join(here, "../../apps/web/public/brand");
 mkdirSync(outBrand, { recursive: true });
@@ -18,7 +35,7 @@ mkdirSync(outWeb, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.CI ? undefined : "msedge" });
 const page = await browser.newPage();
 const files = await page.evaluate(
-  async ({ onLight, onDark }) => {
+  async ({ onLight, onDark, tiles, drawn }) => {
     const DARK = 18; // The ground of the dark picture.
     async function pixels(url) {
       const img = new Image();
@@ -43,14 +60,11 @@ const files = await page.evaluate(
           const mean = (d) => (d[i] + d[i + 1] + d[i + 2]) / 3;
           const l = mean(light.data);
           const d = mean(dark.data);
-          const raw = ink === "symbol" || ink === "symbol-dark" ? 1 - (l - d) / (255 - DARK) : ink === "wordmark" ? (d - DARK) / (255 - DARK) : (255 - l) / 238;
+          const raw = ink === "wordmark" ? (d - DARK) / (255 - DARK) : (255 - l) / 238;
           const a = clamp((raw - 0.08) / 0.84);
           if (!a) continue;
           for (let c = 0; c < 3; c++) {
-            // Take the ground back out of the soft edges, so that no halo is left.
-            const k = Math.max(a, 0.2);
-            out.data[i + c] =
-              ink === "wordmark" ? 255 : ink === "wordmark-dark" ? 17 : 255 * clamp((ink === "symbol" ? dark.data[i + c] - DARK * (1 - k) : light.data[i + c] - 255 * (1 - k)) / k / 255);
+            out.data[i + c] = ink === "wordmark" ? 255 : 0;
           }
           out.data[i + 3] = a * 255;
           if (a > 0.3) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
@@ -61,17 +75,8 @@ const files = await page.evaluate(
       c.getContext("2d").drawImage(whole, -x0, -y0);
       return c;
     }
-    const piece = { symbol: cut(150, 690, "symbol"), "symbol-dark": cut(150, 690, "symbol-dark"), wordmark: cut(690, 880, "wordmark"), "wordmark-dark": cut(690, 880, "wordmark-dark") };
+    const piece = { wordmark: cut(690, 880, "wordmark"), "wordmark-dark": cut(690, 880, "wordmark-dark") };
 
-    /** The same shape with its lines made bolder by `by` pixels of the artwork on each side. */
-    function bolder(c, by) {
-      const pad = Math.ceil(by);
-      const o = new OffscreenCanvas(c.width + pad * 2, c.height + pad * 2);
-      const x = o.getContext("2d");
-      for (let r = by; r > 0; r -= 1) for (let t = 0; t < 24; t++) x.drawImage(c, pad + r * Math.cos((t * Math.PI) / 12), pad + r * Math.sin((t * Math.PI) / 12));
-      x.drawImage(c, pad, pad);
-      return o;
-    }
     /** Halved until close, so that thin lines stay smooth. */
     function scaled(c, h) {
       let from = c;
@@ -91,32 +96,65 @@ const files = await page.evaluate(
       for (const v of buf) s += String.fromCharCode(v);
       return btoa(s);
     }
-    /** Square icon: the symbol on black. */
-    function icon(size, radius, by, part) {
+    /** A tile without the white around it. The white is found from the corner of the picture of the dark one. */
+    const night = await pixels(tiles.dark.url);
+    const outside = new Uint8Array(night.width * night.height);
+    const queue = [0];
+    while (queue.length) {
+      const i = queue.pop();
+      if (outside[i] || night.data[i * 4] < 205) continue;
+      outside[i] = 1;
+      const x = i % night.width;
+      if (x) queue.push(i - 1);
+      if (x < night.width - 1) queue.push(i + 1);
+      if (i >= night.width) queue.push(i - night.width);
+      if (i < outside.length - night.width) queue.push(i + night.width);
+    }
+    const shape = new ImageData(night.width, night.height);
+    for (let i = 0; i < outside.length; i++) shape.data[i * 4 + 3] = outside[i] ? 0 : 255;
+    const shapes = new OffscreenCanvas(night.width, night.height);
+    shapes.getContext("2d").putImageData(shape, 0, 0);
+    async function tile({ url, box: [x, y, size] }, to) {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
       const c = new OffscreenCanvas(size, size);
-      const x = c.getContext("2d");
-      x.fillStyle = "#000";
-      x.beginPath();
-      x.roundRect(0, 0, size, size, radius);
-      x.fill();
-      const sym = scaled(by ? bolder(piece.symbol, by) : piece.symbol, Math.round(size * part));
-      x.drawImage(sym, Math.round((size - sym.width) / 2), Math.round((size - sym.height) / 2 + size * 0.02));
+      const g = c.getContext("2d");
+      g.drawImage(img, -x, -y);
+      g.globalCompositeOperation = "destination-in";
+      g.imageSmoothingQuality = "high";
+      const [sx, sy, whole] = tiles.dark.box;
+      g.drawImage(shapes, sx + 1, sy + 1, whole - 2, whole - 2, 0, 0, size, size);
+      return scaled(c, to);
+    }
+    async function picture(svg, size) {
+      const img = new Image();
+      img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      await img.decode();
+      const c = new OffscreenCanvas(size, size);
+      c.getContext("2d").drawImage(img, 0, 0, size, size);
       return c;
     }
 
     const out = {};
-    // The bars show the symbol about 28 high, where a line of the artwork would be half a pixel.
-    for (const name of ["symbol", "symbol-dark"]) for (const [h, by] of [[48, 4], [96, 4], [192, 2]]) out[`${name}-${h}.png`] = await png(scaled(bolder(piece[name], by), h));
-    out["symbol-466.png"] = await png(piece.symbol);
     for (const name of ["wordmark", "wordmark-dark"]) for (const h of [32, 64, 128]) out[`${name}-${h}.png`] = await png(scaled(piece[name], h));
-    out["icon-512.png"] = await png(icon(512, 0, 0, 0.5));
-    out["icon-192.png"] = await png(icon(192, 0, 2, 0.5));
-    out["apple-touch-icon.png"] = await png(icon(180, 0, 2, 0.54));
-    out["favicon-32.png"] = await png(icon(32, 7, 7, 0.72));
-    out["favicon-16.png"] = await png(icon(16, 3, 9, 0.8));
+    for (const name of ["dark", "light"]) for (const size of [192, 384]) out[`tile-${name}-${size}.png`] = await png(await tile(tiles[name], size));
+    for (const [name, size, svg] of drawn) out[name] = await png(await picture(svg, size));
     return { out, sizes: Object.entries(piece).map(([n, c]) => `${n} ${c.width}x${c.height}`) };
   },
-  { onLight: art("viewport-on-light.jpeg"), onDark: art("viewport-on-dark.jpeg") },
+  {
+    onLight: art("viewport-on-light.jpeg"),
+    onDark: art("viewport-on-dark.jpeg"),
+    // Where each tile is in its picture: left, top and size.
+    tiles: { dark: { url: art("tile-dark.webp"), box: [43, 54, 895] }, light: { url: art("tile-light.png"), box: [22, 15, 558] } },
+    drawn: [
+      ["icon-512.png", 512, icon(0, 0)],
+      ["icon-192.png", 192, icon(0, 0)],
+      ["apple-touch-icon.png", 180, icon(0, 0)],
+      ["favicon-32.png", 32, icon(170, 24, { tiny: true, x: 128, y: 126, size: 750 })],
+      ["favicon-16.png", 16, icon(150, 0, { tiny: true, x: 144, y: 142, size: 716 })],
+    ],
+  },
 );
 await browser.close();
 
@@ -125,4 +163,6 @@ for (const [name, b64] of Object.entries(files.out)) {
   writeFileSync(join(outBrand, name), buf);
   writeFileSync(join(outWeb, name), buf);
 }
+for (const [name, svg] of [["mark.svg", mark("#fff")], ["mark-dark.svg", mark("#000")], ["mark-small.svg", mark("#fff", { small: true })], ["mark-small-dark.svg", mark("#000", { small: true })]])
+  for (const folder of [outBrand, outWeb]) writeFileSync(join(folder, name), svg);
 console.log(`wrote ${Object.keys(files.out).length} files: ${files.sizes.join(", ")}`);

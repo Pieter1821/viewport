@@ -8,7 +8,7 @@ test("light mode covers the chrome and canvas and is remembered", async ({ page 
   await expect.poll(canvasPixel).toEqual([0, 0, 0]);
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Light appearance" }).click();
-  await expect.poll(canvasPixel).toEqual([220, 214, 226]);
+  await expect.poll(canvasPixel).toEqual([228, 228, 228]);
   await page.screenshot({ path: info.outputPath("light.png") });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
