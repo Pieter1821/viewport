@@ -48,16 +48,66 @@ const reply = (status: number, value: unknown) =>
   new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
 const refuse = (status: number, error: string) => reply(status, { error });
 
-/** A limit per visitor. It lives in one server's memory, so it slows abuse and does not stop it. */
-function limiter(max: number, windowMs: number) {
+const TOO_MANY_LINKS = "Too many links just now. Try again later.";
+const TOO_MANY_CHANGES = "Too many changes just now. Try again later.";
+/** Links made or updated by one visitor in an hour. */
+const MAX_CHANGES = 30;
+const WINDOW_MS = 3_600_000;
+
+/**
+ * Who a request counts against. One IPv6 connection comes with a whole network of
+ * addresses (a /64), so those count as one visitor.
+ */
+export function visitorOf(address: string): string {
+  const ip = address.trim().toLowerCase();
+  const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(ip)?.[1];
+  if (v4) return v4;
+  if (!ip.includes(":")) return ip || "unknown";
+  const [head = "", tail] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":");
+}
+
+/** A first limit in this server's memory. It turns a flood away before it costs anything. */
+function memoryLimit() {
   const seen = new Map<string, number[]>();
-  return (who: string) => {
-    const now = Date.now();
-    const recent = (seen.get(who) ?? []).filter((t) => now - t < windowMs);
-    recent.push(now);
-    seen.set(who, recent);
-    return recent.length <= max;
+  return (who: string): boolean => {
+    const since = Date.now() - WINDOW_MS;
+    for (const [other, times] of seen) if (times.at(-1)! <= since) seen.delete(other);
+    const recent = (seen.get(who) ?? []).filter((t) => t > since);
+    if (recent.length >= MAX_CHANGES) return false;
+    seen.set(who, [...recent, Date.now()]);
+    return true;
   };
+}
+
+/**
+ * The limit that holds: counts are kept in the store, so every server shares them and a
+ * restart does not clear them. Visitors are spread over a fixed set of files, which are
+ * tidied whenever they are written, so they do not pile up. Addresses are kept as hashes.
+ */
+async function storedLimit(store: ShareStore, who: string): Promise<boolean> {
+  const visitor = await hash(who);
+  const path = `limits/${visitor.slice(0, 3)}.json`;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    // Somebody else wrote first: wait a moment, so that the same requests do not collide again.
+    if (attempt) await new Promise((done) => setTimeout(done, Math.random() * 50 * 2 ** attempt));
+    const file = await store.read(path);
+    const since = Date.now() - WINDOW_MS;
+    const counts: Record<string, number[]> = {};
+    for (const [other, times] of Object.entries(file ? (JSON.parse(file.text) as Record<string, number[]>) : {})) {
+      const recent = times.filter((t) => t > since);
+      if (recent.length) counts[other] = recent;
+    }
+    const mine = counts[visitor] ?? [];
+    if (mine.length >= MAX_CHANGES) return false;
+    counts[visitor] = [...mine, Date.now()];
+    if (await store.write(path, JSON.stringify(counts), file?.etag ?? null)) return true;
+  }
+  // Only a flood of requests at the same moment gets here.
+  return false;
 }
 
 /**
@@ -69,7 +119,7 @@ function limiter(max: number, windowMs: number) {
  *  DELETE ?id=  + key     remove the link
  */
 export function shareHandler(store: ShareStore): (request: Request) => Promise<Response> {
-  const designs = limiter(30, 3_600_000);
+  const allowedHere = memoryLimit();
 
   const body = async (request: Request, max: number): Promise<string | Response> => {
     // Another site cannot send this content type without permission, which is never given.
@@ -89,16 +139,17 @@ export function shareHandler(store: ShareStore): (request: Request) => Promise<R
   return async (request) => {
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
-    const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    const who = visitorOf(request.headers.get("x-forwarded-for")?.split(",")[0] ?? "");
     const method = request.method;
     try {
       if (!id) {
         if (method !== "POST") return refuse(405, "Not allowed.");
-        if (!designs(who)) return refuse(429, "Too many links just now. Try again later.");
+        if (!allowedHere(who)) return refuse(429, TOO_MANY_LINKS);
         const text = await body(request, MAX_SHARE_BYTES);
         if (typeof text !== "string") return text;
         const document = design(text);
         if (!document) return refuse(400, "That is not a Viewport design.");
+        if (!(await storedLimit(store, who))) return refuse(429, TOO_MANY_LINKS);
         const made = { id: random(12), key: random(24) };
         await store.write(`shares/${made.id}/design.json`, JSON.stringify({ keyHash: await hash(made.key), document }), null);
         return reply(201, made);
@@ -120,11 +171,12 @@ export function shareHandler(store: ShareStore): (request: Request) => Promise<R
         await store.remove([designPath]);
         return reply(200, {});
       }
-      if (!designs(who)) return refuse(429, "Too many changes just now. Try again later.");
+      if (!allowedHere(who)) return refuse(429, TOO_MANY_CHANGES);
       const text = await body(request, MAX_SHARE_BYTES);
       if (typeof text !== "string") return text;
       const document = design(text);
       if (!document) return refuse(400, "That is not a Viewport design.");
+      if (!(await storedLimit(store, who))) return refuse(429, TOO_MANY_CHANGES);
       if (!(await store.write(designPath, JSON.stringify({ keyHash: share.keyHash, document }), share.etag))) return refuse(409, "The link changed meanwhile. Try again.");
       return reply(200, {});
     } catch {

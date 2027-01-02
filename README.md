@@ -33,7 +33,7 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 **Publish** uploads a copy of the current page, without hidden layers or designer notes, and gives a link such as `/r/<code>`. A client sees the design working, with its states, animations, menus, page links and device layouts, and needs no account. Publishing again updates the same link. It never expires, and can be deleted from the same dialog, in the same browser. To host the site yourself, use **Download files** in the menu.
 
-Online, the links are served by `server/share.ts` and kept in a private Vercel Blob store. When developing, they are kept in memory.
+Online, the links are served by `server/share.ts` and kept in a private Vercel Blob store. One visitor can make or update 30 links an hour; to count them, the store also keeps a hash of the visitor's address. When developing, all of this is kept in memory.
 
 ## Run it
 
