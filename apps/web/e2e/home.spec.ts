@@ -18,6 +18,9 @@ test("the whole bakery runs on the homepage, on a desktop and a phone", async ({
 
     // It has its own menu; the page around it adds no second one.
     await expect(window.getByRole("link")).toHaveCount(0);
+    // The scroll still moves and widens the window for a moment; a press meant for a button would land beside it.
+    const place = async () => JSON.stringify(await page.locator("#example iframe").boundingBox());
+    await expect.poll(async () => { const before = await place(); await page.waitForTimeout(250); return before === (await place()); }).toBe(true);
     await site.getByText("Order Fresh Today").filter({ visible: true }).first().click();
     await expect.poll(() => page.frame({ name: "bakery" })!.url()).toContain("menu.html");
     // The page around it stays where it is.

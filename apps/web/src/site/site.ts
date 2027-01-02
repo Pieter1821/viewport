@@ -56,6 +56,10 @@ toggle.addEventListener("click", () => {
   } catch {}
 });
 
+// A link to a place on this page closes the sidebar it was picked from.
+const side = one<HTMLElement>("#side");
+side.addEventListener("click", (e) => (e.target as Element).closest("a") && side.hidePopover());
+
 // Titles, rows and piles arrive once, when they come into view.
 const seen = new IntersectionObserver(
   (entries) => {

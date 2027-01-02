@@ -247,7 +247,7 @@ export function renderDocsPage(id: string, pages = loadPages()): string {
 <a class="start" href="/app/">Start designing</a>
 </header>
 <div class="columns">
-<nav class="sidebar" id="sidebar" aria-label="Docs"><div class="sidebar-top">${top}<a href="${REPO}" target="_blank" rel="noreferrer">GitHub</a></div>${sidebarHtml(sidebar, pages, id)}</nav>
+<nav class="sidebar" id="sidebar" aria-label="Docs"><div class="sidebar-top">${top}<a href="${REPO}" target="_blank" rel="noreferrer">GitHub</a><a href="/app/">Open the editor</a></div>${sidebarHtml(sidebar, pages, id)}</nav>
 <main id="content">
 <article>
 <ol class="crumbs" aria-label="Breadcrumbs">${crumbs.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>

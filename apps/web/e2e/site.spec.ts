@@ -62,7 +62,19 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs/");
 
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-  await page.getByRole("link", { name: "Start designing" }).first().click();
+  // The bar has a menu button instead of Start designing. Its sidebar closes by itself, by Escape, and by going somewhere.
+  await expect(page.locator(".bar").getByRole("link", { name: "Start designing" })).toBeHidden();
+  const side = page.getByRole("navigation", { name: "Menu" });
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await side.getByRole("link", { name: "Paintings" }).click();
+  await expect(side).toBeHidden();
+  await expect(page.getByRole("heading", { name: /Painted here/ })).toBeInViewport();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await side.getByRole("link", { name: "Open the editor" }).click();
   await expect(page).toHaveURL(/\/app\/$/);
   // Straight onto a blank card.
   await expect(page.locator("canvas")).toBeVisible();

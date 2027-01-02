@@ -30,6 +30,10 @@
   & .bar nav { gap: 14px; }
   & .pill { background: none; border-color: transparent; color: var(--quiet); font-weight: 500; }
   & .pill:hover { color: #fff; transform: none; }
+  & .menu-button { border-color: transparent; background: none; color: #fff; }
+  & .side { border-left: 0; background: #0b0b0b; color: #fff; }
+  & .side a { padding: 14px 0; font: 400 28px/1.15 var(--sans); letter-spacing: -0.02em; text-transform: none; }
+  & .side a:is(:hover, :focus-visible) { color: var(--sunburst); }
   & .button { border-color: #fff; }
   & .button:hover { border-color: var(--sunburst); transform: scale(1.04); }
 
