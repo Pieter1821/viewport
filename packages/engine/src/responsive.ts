@@ -1,3 +1,4 @@
+import { scalePath } from "./paths";
 import { newId } from "./factory";
 import { remapInteractive } from "./states";
 import { glyph } from "./parts";
@@ -103,16 +104,18 @@ function stacks(doc: Doc, n: ViewportNode): boolean {
 }
 
 function scale(doc: Doc, n: ViewportNode, k: number, dy: number) {
-  // Drawn shapes keep their size, so only their middle moves.
-  if (n.type === "vector") {
+  // A small drawn sign keeps its size, so only its middle moves. A drawing shrinks with everything else.
+  const drawing = doc.nodes[n.parentId!]!.children.filter((c) => doc.nodes[c]!.type === "vector").length > 2;
+  if (n.type === "vector" && !drawing && Math.max(n.width, n.height) <= 64) {
     n.x = Math.round((n.x + n.width / 2) * k - n.width / 2);
     n.y = Math.round((n.y + n.height / 2) * k - n.height / 2 + dy);
     return;
   }
   n.x = Math.round(n.x * k);
   n.y = Math.round(n.y * k + dy);
-  n.width = Math.max(1, Math.round(n.width * k));
-  n.height = Math.max(1, Math.round(n.height * k));
+  if (n.path) n.path = scalePath(n.path, k, k);
+  n.width = Math.max(1, n.path ? n.width * k : Math.round(n.width * k));
+  n.height = Math.max(1, n.path ? n.height * k : Math.round(n.height * k));
   if (n.textStyle) n.textStyle = resized(n.textStyle, Math.max(11, Math.round(n.textStyle.fontSize * k)));
   for (const c of n.children) scale(doc, doc.nodes[c]!, k, 0);
 }

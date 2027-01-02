@@ -50,6 +50,8 @@ export interface Stroke {
   width: number;
   align: "inside" | "center" | "outside";
   dash?: number[];
+  /** Drawn shapes: rounded ends and corners. */
+  round?: boolean;
 }
 
 export type Effect =
@@ -228,6 +230,8 @@ export interface ViewportNode {
 
   /** Vector nodes: SVG path data in the node's local coordinates. */
   path?: string;
+  /** Vector nodes: where the shape overlaps itself there is a hole. */
+  evenOdd?: boolean;
 
   /** Image nodes. */
   assetId?: string;

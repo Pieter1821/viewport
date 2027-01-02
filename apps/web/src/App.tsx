@@ -1,4 +1,4 @@
-import { Circle, Frame, Hand, MousePointer2, Redo2, Square, Type, Undo2, type LucideIcon, Menu, SlidersHorizontal, X } from "lucide-react";
+import { Circle, Frame, Hand, MousePointer2, PenTool, Redo2, Square, Type, Undo2, type LucideIcon, Menu, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, publishDocument, buildStressDocument, publishFiles, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
@@ -35,6 +35,7 @@ const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "rectangle", label: "Rectangle", icon: Square },
   { tool: "ellipse", label: "Ellipse", icon: Circle },
   { tool: "text", label: "Text", icon: Type },
+  { tool: "pen", label: "Pen", icon: PenTool },
   { tool: "hand", label: "Hand", icon: Hand },
 ];
 
@@ -400,7 +401,7 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
       </aside>
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
         <Canvas editor={editor} measurer={measurer} onStats={statsStore.push} />
-        <QuickBar editor={editor} onError={setError} />
+        {!st.editingPath && <QuickBar editor={editor} onError={setError} />}
         {hasDarkMode(editor.store.doc) && (
           <div className="theme-preview" role="group" aria-label="Preview colours">
             <button className={st.dark ? "" : "on"} aria-pressed={!st.dark} onClick={() => editor.set({ dark: false })}>
@@ -408,6 +409,14 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
             </button>
             <button className={st.dark ? "on" : ""} aria-pressed={st.dark} onClick={() => editor.set({ dark: true })}>
               Dark
+            </button>
+          </div>
+        )}
+        {(st.tool === "pen" || st.editingPath) && (
+          <div className="state-banner tip" role="status">
+            {st.tool === "pen" ? "Click to add points, and drag to curve. Click the first point to close the shape, or press Enter to end the line." : "Drag a point to move it. Double-click the line to add a point, or a point to curve it. Press Delete to remove one."}
+            <button className="text-btn" onClick={() => editor.set(st.tool === "pen" ? { tool: "move" } : { editingPath: null })}>
+              Done
             </button>
           </div>
         )}

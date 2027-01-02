@@ -24,6 +24,7 @@
     "@viewport/engine": "workspace:*",
     "lucide-react": "^1.96.0",
     "lucide-static": "^1.96.0",
+    "path-bool": "^1.0.5",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

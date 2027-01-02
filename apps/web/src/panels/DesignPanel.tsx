@@ -14,7 +14,7 @@ import {
   type Sizing,
   type ViewportNode,
 } from "@viewport/engine";
-import type { Editor } from "../editor/editor";
+import { hasOutline, type Combination, type Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
 import { BUNDLED_FONTS, bundledFont, readFont } from "../fonts";
 import { PRESETS as SCREENS } from "../editor/editor";
@@ -92,6 +92,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         </Section>
       )}
       {single?.type === "image" && <DarkPicture editor={editor} id={single.id} />}
+      {nodes.filter(hasOutline).length > 0 && nodes.every(hasOutline) && <ShapeSection editor={editor} nodes={nodes} />}
       {single && <ComponentSection editor={editor} id={single.id} />}
       {(() => {
         const id = editor.state.editingState?.id ?? (single && editor.doc.nodes[single.parentId!]?.type !== "page" ? single.id : null);
@@ -653,6 +654,33 @@ function FillSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] 
   );
 }
 
+const COMBINE: [Combination, string, string][] = [
+  ["union", "Join", "Make one shape of them"],
+  ["subtract", "Cut out", "Cut the upper shapes out of the lowest one"],
+  ["intersect", "Overlap", "Keep only where they overlap"],
+  ["exclude", "Gap", "Leave a hole where they overlap"],
+];
+
+function ShapeSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] }) {
+  return (
+    <Section title="Shape">
+      <div className="preset-grid">
+        {nodes.length === 1 ? (
+          <button className="preset" onClick={() => editor.editPath(nodes[0]!.id)}>
+            Edit points
+          </button>
+        ) : (
+          COMBINE.map(([how, label, hint]) => (
+            <button key={how} className="preset" title={hint} onClick={() => void editor.combine(how)}>
+              {label}
+            </button>
+          ))
+        )}
+      </div>
+    </Section>
+  );
+}
+
 function StrokeSection({ editor, node }: { editor: Editor; node: ViewportNode }) {
   const commit = useCommit(editor);
   const s = node.strokes[0];
@@ -677,7 +705,7 @@ function StrokeSection({ editor, node }: { editor: Editor; node: ViewportNode })
           <ColorField color={s.paint.color} onChange={(c, live) => commit("Stroke", [node.id], { strokes: [{ ...s, paint: { type: "solid", color: c } }] }, live)} />
           <div className="grid2">
             <NumberField label="Width" value={s.width} min={0} step={0.5} onChange={(v, live) => commit("Stroke width", [node.id], { strokes: [{ ...s, width: v }] }, live)} />
-            <Select
+            {node.type !== "vector" && <Select
               label="Position"
               value={s.align}
               options={[
@@ -686,7 +714,7 @@ function StrokeSection({ editor, node }: { editor: Editor; node: ViewportNode })
                 { value: "outside", label: "Outside" },
               ]}
               onChange={(v) => commit("Stroke align", [node.id], { strokes: [{ ...s, align: v }] })}
-            />
+            />}
           </div>
         </>
       )}

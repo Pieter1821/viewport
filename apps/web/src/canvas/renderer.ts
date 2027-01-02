@@ -317,7 +317,8 @@ function drawTilted(ctx: CanvasRenderingContext2D, doc: ViewportDocument, n: Vie
 
 function drawShape(ctx: CanvasRenderingContext2D, n: ViewportNode, doc: ViewportDocument) {
   const path = n.type === "vector" && n.path ? new Path2D(n.path) : null;
-  const fillPath = () => (path ? ctx.fill(path) : (shapePath(ctx, n), ctx.fill()));
+  const rule = n.evenOdd ? "evenodd" : "nonzero";
+  const fillPath = () => (path ? ctx.fill(path, rule) : (shapePath(ctx, n), ctx.fill()));
   const shadows = n.effects.filter((e) => e.type === "drop-shadow" && e.visible !== false);
   const fills = n.fills.filter((p) => p.visible !== false);
 
@@ -341,7 +342,7 @@ function drawShape(ctx: CanvasRenderingContext2D, n: ViewportNode, doc: Viewport
   for (const e of n.effects) {
     if (e.type !== "inner-shadow" || e.visible === false) continue;
     ctx.save();
-    if (path) ctx.clip(path);
+    if (path) ctx.clip(path, rule);
     else (shapePath(ctx, n), ctx.clip());
     const t = ctx.getTransform();
     const k = Math.hypot(t.a, t.b);
@@ -362,6 +363,7 @@ function drawShape(ctx: CanvasRenderingContext2D, n: ViewportNode, doc: Viewport
     ctx.save();
     ctx.setLineDash(s.dash ?? []);
     if (path) {
+      if (s.round) ctx.lineCap = ctx.lineJoin = "round";
       ctx.lineWidth = s.width;
       ctx.stroke(path);
     } else if (s.align === "center") {

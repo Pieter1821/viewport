@@ -115,6 +115,11 @@
     "homepage": "https://github.com/sindresorhus/get-stream#readme"
   },
   {
+    "name": "gl-matrix",
+    "license": "MIT",
+    "homepage": "http://glmatrix.net"
+  },
+  {
     "name": "human-signals",
     "license": "Apache-2.0",
     "homepage": "https://git.io/JeluP"
@@ -178,6 +183,11 @@
     "name": "os-paths",
     "license": "MIT",
     "homepage": "https://github.com/rivy/js.os-paths#readme"
+  },
+  {
+    "name": "path-bool",
+    "license": "MIT",
+    "homepage": "https://r-flash.github.io/PathBool.js/"
   },
   {
     "name": "path-key",

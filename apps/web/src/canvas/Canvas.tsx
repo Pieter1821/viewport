@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { usedFonts,
+import { scalePath, usedFonts,
   apply,
   cornersOf,
   entranceEnd,
@@ -23,6 +23,7 @@ import { usedFonts,
 import type { Editor } from "../editor/editor";
 import { useEditorState } from "../editor/hooks";
 import { loadFonts } from "../fonts";
+import { drawPen, penDown, penDrag, pointDoubleClick, pointDown, pointDrag, type PenGesture } from "./pen";
 import { fontString, invalidateFrames, renderPage, setImageLoadCallback } from "./renderer";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -36,6 +37,7 @@ const GUIDE = "#FF3D8A";
 const SNAP_PX = 6;
 
 type Gesture =
+  | PenGesture
   | { kind: "pan"; lastX: number; lastY: number }
   | { kind: "marquee"; start: { x: number; y: number }; additive: NodeId[] }
   | { kind: "create"; tool: "frame" | "rectangle" | "ellipse" | "text"; start: { x: number; y: number }; current: { x: number; y: number } }
@@ -96,6 +98,8 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const spaceDown = useRef(false);
+  /** Where the pen would put its next point. */
+  const penAt = useRef<{ x: number; y: number } | null>(null);
   const size = useRef({ w: 0, h: 0, dpr: 1 });
   const frameReq = useRef(0);
   const [cursor, setCursor] = useState("default");
@@ -198,9 +202,9 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     }
 
     const sel = st.selection.filter((id) => doc.nodes[id]);
-    for (const id of sel) outlineNode(id, st.mode === "dev" ? DEV : ACCENT, 1);
+    for (const id of st.editingPath ? [] : sel) outlineNode(id, st.mode === "dev" ? DEV : ACCENT, 1);
     const sr = selectionRect(editor, sel);
-    if (sr && !st.editingTextId) {
+    if (sr && !st.editingTextId && !st.editingPath) {
       const a = toScreen({ x: sr.x, y: sr.y });
       const b = toScreen({ x: sr.x + sr.width, y: sr.y + sr.height });
       if (sel.length > 1) {
@@ -294,6 +298,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
       ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y);
     }
+    if (st.pen || st.editingPath) drawPen(ctx, editor, g?.kind === "pen" ? null : penAt.current);
     if (g?.kind === "create") {
       const r = normRect(g.start, g.current);
       const a = toScreen(r);
@@ -413,6 +418,22 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     }
     if (e.button !== 0) return;
 
+    if (st.tool === "pen") {
+      // The second press of a double-click ends the line where it is.
+      if (e.detail > 1 && st.pen && st.pen.length > 1) return editor.finishPen();
+      gesture.current = penDown(editor, p, e.shiftKey);
+      return;
+    }
+    if (st.editingPath) {
+      const g = pointDown(editor, p);
+      if (g === "stay") return;
+      if (g) {
+        gesture.current = g;
+        return;
+      }
+      editor.set({ editingPath: null });
+    }
+
     if (st.tool === "frame" || st.tool === "rectangle" || st.tool === "ellipse" || st.tool === "text") {
       gesture.current = { kind: "create", tool: st.tool, start: p, current: p };
       return;
@@ -491,6 +512,13 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const st = editor.state;
     if (!g) {
       if (spaceDown.current || st.tool === "hand") return setCursor("grab");
+      if (st.tool === "pen") {
+        penAt.current = p;
+        setCursor("crosshair");
+        if (st.pen) requestDraw();
+        return;
+      }
+      if (st.editingPath) return setCursor("default");
       const h = handleAt(s.x, s.y);
       setCursor(h ? HANDLE_CURSOR[h] : st.tool === "move" ? "default" : "crosshair");
       const path = hitTestPath(editor.doc, st.pageId, p);
@@ -499,12 +527,18 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       return;
     }
     // Deleted or undone in the middle of a drag: there is nothing left to drag.
-    const dragged = g.kind === "move" || g.kind === "resize" ? g.items.map((i) => i.id) : g.kind === "reorder" ? [g.id] : [];
+    const dragged = g.kind === "move" || g.kind === "resize" ? g.items.map((i) => i.id) : g.kind === "reorder" ? [g.id] : g.kind === "point" ? [g.node.id] : [];
     if (!dragged.every((id) => editor.doc.nodes[id])) {
       gesture.current = null;
       return;
     }
     switch (g.kind) {
+      case "pen":
+        penDrag(editor, g, p, e.shiftKey);
+        break;
+      case "point":
+        if (Math.hypot(p.x - g.start.x, p.y - g.start.y) * st.camera.zoom >= 2) pointDrag(editor, g, p, { shift: e.shiftKey, alt: e.altKey });
+        break;
       case "link":
         g.current = p;
         requestDraw();
@@ -606,6 +640,11 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const st = editor.state;
     if (!g) return;
     if (g.kind === "pan") setCursor(spaceDown.current || st.tool === "hand" ? "grab" : "default");
+    if (g.kind === "pen") {
+      penAt.current = null;
+      if (g.closing) editor.finishPen(true);
+    }
+    if (g.kind === "point") editor.store.breakMerge();
     if (g.kind === "marquee") editor.set({ marquee: null });
     if (g.kind === "create") {
       let r = normRect(g.start, g.current);
@@ -632,6 +671,8 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const s = local(e);
     const p = editor.screenToPage(s.x, s.y);
     const st = editor.state;
+    if (st.tool === "pen") return;
+    if (st.editingPath) return pointDoubleClick(editor, p);
     const path = hitTestPath(editor.doc, st.pageId, p);
     if (!path.length) return;
     const sel = st.selection[0];
@@ -640,6 +681,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       editor.set({ selection: [deepest], editingTextId: deepest });
       return;
     }
+    if (editor.doc.nodes[deepest]!.type === "vector" && st.mode === "design" && sel === deepest) return editor.editPath(deepest);
     // Step one level deeper than the current selection.
     const i = sel ? path.indexOf(sel) : -1;
     const next = path[Math.min(path.length - 1, i + 1)]!;
@@ -755,6 +797,8 @@ function applyResize(editor: Editor, g: Extract<Gesture, { kind: "resize" }>, p:
       width: Math.max(1, Math.round(it.node.width * sx)),
       height: Math.max(1, Math.round(it.node.height * sy)),
     };
+    // From the shape as it was, so that squeezing it flat and back loses nothing.
+    if (it.node.path) patch.path = scalePath(it.node.path, patch.width! / it.node.width, patch.height! / it.node.height);
     if (it.node.horizontalSizing === "hug" && sx !== 1) patch.horizontalSizing = "fixed";
     if (it.node.verticalSizing === "hug" && sy !== 1) patch.verticalSizing = "fixed";
     if (it.node.type === "text") {

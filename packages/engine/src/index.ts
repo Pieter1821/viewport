@@ -20,6 +20,7 @@ export * from "./motion";
 export * from "./instances";
 export * from "./icons";
 export * from "./fonts";
+export * from "./paths";
 export * from "./responsive";
 export * from "./clipboard";
 export * from "./states";

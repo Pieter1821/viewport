@@ -104,7 +104,7 @@ class SvgWriter {
   shape(n: ViewportNode, paintAttrs: string): string {
     if (n.type === "ellipse")
       return `<ellipse cx="${num(n.width / 2)}" cy="${num(n.height / 2)}" rx="${num(n.width / 2)}" ry="${num(n.height / 2)}" ${paintAttrs}/>`;
-    if (n.type === "vector") return `<path d="${esc(n.path ?? "")}" ${paintAttrs}/>`;
+    if (n.type === "vector") return `<path d="${esc(n.path ?? "")}"${n.evenOdd ? ' fill-rule="evenodd"' : ""} ${paintAttrs}/>`;
     const r = n.cornerRadius;
     if (Array.isArray(r) && r.some((v) => v !== r[0])) {
       const [tl, tr, br, bl] = r.map((v) => Math.min(v, n.width / 2, n.height / 2)) as [number, number, number, number];
@@ -171,7 +171,7 @@ class SvgWriter {
         if (st.paint.visible === false) continue;
         const dash = st.dash?.length ? ` stroke-dasharray="${st.dash.map(num).join(" ")}"` : "";
         // SVG strokes are centred; inside/outside are approximated by insetting the shape (debt register).
-        g.push(this.shape(n, `fill="none" ${this.paintAttr(st.paint, "stroke", n)} stroke-width="${num(st.width)}"${dash}`));
+        g.push(this.shape(n, `fill="none" ${this.paintAttr(st.paint, "stroke", n)} stroke-width="${num(st.width)}"${dash}${st.round ? ' stroke-linecap="round" stroke-linejoin="round"' : ""}`));
       }
       if (g.length) body.push(filter ? `<g${filter}>${g.join("")}</g>` : g.join(""));
     }

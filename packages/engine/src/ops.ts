@@ -1,3 +1,4 @@
+import { scalePath } from "./paths";
 import { isContainer, type Asset, type NodeId, type TokenGroup, type ViewportDocument, type ViewportNode } from "./model";
 import { validateNodeShape, type ValidationIssue } from "./validate";
 
@@ -113,9 +114,11 @@ export function applyOp(doc: ViewportDocument, op: Op): Op[] {
       for (const k of Object.keys(op.set)) {
         if (STRUCTURAL_KEYS.has(k)) throw new OpError(`Use create/move/delete to change ${k}`);
       }
+      // A drawn shape is stretched with its box.
+      const set: NodePatch = node.type === "vector" && op.set.path === undefined && (op.set.width !== undefined || op.set.height !== undefined) ? { ...op.set, path: scalePath(node.path ?? "", (op.set.width ?? node.width) / node.width, (op.set.height ?? node.height) / node.height) } : op.set;
       const before: Record<string, unknown> = {};
-      for (const k of Object.keys(op.set)) before[k] = structuredClone((node as unknown as Record<string, unknown>)[k]);
-      const next = { ...node, ...structuredClone(op.set) } as ViewportNode;
+      for (const k of Object.keys(set)) before[k] = structuredClone((node as unknown as Record<string, unknown>)[k]);
+      const next = { ...node, ...structuredClone(set) } as ViewportNode;
       // Keys explicitly set to undefined are removed.
       for (const [k, v] of Object.entries(op.set)) if (v === undefined) delete (next as unknown as Record<string, unknown>)[k];
       const issues = validateNodeShape(next);

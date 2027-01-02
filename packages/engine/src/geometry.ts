@@ -116,7 +116,10 @@ export function nodeContainsPoint(doc: ViewportDocument, id: NodeId, p: Point): 
       dy = (local.y - ry) / ry;
     return dx * dx + dy * dy <= 1;
   }
-  return local.x >= 0 && local.x <= n.width && local.y >= 0 && local.y <= n.height;
+  // A drawn line is thin: it can be picked up from a little beside it.
+  const slack = (side: number) => (n.type === "vector" ? Math.max(0, 8 - side) / 2 : 0);
+  const sx = slack(n.width), sy = slack(n.height);
+  return local.x >= -sx && local.x <= n.width + sx && local.y >= -sy && local.y <= n.height + sy;
 }
 
 /**

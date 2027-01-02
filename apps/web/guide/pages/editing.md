@@ -41,9 +41,31 @@ Pick a tool below the canvas, then click or drag.
 | Rectangle | R |
 | Ellipse | O |
 | Text | T |
+| Pen: lines, curves and shapes of your own | P |
 | Hand: drag the canvas around | H |
 
 With the frame tool you can also choose a size on the right, such as **Phone**, **Tablet** or **Desktop**.
+
+## Draw with the pen
+
+1. Press P, then click to put down points. Drag as you click to bend the line.
+2. Click the first point to close the shape. To end an open line, press Enter or double-click.
+
+Hold Shift to keep a line straight or at 45 degrees. Ctrl+Z takes back the last point. Colour and thickness are under **Fill** and **Stroke** on the right.
+
+To change a shape later, double-click it, or select it and press **Edit points**. This works on rectangles and ellipses too.
+
+| Do this | To |
+| --- | --- |
+| Drag a point or a handle | Move it. With Alt, a handle bends one side only |
+| Double-click the line | Add a point |
+| Double-click a point | Make it a curve or a corner |
+| Delete | Remove the chosen point |
+| Escape | Finish |
+
+## Combine shapes
+
+Select two or more rectangles, ellipses or drawn shapes. Under **Shape**, press **Join**, **Cut out**, **Overlap** or **Gap**. The result takes the colour of the lowest shape. Undo brings the separate shapes back.
 
 ## Move around
 
