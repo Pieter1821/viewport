@@ -9,13 +9,13 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once\.\s*Fits every screen\./);
 
   // The window narrows to a phone, where the site inside folds its menu into a button.
-  const site = page.frameLocator(".screen iframe");
+  const site = page.frameLocator(".hero .screen iframe");
   await expect(site.getByRole("link", { name: "Harvest" }).first()).toBeVisible();
   await expect.poll(() => site.locator("img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Phone" }).click();
   await expect(page.locator("#size")).toHaveText("390 wide");
   await expect(site.locator("header").getByRole("link", { name: "Harvest" }).first()).toBeHidden();
-  const width = () => page.locator(".screen").evaluate((s) => s.clientWidth);
+  const width = () => page.locator(".hero .screen").evaluate((s) => s.clientWidth);
   expect(await width()).toBe(390);
 
   // Its edge can be dragged, and moved with the arrow keys.

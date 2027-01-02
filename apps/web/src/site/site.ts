@@ -66,6 +66,28 @@ addEventListener("resize", () => size(width));
 // A phone opens on the phone layout, where the words can be read.
 size(stage.clientWidth < 600 ? NARROW : WIDE);
 
+// The bakery: its pages are links into the window, and the one on show is marked, also after a click inside it.
+const bakery = document.querySelector<HTMLElement>("#bakery")!;
+const shop = bakery.querySelector<HTMLIFrameElement>("iframe")!;
+const shopPane = bakery.querySelector<HTMLElement>(".screen")!;
+const fitShop = () => {
+  const room = shopPane.clientWidth;
+  const across = room < 600 ? NARROW : WIDE;
+  const scale = room / across;
+  shop.style.width = `${across}px`;
+  shop.style.height = `${shopPane.clientHeight / scale}px`;
+  shop.style.scale = String(scale);
+};
+fitShop();
+addEventListener("resize", fitShop);
+shop.addEventListener("load", () => {
+  const page = shop.contentWindow!.location.pathname;
+  for (const a of bakery.querySelectorAll<HTMLAnchorElement>(".sizes a")) {
+    if (a.pathname === page) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+});
+
 // The poster turns towards the pointer.
 const tilt = document.querySelector<HTMLElement>(".tilt")!;
 tilt.addEventListener("pointermove", (e) => {
