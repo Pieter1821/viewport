@@ -300,7 +300,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       title: "View and help",
       items: [
         { label: theme === "light" ? "Dark appearance" : "Light appearance", run: () => setTheme(theme === "light" ? "dark" : "light") },
-        { label: "Guide", run: () => void window.open("/guide/", "_blank", "noopener") },
+        { label: "Docs", run: () => void window.open("/docs/", "_blank", "noopener") },
         { label: "Keyboard shortcuts", run: () => setShowShortcuts(true) },
         { label: "Third-party licences", run: () => setShowLicences(true) },
       ],

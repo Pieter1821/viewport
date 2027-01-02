@@ -33,3 +33,6 @@ api.iconify.design; nothing else about the design is sent.
 
 Allowed: your own uploads, CC0, CC BY 4.0, and approved stock licences. Keep the creator, source
 page, licence and credit line with every image. No stock service is connected yet.
+
+The pictures in `apps/web/public/guide` are screenshots of Viewport. The bread in them was drawn by code for
+this project and has no other source.

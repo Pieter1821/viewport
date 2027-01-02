@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { docs, docsEntries } from "./guide/plugin.ts";
 import { memoryStore, shareHandler } from "../../packages/engine/src/sharing.ts";
 
 /** While developing, client links are served from memory by the same code that runs online. */
@@ -23,7 +24,7 @@ function clientLinks(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), clientLinks()],
+  plugins: [react(), clientLinks(), docs()],
   server: {
     port: 5199,
     strictPort: true,
@@ -31,6 +32,6 @@ export default defineConfig({
     // until the server restarts, and the app shows a blank page (seen on Windows).
     watch: { awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 20 } },
   },
-  // The landing page is at the root; the editor is at /app/.
-  build: { target: "es2022", sourcemap: true, rollupOptions: { input: { site: "index.html", app: "app/index.html", review: "r/index.html", guide: "guide/index.html" } } },
+  // The landing page is at the root, the editor at /app/ and the docs at /docs/.
+  build: { target: "es2022", sourcemap: true, rollupOptions: { input: { site: "index.html", app: "app/index.html", review: "r/index.html", guide: "guide/index.html", ...docsEntries() } } },
 });

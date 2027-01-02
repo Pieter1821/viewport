@@ -27,7 +27,7 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 ## Try it
 
-<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer, except for the pages you publish. The [guide](https://viewport-design.vercel.app/guide/) shows how to use it.
+<https://viewport-design.vercel.app> explains what it does; the editor is at [/app/](https://viewport-design.vercel.app/app/). Your designs stay on your computer, except for the pages you publish. The [docs](https://viewport-design.vercel.app/docs/) show how to use it.
 
 ## Client links
 
@@ -89,7 +89,7 @@ Browser tests use Microsoft Edge locally and Chromium in CI. If a dev server is 
 | --- | --- |
 | `packages/engine` | Document model, layout, undo, templates, export and publishing |
 | `packages/cli` | Command line, share server and MCP server |
-| `apps/web` | The editor |
+| `apps/web` | The editor, the landing page and the docs (Markdown in `apps/web/guide/pages`) |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache-2.0](LICENSE).
 
@@ -105,6 +105,8 @@ cd path/to/your-site   # then run claude, codex or grok, or open VS Code, and de
 and keeps any file that is already there. The paths it writes are for your computer. Agents can only change files inside that
 folder, and publishing never replaces a page Viewport did not make.
 Publishing writes semantic HTML and CSS, one file per page. Forms in it do not send anything.
+
+The [MCP docs](https://viewport-design.vercel.app/docs/mcp/) have the setup for each tool, a worked example and every tool's settings.
 
 Assistants that run in the cloud, such as Grok Bot, need a web address:
 

@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "allowImportingTsExtensions": true, "types": ["vite/client"] },
-  "include": ["src", "test", "vite.config.ts"]
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "allowImportingTsExtensions": true, "types": ["vite/client", "node"] },
+  "include": ["src", "test", "guide", "vite.config.ts"]
 }
