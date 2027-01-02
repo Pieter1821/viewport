@@ -20,11 +20,15 @@ Under **Text** you find the font, weight, size, line height, letter spacing and 
 
 ## Fonts
 
-Pick a font from the list, or type the name of one that is on your computer.
+These fonts come with Viewport and look the same for every visitor: Inter, DM Sans, Manrope, Outfit, Space Grotesk, Playfair Display, Lora, JetBrains Mono and Caveat. They are part of the page, so nothing is loaded from another site.
+
+To use another font, press **Add a font file** and choose a `.woff2`, `.woff`, `.ttf` or `.otf` file of up to 1 MB. It becomes part of your design and of the pages you publish. Add one file for each weight, named as the maker named it, such as `Brandon-Bold.woff2`.
 
 :::note
-Fonts are not part of a published page. If a visitor does not have the font, their browser uses a similar one, and lines can break in other places. Segoe UI, Arial and Georgia are on many computers. Check your page on another device before you send it.
+Check that the font's licence lets you use it on a website.
 :::
+
+You can also type the name of a font that is on your computer. That one is not part of the page, and visitors who do not have it see a similar font. The fonts that come with Viewport cover the Latin letters of most western European languages.
 
 ## Copy a look
 

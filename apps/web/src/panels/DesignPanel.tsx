@@ -16,6 +16,7 @@ import {
 } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
+import { BUNDLED_FONTS, bundledFont, readFont } from "../fonts";
 import { PRESETS as SCREENS } from "../editor/editor";
 import { DarkColours, DarkPicture } from "./DarkMode";
 import { StatesSection } from "./States";
@@ -24,6 +25,7 @@ import { copiesOf, copyOf } from "@viewport/engine";
 import { ENTRANCES, isAnimated, LOOPS } from "@viewport/engine";
 import { FLAT, STYLES, type Tilt } from "@viewport/engine";
 import { SAMPLE_MODEL, type Scene } from "@viewport/engine";
+import type { Asset } from "@viewport/engine";
 import { componentOf } from "../editor/parts";
 import { ColorField, IconButton, NumberField, Section, Segmented, Select } from "./controls";
 import { WebsiteSections } from "./Website";
@@ -49,7 +51,8 @@ function useCommit(editor: Editor) {
 }
 
 const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => ({ value: String(w), label: { 100: "Thin", 200: "Extra Light", 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra Bold", 900: "Black" }[w]! }));
-const FONTS = ["Inter", "Segoe UI", "Arial", "Georgia", "Roboto", "Helvetica Neue", "system-ui", "ui-monospace"];
+/** Fonts a computer may have. They are not part of a published page. */
+const LOCAL_FONTS = ["Segoe UI", "Arial", "Georgia", "Roboto", "Helvetica Neue", "system-ui", "ui-monospace"];
 
 export function DesignPanel({ editor }: { editor: Editor }) {
   useRevision(editor);
@@ -514,6 +517,20 @@ function TextSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] 
   const ids = nodes.map((n) => n.id);
   const style = (patch: Partial<NonNullable<ViewportNode["textStyle"]>>, live?: boolean) => commit("Text style", ids, (n) => ({ textStyle: { ...n.textStyle!, ...patch, token: undefined } }), live);
   const s = (get: (t: NonNullable<ViewportNode["textStyle"]>) => unknown) => common(nodes, (n) => get(n.textStyle!));
+  const picker = useRef<HTMLInputElement>(null);
+  const family = s((t) => t.fontFamily) as string | null;
+  const own = [...new Set(Object.values(editor.doc.assets).flatMap((a) => a.font?.family ?? []))];
+  /** The font file goes into the design, so it also looks right in other programs that publish it. */
+  const use = (asset: Asset) => {
+    const ops: Op[] = ids.filter((id) => editor.doc.nodes[id]).map((id) => ({ op: "update", id, set: { textStyle: { ...editor.doc.nodes[id]!.textStyle!, fontFamily: asset.font!.family, token: undefined } } }));
+    editor.transact("Font", [{ op: "putAsset", asset }, ...ops]);
+  };
+  const setFont = async (name: string) => {
+    // Inter is added when a page is made: nearly every design uses it.
+    const asset = own.includes(name) || name === "Inter" ? null : await bundledFont(name)?.catch(() => null);
+    if (asset) use(asset);
+    else style({ fontFamily: name });
+  };
   return (
     <Section title="Text">
       {nodes.length === 1 && (
@@ -521,13 +538,29 @@ function TextSection({ editor, nodes }: { editor: Editor; nodes: ViewportNode[] 
       )}
       <label className="select">
         <span className="field-label static">Font</span>
-        <input list="font-list" className="font-input" value={(s((t) => t.fontFamily) as string) ?? ""} placeholder="Mixed" onChange={(e) => style({ fontFamily: e.target.value })} />
+        <input list="font-list" className="font-input" value={(s((t) => t.fontFamily) as string) ?? ""} placeholder="Mixed" onChange={(e) => void setFont(e.target.value)} />
         <datalist id="font-list">
-          {FONTS.map((f) => (
+          {[...new Set([...own, ...BUNDLED_FONTS, ...LOCAL_FONTS])].map((f) => (
             <option key={f} value={f} />
           ))}
         </datalist>
       </label>
+      {family && <p className="hint">{own.includes(family) || BUNDLED_FONTS.includes(family) ? "Looks the same for every visitor." : "Visitors see this font only if their computer has it."}</p>}
+      <button className="text-btn" onClick={() => picker.current!.click()}>
+        Add a font file
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        accept=".woff2,.woff,.ttf,.otf"
+        aria-label="Font file"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) use(await readFont(file));
+        }}
+      />
       <div className="grid2">
         <Select label="Weight" value={(s((t) => String(t.fontWeight)) as string) ?? null} options={WEIGHTS} onChange={(v) => style({ fontWeight: +v })} />
         <NumberField label="Size" value={s((t) => t.fontSize) as number | null} min={1} onChange={(v, live) => style({ fontSize: v }, live)} />

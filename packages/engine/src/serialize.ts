@@ -1,3 +1,4 @@
+import { fontAssets } from "./fonts";
 import { DOCUMENT_FORMAT, SCHEMA_VERSION, type ViewportDocument } from "./model";
 import { ValidationError, validateDocument } from "./validate";
 
@@ -37,7 +38,8 @@ export function serializeDocument(doc: ViewportDocument): string {
 /** Deleted and recoloured pictures stay in memory for undo, but are not written to the file. */
 function usedAssets(doc: ViewportDocument): ViewportDocument["assets"] {
   const references = JSON.stringify(doc.nodes);
-  return Object.fromEntries(Object.entries(doc.assets).filter(([id]) => references.includes(`"${id}"`)));
+  const fonts = new Set(fontAssets(doc).map((a) => a.id));
+  return Object.fromEntries(Object.entries(doc.assets).filter(([id]) => fonts.has(id) || references.includes(`"${id}"`)));
 }
 
 /** Parse, migrate and validate. Throws ValidationError with every issue found. */

@@ -6,6 +6,7 @@
 | --- | --- |
 | Designs kept in the browser | As many as the browser has room for |
 | Picture you add | 10 MB |
+| Font file you add | 1 MB |
 | 3D model you add | 2.5 MB, not compressed |
 | Published page | 4 MB, pictures included |
 | Links made or updated | 30 an hour |
@@ -31,7 +32,7 @@ The same design was changed in both. Each version is kept: press **⋯**, then *
 
 ## The font looks different for my client
 
-They do not have the font. Fonts are [not part of the page](styling.md#fonts).
+The font is one from your own computer, and they do not have it. [Use one that comes with Viewport, or add the font file](styling.md#fonts).
 
 ## My form does not send anything
 

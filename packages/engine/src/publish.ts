@@ -1,3 +1,4 @@
+import { fontCss } from "./fonts";
 import { worldBounds } from "./geometry";
 import { creditsComment } from "./icons";
 import { adapted, BREAKPOINTS, type Breakpoint } from "./responsive";
@@ -162,16 +163,17 @@ function tintStyle(doc: ViewportDocument, tint: string): string {
 }
 
 export function shell(title: string, csp: string, css: string, body: string, script: string, doc?: ViewportDocument): string {
+  const fonts = doc ? fontCss(doc) : "";
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta http-equiv="Content-Security-Policy" content="${csp}${fonts && "; font-src data:"}">
 <meta name="generator" content="Viewport">
 <title>${esc(title)}</title>
 ${doc ? creditsComment(doc) : ""}
-<style>${css}</style>
+<style>${fonts}${css}</style>
 </head>
 <body>
 ${body}

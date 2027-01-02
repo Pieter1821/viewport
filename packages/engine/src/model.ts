@@ -253,6 +253,8 @@ export interface Asset {
   credit?: AssetCredit;
   /** Set on icons, so their colour can be changed. */
   icon?: { body: string; width: number; height: number; color: string };
+  /** Set on a font file: the family it belongs to, and its weight or range of weights. */
+  font?: { family: string; weight: string };
 }
 
 export interface AssetCredit {

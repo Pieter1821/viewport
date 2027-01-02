@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
+import { usedFonts,
   apply,
   cornersOf,
   entranceEnd,
@@ -22,6 +22,7 @@ import {
   type ViewportNode, darkened, hasDarkMode, type ViewportDocument } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useEditorState } from "../editor/hooks";
+import { loadFonts } from "../fonts";
 import { fontString, invalidateFrames, renderPage, setImageLoadCallback } from "./renderer";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -323,10 +324,21 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   }, [editor]);
   useEffect(() => {
     // Fonts arriving late change text metrics: re-measure and redraw.
-    document.fonts?.ready.then(() => {
+    const settle = () => {
       editor.store.relayoutAll();
+      invalidateFrames(editor.doc, "all");
       requestDraw();
-    });
+    };
+    void document.fonts?.ready.then(settle);
+    let known = "";
+    const look = () => {
+      const now = [...usedFonts(editor.doc)].sort().join("|");
+      if (now === known) return;
+      known = now;
+      void loadFonts(editor.doc).then((changed) => changed && settle());
+    };
+    look();
+    return editor.store.subscribe(look);
   }, [editor]);
 
   useLayoutEffect(() => {

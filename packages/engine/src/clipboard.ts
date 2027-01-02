@@ -1,3 +1,4 @@
+import { fontAssets } from "./fonts";
 import { newId } from "./factory";
 import { remapInteractive } from "./states";
 import { isContainer, type Asset, type NodeId, type ViewportDocument, type ViewportNode } from "./model";
@@ -14,6 +15,7 @@ export function copyLayers(doc: Readonly<ViewportDocument>, ids: NodeId[]): Clip
   const all = ids.flatMap((id) => subtreeIds(doc as ViewportDocument, id));
   const nodes = Object.fromEntries(all.map((id) => [id, structuredClone(doc.nodes[id]!)]));
   const used = new Set(all.flatMap((id) => [nodes[id]!.assetId, nodes[id]!.scene?.assetId]));
+  for (const a of fontAssets(doc, all)) used.add(a.id);
   return { roots: [...ids], nodes, assets: Object.values(doc.assets).filter((a) => used.has(a.id)) };
 }
 

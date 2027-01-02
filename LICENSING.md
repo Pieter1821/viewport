@@ -11,11 +11,11 @@ Excluded by default: paid-only, non-commercial, unverified, restricted redistrib
 `pnpm licences` checks every shipped dependency and runs in CI. The web build writes their copyright
 and licence notices to `/licences.txt`, so they travel with the site.
 
-Exceptions, each for one package:
+Exceptions, each for a named package:
 
 | Package | Licence | Why |
 | --- | --- | --- |
-| `@fontsource-variable/inter` | OFL-1.1 | The Inter typeface. OFL is free to bundle and ship; the font may not be sold on its own. |
+| `@fontsource-variable/…` | OFL-1.1 | The typefaces Caveat, DM Sans, Inter, JetBrains Mono, Lora, Manrope, Outfit, Playfair Display and Space Grotesk. OFL is free to bundle and ship, also inside a published page; a font may not be sold on its own. Each page names its fonts and their licence in an HTML comment. |
 | `@resvg/resvg-wasm` | MPL-2.0 | Renders PNGs in the command line tool. Used unchanged; MPL only asks that changes to its own files be published. |
 
 Not used, on purpose: GSAP (its licence bars no-code animation builders without permission) and

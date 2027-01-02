@@ -13,6 +13,7 @@ import { createCanvasMeasurer } from "./canvas/renderer";
 import { PublishDialog } from "./panels/PublishDialog";
 import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
+import { loadFont, withFonts } from "./fonts";
 import { Designs } from "./panels/Designs";
 import { DevPanel } from "./panels/DevPanel";
 import { Licences } from "./panels/Licences";
@@ -47,7 +48,9 @@ export function App() {
   useEffect(() => {
     requestPersistentStorage();
     const params = new URLSearchParams(location.search);
-    lastDesign().then((last) => {
+    // New designs are set in Inter, so its widths are known before anything is measured. A slow connection is not waited for.
+    const inter = loadFont("Inter").catch(() => undefined);
+    Promise.all([lastDesign(), Promise.race([inter, new Promise((r) => setTimeout(r, 2000))])]).then(([last]) => {
       // ?stress=100x100 opens a generated benchmark document (frames x layers per frame).
       const stress = params.get("stress")?.match(/^(\d{1,4})x(\d{1,4})$/);
       const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : last?.doc ?? (params.has("start") ? buildSampleDocument(measurer) : buildTemplate("blank", measurer));
@@ -241,11 +244,11 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
       const name = safeName(editor.doc.name);
       if (kind === "site") {
         // A website of several pages is handed over as one zip.
-        const files = publishFiles(editor.store.doc, options);
+        const files = publishFiles(withFonts(editor.store.doc), options);
         if (files.length > 1) return downloadBlob(zip(files.map((f) => ({ name: f.name, text: f.html }))), `${name}.zip`);
       }
       const build = kind === "review" ? buildReviewPage : kind === "showcase" ? buildShowcase : publishDocument;
-      const blob = new Blob([build(editor.store.doc, options)], { type: "text/html" });
+      const blob = new Blob([build(withFonts(editor.store.doc), options)], { type: "text/html" });
       if (kind !== "preview") return downloadBlob(blob, `${name}${kind === "review" ? " review" : kind === "showcase" ? " 3D" : ""}.html`);
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
@@ -261,7 +264,7 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
   const stopPlaying = useCallback(() => setPlaying(null), []);
   const prototype = (then: (html: string) => void) => {
     try {
-      then(buildPrototype(editor.store.doc, { measurer, pageId: st.pageId }));
+      then(buildPrototype(withFonts(editor.store.doc), { measurer, pageId: st.pageId }));
     } catch (e) {
       setError((e as Error).message);
     }

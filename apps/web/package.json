@@ -12,7 +12,15 @@
     "brand": "node scripts/derive-logo.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/caveat": "^6.0.3",
+    "@fontsource-variable/dm-sans": "^6.0.2",
     "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.3",
+    "@fontsource-variable/lora": "^6.0.3",
+    "@fontsource-variable/manrope": "^6.0.1",
+    "@fontsource-variable/outfit": "^6.0.1",
+    "@fontsource-variable/playfair-display": "^6.0.2",
+    "@fontsource-variable/space-grotesk": "^6.0.2",
     "@viewport/engine": "workspace:*",
     "lucide-react": "^1.96.0",
     "lucide-static": "^1.96.0",

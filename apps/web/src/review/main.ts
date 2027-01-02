@@ -1,5 +1,6 @@
 import { pageFiles, parseDocument, publishFiles, sitePages, type ViewportDocument } from "@viewport/engine";
 import { createCanvasMeasurer } from "../canvas/renderer";
+import { loadFonts } from "../fonts";
 
 /** The page a client opens: the design runs as it would when published, in a frame sealed off from this site. */
 const id = location.pathname.split("/").filter(Boolean)[1] ?? "";
@@ -74,8 +75,9 @@ async function open() {
   const response = await fetch(`/api/share?id=${encodeURIComponent(id)}`);
   const value = (await response.json()) as { document: string; error?: string };
   if (!response.ok) throw new Error(value.error ?? "Something went wrong.");
-  await document.fonts.ready;
-  show(parseDocument(value.document));
+  const doc = parseDocument(value.document);
+  await loadFonts(doc);
+  show(doc);
 }
 
 open().catch((error: Error) => {
