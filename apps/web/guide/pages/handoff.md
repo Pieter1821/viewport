@@ -29,7 +29,7 @@ Select nothing in **Dev**. You can copy or download:
 
 ## Leave a note
 
-Select a layer in **Design** and write a **Developer note**, such as "Stays at the top while you scroll". Notes show in **Dev** and never on a published page.
+Select a layer in **Website** and write a **Developer note**, such as "Stays at the top while you scroll". Notes show in **Dev** and never on a published page.
 
 ## Let an AI tool build it
 

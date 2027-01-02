@@ -47,15 +47,12 @@ import {
   type ViewportNode,
   sampleOps,
   BRUSHES,
-  eraseOutline,
   mirrorOutline,
   strokeOutline,
   type BrushKind,
   type BrushStroke,
-  nearestOnPath,
   outlineOf,
   parsePath,
-  pathBounds,
   pathPatch,
   removePoint,
   transformPath,
@@ -99,6 +96,8 @@ export interface EditorState {
   hover: NodeId | null;
   tool: Tool;
   mode: Mode;
+  /** The Draw workspace: brushes and canvases, without the parts for websites. */
+  drawing: boolean;
   /** Animations being previewed on the canvas. */
   playing: { ids: NodeId[]; start: number } | null;
   camera: Camera;
@@ -145,6 +144,14 @@ export const PRESETS = [
   { id: "phoneCard", label: "Phone card", width: 358, height: 0 },
   { id: "tabletCard", label: "Tablet card", width: 394, height: 0 },
 ] as const;
+/** Empty canvases for the Draw workspace. */
+export const CANVASES = [
+  { id: "landscape", label: "Landscape", width: 1600, height: 1200 },
+  { id: "portrait", label: "Portrait", width: 1200, height: 1600 },
+  { id: "square", label: "Square", width: 1200, height: 1200 },
+  { id: "wide", label: "Wide", width: 1920, height: 1080 },
+] as const;
+export type CanvasId = (typeof CANVASES)[number]["id"];
 export type PresetId = (typeof PRESETS)[number]["id"];
 
 export class Editor {
@@ -164,6 +171,7 @@ export class Editor {
       hover: null,
       tool: "move",
       mode: "design",
+      drawing: store.doc.purpose === "drawing",
       playing: null,
       camera: { x: -80, y: -80, zoom: 1 },
       editingTextId: null,
@@ -433,7 +441,7 @@ export class Editor {
     if (kind !== "eraser") this.drewWith = kind;
     this.setBrush({ kind: erase ? "eraser" : this.drewWith });
     const fresh = this._state.tool !== "brush";
-    this.set({ tool: "brush" });
+    this.set({ tool: "brush", drawing: true });
     // The brushes lie over the bottom of the view. A screen that is seen whole moves up, so that all of it can be drawn on.
     if (!fresh || !view) return;
     const room = view.h - (view.w < 700 ? 240 : 190);
@@ -498,37 +506,12 @@ export class Editor {
     this.strokes.push(node.id);
   }
 
-  /** A layer and everything around it, up to the page. */
-  private within(id: NodeId): ViewportNode[] {
-    const out: ViewportNode[] = [];
-    for (let n: ViewportNode | undefined = this.doc.nodes[id]; n?.parentId; n = this.doc.nodes[n.parentId]) out.push(n);
-    return out;
-  }
-
   /** Rub out the parts of drawn shapes under the stroke. */
   async eraseStroke(stroke: BrushStroke, middle: { x: number; y: number }) {
     const rubber = this.strokeShape(stroke, middle);
     if (!rubber.length) return;
-    const { combinePaths } = await import("./combine");
-    const b = pathBounds(rubber);
-    const ops: Op[] = [];
-    for (const id of subtreeIds(this.doc as ViewportDocument, this._state.pageId)) {
-      const n = this.doc.nodes[id]!;
-      if (n.type !== "vector" || !n.path || copyOf(this.doc, id)) continue;
-      if (this.within(id).some((a) => !a.visible || a.locked)) continue;
-      const w = worldBounds(this.doc, id);
-      if (w.x > b.x + b.width || w.x + w.width < b.x || w.y > b.y + b.height || w.y + w.height < b.y) continue;
-      const subs = parsePath(n.path);
-      // A line without a filling has nothing to cut a piece from: it goes as a whole when it is rubbed over.
-      if (!n.fills.length) {
-        const near = stroke.samples.some((p) => (nearestOnPath(transformPath(subs, worldMatrix(this.doc, id)), p)?.distance ?? Infinity) < stroke.size / 2);
-        if (near) ops.push({ op: "delete", id });
-        continue;
-      }
-      const left = eraseOutline(subs, !!n.evenOdd, transformPath(rubber, invert(worldMatrix(this.doc, id))), (shapes) => parsePath(combinePaths(shapes, "subtract")));
-      if (!left) continue;
-      ops.push(left.length ? { op: "update", id, set: { ...pathPatch(left, n), evenOdd: undefined } } : { op: "delete", id });
-    }
+    const { eraseOps } = await import("@viewport/engine/combine");
+    const ops = eraseOps(this.doc, this._state.pageId, stroke, rubber);
     if (ops.length) this.transact("Erase", ops);
     this.store.breakMerge();
   }
@@ -589,7 +572,7 @@ export class Editor {
     // In the order they are stacked, the lowest first.
     const stacked = [...ids].filter((id) => hasOutline(this.doc.nodes[id]!)).sort((a, b) => order(this.doc, a) - order(this.doc, b));
     if (stacked.length < 2) return;
-    const { combinePaths } = await import("./combine");
+    const { combinePaths } = await import("@viewport/engine/combine");
     if (!stacked.every((id) => this.doc.nodes[id])) return;
     const low = this.doc.nodes[stacked[0]!]!;
     const shapes = stacked.map((id) => ({ path: writePath(transformPath(outlineOf(this.doc.nodes[id]!), worldMatrix(this.doc, id))), evenOdd: !!this.doc.nodes[id]!.evenOdd }));
@@ -1152,6 +1135,14 @@ export class Editor {
   }
 
   /** A new phone, tablet or desktop screen, or a card, beside what is there. */
+  addCanvas(canvas: CanvasId): NodeId {
+    const { label, width, height } = CANVASES.find((c) => c.id === canvas)!;
+    const node = createNode("frame", { parentId: this.state.pageId, name: `${label} canvas`, ...this.nextSpot(), width, height, fills: [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }] });
+    this.transact("Add canvas", [{ op: "create", node }]);
+    this.set({ selection: [node.id] });
+    return node.id;
+  }
+
   addPreset(preset: PresetId): NodeId {
     const { label, width, height } = PRESETS.find((p) => p.id === preset)!;
     const at = this.nextSpot();

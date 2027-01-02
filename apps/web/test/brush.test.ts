@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BRUSHES, eraseOutline as erase, mirrorOutline as mirrored, parsePath, pathBounds, strokeOutline, type BrushKind, type BrushSample as Sample, type Subpath } from "@viewport/engine";
-import { combinePaths } from "../src/editor/combine";
+import { combinePaths } from "@viewport/engine/combine";
 
 const line = (n: number, step = 6): Sample[] => Array.from({ length: n }, (_, i) => ({ x: 100 + i * step, y: 200 + Math.sin(i / 6) * 20, time: i * 16 }));
 const draw = (kind: BrushKind, samples: Sample[], size = 40) => strokeOutline({ kind, size, samples, seed: 3, zoom: 1 });

@@ -138,6 +138,11 @@ function ribbon(spots: Spot[]): Subpath[] {
   const start = cap(spots[0]!, { x: -way[0]!.x, y: -way[0]!.y }, back.at(-1)!, there[0]!);
   return [{ points: [...there, end, ...back, start], closed: true }];
 }
+/** A round brush pressed down and lifted: full in the middle, narrower at both ends. */
+export function taperOutline(points: Point[], size: number): Subpath[] {
+  const last = points.length - 1;
+  return ribbon(points.map((p, k) => ({ x: p.x, y: p.y, w: size * (last ? 0.5 + 0.5 * Math.sin((Math.PI * (k + 0.5)) / (last + 1)) : 0.9) })));
+}
 function dot(p: Point, r: number): Subpath {
   const k = r * ROUND;
   const at = (x: number, y: number, hx: number, hy: number): PathPoint => ({ x: p.x + x, y: p.y + y, in: { x: p.x + x - hx, y: p.y + y - hy }, out: { x: p.x + x + hx, y: p.y + y + hy } });

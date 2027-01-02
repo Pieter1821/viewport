@@ -21,6 +21,7 @@ import {
 } from "@viewport/engine";
 import { DocumentSource, readDocumentFile, saveDocumentFile, writeFileAtomic } from "./files";
 import { initAgentProject } from "./agent";
+import { LiveLink } from "./live";
 import { runMcp, runMcpHttp } from "./mcp";
 import { renderNodePng } from "./render";
 import { createShareServer, reviewPath } from "./share";
@@ -41,9 +42,11 @@ Usage:
   viewport share <file> [--port <n>] [--lan]        Client review link, saves feedback
   viewport tokens export <file> [--format css|dtcg] [-o <out>]
   viewport design-md generate <file> [-o <out>]
-  viewport mcp [--doc <file>]... [--dir <folder>]   MCP server over stdio (read-only)
+  viewport mcp                                      MCP server for the editor in your browser
+      --doc, --dir   Work with these files instead (read-only)
       --write        Let it change the files in --dir
       --http         Serve it at a secret local address instead (--port, default 7717)
+      --editor       The address of your own copy of the editor
 
 Options:
   --json        Machine-readable output
@@ -106,6 +109,7 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
       help: { type: "boolean", short: "h" },
       write: { type: "boolean" },
       http: { type: "boolean" },
+      editor: { type: "string" },
       showcase: { type: "boolean" },
     },
   });
@@ -252,10 +256,14 @@ export async function runCli(argv: string[], io: Io = { out: (s) => process.stdo
         return 0;
       }
       case "mcp": {
-        if (!values.doc?.length && !values.dir) throw new CliError("viewport mcp needs --doc <file> or --dir <folder>.", 2);
         if (values.write && !values.dir) throw new CliError("--write needs --dir <folder>: agents only change files in that folder.", 2);
         const source = new DocumentSource({ files: values.doc, dir: values.dir });
         const writeDir = values.write ? values.dir : undefined;
+        // Given files to read, it only reads. Otherwise it may also work with the editor, once the person allows it there.
+        if (writeDir || (!values.doc?.length && !values.dir)) {
+          if (values.editor && !/^https?:\/\/[^/]+/.test(values.editor)) throw new CliError("--editor must be an address, such as http://localhost:5199", 2);
+          source.live = new LiveLink(values.editor);
+        }
         if (values.http) {
           const port = values.port === undefined ? 7717 : Number(values.port);
           if (!Number.isInteger(port) || port < 0 || port > 65535) throw new CliError("--port must be a number from 0 to 65535.", 2);

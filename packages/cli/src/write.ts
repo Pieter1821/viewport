@@ -17,21 +17,24 @@ import {
   restyle,
   STYLES,
   TEMPLATES,
-  validateDocument,
   publishFiles,
   type Op,
-  type ViewportDocument,
   type ViewportNode,
 } from "@viewport/engine";
-import { DocumentSource, EXTENSION, readDocumentFile, saveDocumentFile, writeFileAtomic } from "./files";
+import type { Changes } from "./changes";
+import { registerDrawTools } from "./draw";
+import { DocumentSource, EXTENSION, saveDocumentFile, writeFileAtomic } from "./files";
 
 /**
  * Tools that let an agent make and change designs. They are offered only when
- * the server is started with --write. New files stay in its folder; documents
+ * the server is started with --write, or for the design open in the editor when
+ * it is started without a folder. New files stay in its folder; documents
  * named with --doc can be changed wherever they are.
  */
 
 const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+/** These remove something, so an assistant that asks before such things will ask. */
+const TAKES_AWAY = new Set(["delete_layer", "erase_strokes", "undo_change", "restore_checkpoint"]);
 const docId = z.string().optional().describe("Document id or file name. Optional when only one document is open.");
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
@@ -138,34 +141,28 @@ function pictureSize(data: Buffer): { width: number; height: number; mime: strin
   throw new Error("Only PNG and JPEG pictures can be added.");
 }
 
-export function registerWriteTools(server: McpServer, source: DocumentSource, dir: string, json: (value: unknown) => unknown, fail: (message: string) => unknown) {
-  const root = resolve(dir);
-  const tool = <S extends z.ZodObject>(name: string, title: string, description: string, inputSchema: S, run: (args: z.infer<S>) => unknown) =>
-    server.registerTool(name, { title, description, inputSchema, annotations: WRITES }, (async (args: z.infer<S>) => {
+export function registerWriteTools(server: McpServer, source: DocumentSource, dir: string | undefined, changes: Changes, json: (value: unknown) => unknown, fail: (message: string) => unknown) {
+  const root = resolve(dir ?? ".");
+  const tool = <S extends z.ZodObject>(name: string, title: string, description: string, inputSchema: S, run: (args: z.infer<S>) => unknown, writes = true) =>
+    server.registerTool(name, { title, description, inputSchema, annotations: writes ? (TAKES_AWAY.has(name) ? { ...WRITES, destructiveHint: true } : WRITES) : { ...WRITES, readOnlyHint: true, idempotentHint: true } }, (async (args: z.infer<S>) => {
       try {
+        await source.refresh();
         return json(await run(args));
       } catch (e) {
         return fail((e as Error).message);
       }
     }) as never);
 
-  /** Change a document on disk in one validated step. */
-  const edit = <T>(documentId: string | undefined, change: (store: DocumentStore) => T): T => {
-    const path = source.pathOf(documentId);
-    const store = new DocumentStore(readDocumentFile(path));
-    const result = change(store);
-    const issues = validateDocument(store.doc);
-    if (issues.length) throw new Error(`That would break the document: ${issues[0]!.message}`);
-    saveDocumentFile(path, store.doc as ViewportDocument);
-    return result;
-  };
+  const edit = <T>(documentId: string | undefined, label: string, change: (store: DocumentStore) => T) => changes.edit(documentId, label, change);
+  /** These work with files, so they need a folder to keep them in. */
+  const folderTool = (dir ? tool : () => undefined) as typeof tool;
   const need = (store: DocumentStore, id: string) => {
     const n = store.doc.nodes[id];
     if (!n) throw new Error(`Node "${id}" not found.`);
     return n;
   };
 
-  tool("create_document", "Create document", `Start a new website design. Templates: blank, ${TEMPLATES.map((t) => t.key).join(", ")}.`, z.object({ file: z.string(), name: z.string().optional(), template: z.string().default("blank") }), ({ file, name, template }) => {
+  folderTool("create_document", "Create document", `Start a new website design. Templates: blank, ${TEMPLATES.map((t) => t.key).join(", ")}.`, z.object({ file: z.string(), name: z.string().optional(), template: z.string().default("blank") }), ({ file, name, template }) => {
     const path = inside(root, file, EXTENSION);
     if (existsSync(path)) throw new Error("That file already exists.");
     const doc = buildTemplate(template);
@@ -215,11 +212,11 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
   };
 
   tool("add_layer", "Add layer", "Add one screen or layer you design yourself. Omit parentId for a new screen on the page. For more than one, use add_layers.", z.object({ documentId: docId, parentId: z.string().optional(), type: kind, index: z.number().int().min(0).optional(), props: props.default({}) }), ({ documentId, parentId, type, index, props: p }) =>
-    edit(documentId, (store) => ({ nodeId: place(store, parentId, type, p, index) })),
+    edit(documentId, "Add layer", (store) => ({ nodeId: place(store, parentId, type, p, index) })),
   );
 
   tool("add_layers", "Add layers", "Add a whole screen or section at once: a tree of layers, each with its children, which may include ready-made components. Omit parentId to add screens to the page. If any layer is wrong, nothing is added. Returns the ids, in the same shape.", z.object({ documentId: docId, parentId: z.string().optional(), index: z.number().int().min(0).optional(), layers: z.array(layer).min(1) }), ({ documentId, parentId, index, layers }) =>
-    edit(documentId, (store) => {
+    edit(documentId, "Add layers", (store) => {
       let count = 0;
       const add = (l: Layer, parent: string | undefined, at?: number): Added => {
         if (++count > MOST_LAYERS) throw new Error(`That is more than ${MOST_LAYERS} layers. Add one section at a time.`);
@@ -239,11 +236,11 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
   );
 
   tool("add_component", "Add component", "Add a ready-made part inside a screen or frame. It shrinks to fit narrow parents, and toggles, tabs, menus and accordions work when published.", z.object({ documentId: docId, parentId: z.string(), component: z.string(), variant: variant.default({}), style: z.string().default("clean"), index: z.number().int().min(0).optional() }), ({ documentId, parentId, component, variant: choices, style, index }) =>
-    edit(documentId, (store) => ({ nodeId: placeComponent(store, parentId, component, choices, style, index) })),
+    edit(documentId, "Add component", (store) => ({ nodeId: placeComponent(store, parentId, component, choices, style, index) })),
   );
 
   tool("update_layer", "Update layer", "Change words, colour, size, typography, layout, links or animation of one layer.", z.object({ documentId: docId, nodeId: z.string(), props }), ({ documentId, nodeId, props: p }) =>
-    edit(documentId, (store) => {
+    edit(documentId, "Update layer", (store) => {
       const set = patch(need(store, nodeId), p);
       if (!Object.keys(set).length) throw new Error("Nothing to change.");
       store.transact("Update layer", [{ op: "update", id: nodeId, set }]);
@@ -252,15 +249,15 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
   );
 
   tool("delete_layer", "Delete layer", "Remove a layer and everything inside it.", z.object({ documentId: docId, nodeId: z.string() }), ({ documentId, nodeId }) =>
-    edit(documentId, (store) => {
+    edit(documentId, "Delete layer", (store) => {
       need(store, nodeId);
       store.transact("Delete", [{ op: "delete", id: nodeId }]);
       return { deleted: nodeId };
     }),
   );
 
-  tool("add_picture", "Add picture", "Place a PNG or JPEG that is in the project folder. You must have the right to use it: say where it came from.", z.object({ documentId: docId, parentId: z.string(), file: z.string(), source: z.string().describe("Where the picture came from and its licence."), width: z.number().positive(), height: z.number().positive().optional(), index: z.number().int().min(0).optional() }), ({ documentId, parentId, file, source: origin, width, height, index }) =>
-    edit(documentId, (store) => {
+  folderTool("add_picture", "Add picture", "Place a PNG or JPEG that is in the project folder. You must have the right to use it: say where it came from.", z.object({ documentId: docId, parentId: z.string(), file: z.string(), source: z.string().describe("Where the picture came from and its licence."), width: z.number().positive(), height: z.number().positive().optional(), index: z.number().int().min(0).optional() }), ({ documentId, parentId, file, source: origin, width, height, index }) =>
+    edit(documentId, "Add picture", (store) => {
       need(store, parentId);
       if (!existsSync(resolve(root, file))) throw new Error("There is no such picture in the project folder.");
       const path = realpathSync(resolve(root, file));
@@ -281,7 +278,7 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     return { fix: findings.filter((f) => f.severity === "fix").length, consider: findings.filter((f) => f.severity === "consider").length, findings: findings.slice(0, 60) };
   });
 
-  tool("publish_site", "Publish site", "Write the design into the project folder, ready to host. A website gets one HTML file per screen (`file` is the front page, the others are named after their screens) with phone and tablet layouts; a presentation, document or 3D story is one file.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
+  folderTool("publish_site", "Publish site", "Write the design into the project folder, ready to host. A website gets one HTML file per screen (`file` is the front page, the others are named after their screens) with phone and tablet layouts; a presentation, document or 3D story is one file.", z.object({ documentId: docId, file: z.string() }), ({ documentId, file }) => {
     const files = publishFiles(source.get(documentId), { index: basename(inside(root, file, ".html")) });
     // Replace only pages Viewport made, never one somebody wrote. All are checked before any is written.
     for (const { name } of files) {
@@ -291,4 +288,6 @@ export function registerWriteTools(server: McpServer, source: DocumentSource, di
     for (const f of files) writeFileAtomic(join(root, f.name), f.html);
     return { file: files[0]!.name, pages: files.map((f) => f.name), bytes: files.reduce((sum, f) => sum + Buffer.byteLength(f.html), 0) };
   });
+
+  registerDrawTools(tool, source, changes, dir);
 }

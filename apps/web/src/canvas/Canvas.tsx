@@ -328,7 +328,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   // Keep the frame bitmap cache in step with the document.
   useEffect(() => {
     invalidateFrames(editor.doc, "all");
-    return editor.store.subscribe((e) => invalidateFrames(editor.doc, e.source === "replace" ? "all" : e.nodeIds));
+    return editor.store.subscribe((e) => invalidateFrames(editor.doc, e.source === "replace" ? "all" : e.nodeIds, e.added));
   }, [editor]);
   useEffect(() => {
     // Fonts arriving late change text metrics: re-measure and redraw.

@@ -63,9 +63,6 @@ importers:
       lucide-static:
         specifier: ^1.96.0
         version: 1.96.0
-      path-bool:
-        specifier: ^1.0.5
-        version: 1.0.5
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -76,6 +73,9 @@ importers:
         specifier: 0.188.0
         version: 0.188.0
     devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.6.0
+        version: 2.6.0
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -125,6 +125,9 @@ importers:
       motion:
         specifier: ^15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      path-bool:
+        specifier: ^1.0.5
+        version: 1.0.5
 
 packages:
 

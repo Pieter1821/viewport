@@ -17,6 +17,8 @@ export interface ChangeEvent {
   nodeIds: Set<NodeId>;
   source: "transact" | "undo" | "redo" | "replace";
   label: string;
+  /** Set when nothing happened but new layers arriving, in the order they were made. */
+  added?: NodeId[];
 }
 
 export interface TransactOptions {
@@ -164,7 +166,8 @@ export class DocumentStore {
       }
       this.redoStack = [];
     }
-    this.emit({ nodeIds: result.changed, source: "transact", label });
+    const added = result.ops.flatMap((o) => (o.op === "create" ? [o.node.id] : []));
+    this.emit({ nodeIds: result.changed, source: "transact", label, ...(added.length === result.ops.length && { added }) });
     return result;
   }
 

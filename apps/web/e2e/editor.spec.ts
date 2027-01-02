@@ -137,7 +137,7 @@ test("dev mode shows inspect facts and CSS", async ({ page }) => {
   await expect(page.locator("pre.code")).toContainText("var(--color-surface-default, #FFFFFF)");
   await expect(page.locator(".annotation")).toContainText("320px");
   await page.keyboard.press("Shift+D");
-  await expect(page.getByRole("tab", { name: "Design" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Website" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("work survives a reload (browser working copy)", async ({ page }) => {

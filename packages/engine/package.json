@@ -5,13 +5,16 @@
   "type": "module",
   "description": "Viewport document engine: model, transactions, geometry, layout, inspect and export.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./combine": "./src/combine.ts",
+    "./recipes/*": "./recipes/*"
   },
   "scripts": {
     "typecheck": "tsc -p ."
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "motion": "^15.0.3"
+    "motion": "^15.0.3",
+    "path-bool": "^1.0.5"
   }
 }

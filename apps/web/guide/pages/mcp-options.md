@@ -10,13 +10,15 @@ node packages/cli/dist/viewport.js mcp [options]
 
 | Option | What it does |
 | --- | --- |
+| *nothing* | Work in the [editor in your browser](mcp.md#quick-start), once you allow it there |
 | `--dir <folder>` | Work with every `.viewport` file directly in this folder |
 | `--doc <file>` | Work with this design. Repeat it for more |
 | `--write` | Let the agent make and change designs, and publish. Needs `--dir` |
 | `--http` | Serve at a [secret web address](mcp-cloud.md) instead of over stdio |
+| `--editor <address>` | The address of your own copy of the editor |
 | `--port <number>` | The port for `--http`. 7717 unless you say otherwise |
 
-Give `--dir`, `--doc` or both. Designs are read again when they change, so you do not need to restart the server.
+For files, give `--dir`, `--doc` or both. With `--write`, the editor can be used as well. Designs are read again when they change, so you do not need to restart the server.
 
 ## Read-only or read and write
 
@@ -32,6 +34,9 @@ An agent or a person can attach these as context. `{documentId}` is the id or fi
 
 | Address | What it holds |
 | --- | --- |
+| `viewport://brushes` | The brushes, and what cannot be drawn |
+| `viewport://recipes` | The pictures that can be drawn stroke by stroke |
+| `viewport://formats` | What a design can be turned into |
 | `viewport://doc/{documentId}/summary` | The pages, screens and counts |
 | `viewport://doc/{documentId}/tokens.css` | The design tokens as CSS variables |
 | `viewport://doc/{documentId}/design.md` | The design system as `DESIGN.md` |
@@ -42,5 +47,6 @@ Ready-made requests. In Claude Code they are commands that start with `/mcp__vie
 
 | Prompt | What it asks for | Settings |
 | --- | --- | --- |
+| `draw-picture` | Draw something by hand, in organised layers | `subject`\* |
 | `implement-frame` | Look at a frame and build it in code | `nodeId`\*, `framework` (React with TypeScript and CSS modules) |
 | `design-system-rules` | Write `DESIGN.md` and point out contrast problems | None |

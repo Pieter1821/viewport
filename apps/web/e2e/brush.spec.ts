@@ -111,3 +111,77 @@ test("the brushes fit on a phone and leave room to draw", async ({ browser }, in
   expect(await drawn(page)).toHaveLength(1);
   await page.screenshot({ path: info.outputPath("phone.png") });
 });
+
+test("a painting is drawn on the page, a stage at a time, and is still there after a reload", async ({ page }) => {
+  await page.goto("/app/?new&name=Lion&draw=lion");
+  const bar = page.getByRole("group", { name: "Drawing Lion" });
+  await expect(bar).toContainText("Background, stage 1 of");
+  await bar.getByRole("button", { name: "Pause" }).click();
+  const count = () => page.evaluate(() => Object.keys((window as any).__viewport.doc.nodes).length);
+  const held = await count();
+  await page.waitForTimeout(300);
+  expect(await count()).toBe(held);
+
+  // The original lies beside it, or on top, and is never part of the design.
+  await page.locator(".reference select").selectOption("over");
+  await expect(page.locator(".reference-over")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys((window as any).__viewport.doc.assets).length)).toBe(0);
+
+  await bar.getByRole("button", { name: "Finish now" }).click();
+  await expect(bar).toContainText("Finished. 7,648 strokes");
+  const all = await count();
+  // What is painted onto the kept picture of a large drawing is what drawing it afresh gives.
+  await page.locator(".reference select").selectOption("off");
+  await bar.getByRole("button", { name: "Done" }).click();
+  await page.waitForTimeout(600);
+  const look = (keep: boolean) => page.evaluate((keep) => {
+    const c = document.querySelector<HTMLCanvasElement>(".center canvas")!;
+    const now = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    const w = window as any;
+    if (keep) return void (w.kept = now);
+    let most = 0, off = 0;
+    for (let i = 0; i < now.length; i++) { const d = Math.abs(now[i]! - w.kept[i]); if (d > most) most = d; if (d > 12) off++; }
+    return { most, off: off / now.length };
+  }, keep);
+  await look(true);
+  await page.evaluate(() => { const s = (window as any).__viewport.store; s.undo(); s.redo(); });
+  await page.waitForTimeout(600);
+  const change = (await look(false))!;
+  expect(change.off, `largest difference ${change.most}`).toBeLessThan(0.0005);
+
+  await page.evaluate(() => (window as any).__viewport.store.undo());
+  expect(await count()).toBeLessThan(all);
+  await page.evaluate(() => (window as any).__viewport.store.redo());
+  await expect(page.locator(".save-state")).toHaveText("Saved");
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__viewport);
+  expect(await count()).toBe(all);
+});
+
+test("drawing and websites are separate workspaces with their own tools", async ({ page }) => {
+  await blank(page);
+  const tools = () => page.getByRole("toolbar", { name: "Tools" }).getByRole("button").evaluateAll((all) => all.filter((b) => (b as HTMLElement).offsetParent).map((b) => b.getAttribute("aria-label")));
+  // A website has parts and screens, and no brush.
+  expect(await tools()).toEqual(["Move", "Frame", "Rectangle", "Ellipse", "Text", "Pen", "Hand"]);
+  await expect(page.getByLabel("Search components")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Draw" }).click();
+  expect(await tools()).toEqual(["Move", "Rectangle", "Ellipse", "Pen", "Brush", "Hand"]);
+  await expect(page.locator(".brush-bar")).toBeVisible();
+  await expect(page.getByLabel("Search components")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Elephant" })).toBeVisible();
+  await expect(page.getByText("New screen or card")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Portrait/ }).click();
+  await expect(page.getByText("Developer note")).toHaveCount(0);
+
+  // It is one design: what is drawn goes along to the website.
+  await page.keyboard.press("b");
+  await stroke(page, [-60, 0], [60, 10]);
+  await page.getByRole("tab", { name: "Website" }).click();
+  await expect(page.locator(".brush-bar")).toHaveCount(0);
+  expect(await drawn(page)).toHaveLength(1);
+  // B is the quick way back.
+  await page.keyboard.press("b");
+  await expect(page.getByRole("tab", { name: "Draw" })).toHaveAttribute("aria-selected", "true");
+});

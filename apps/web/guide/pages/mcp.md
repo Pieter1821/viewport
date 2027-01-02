@@ -1,6 +1,52 @@
 # Viewport MCP
 
-Connect an AI tool to Viewport and it can design a website with you: draw the screens, look at them on a desktop and a phone, fix what is wrong, and publish the pages. It can also read a finished design and turn it into code.
+Connect your AI assistant to Viewport and it can draw and design in the editor while you watch. Paste one piece of settings, and ask.
+
+## Quick start
+
+1. In the [editor](/app/), press **⋯**, then **Connect an assistant**.
+2. Pick your assistant, press **Copy**, and paste the settings into the file it names.
+3. Restart the assistant and ask: *Draw the Mona Lisa in Viewport.*
+4. Viewport opens in your browser. Press **Allow**.
+
+The settings look like this. In Viewport they are made for your computer, so copy them from there:
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "viewport": {
+      "command": "npx",
+      "args": ["-y", "https://viewport-design.vercel.app/install/viewport.tgz", "mcp"]
+    }
+  }
+}
+```
+
+On Windows, `command` is `cmd` and `args` starts with `"/c", "npx"`. Your assistant runs this by itself and fetches Viewport the first time, so you never type it. It needs [Node.js 22 or newer](https://nodejs.org).
+
+:::note
+Claude on the desktop can do without the settings and Node.js: download [Viewport for Claude](https://viewport-design.vercel.app/install/viewport.mcpb), open the file and press **Install**.
+:::
+
+### What you can ask for
+
+- *Draw the lion in Viewport.* The Mona Lisa, a lion and an elephant come with it, written down stroke by stroke.
+- *Draw a lighthouse at night, in layers I can change.* The assistant decides every stroke, so the result is as good as its drawing.
+- *Look at my design and tell me what to fix.*
+
+There is no picture generator behind it. What appears is the strokes that the assistant or a recipe gives.
+
+### You stay in charge
+
+- It reaches the design that is open when you press **Allow**, and no other. Opening another design ends it.
+- You can let it look only.
+- It asks before it deletes something you made.
+- The name of your assistant, at the bottom of the editor, opens a list of all it did. There you can test the connection, disconnect, or take access back.
+- **Undo** takes back what it drew.
+
+## With files and code
+
+The rest of this page is for working in a project folder. There the assistant keeps designs as files, can write web pages, and can turn a design into code.
 
 The Model Context Protocol (MCP) is how tools such as Claude Code, Codex, VS Code and Grok Build talk to other programs. Viewport comes with an MCP server that runs on your own computer.
 

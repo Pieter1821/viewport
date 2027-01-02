@@ -57,6 +57,8 @@
   & .sizes button[aria-pressed="true"] { background: #fff; color: #000; }
 
   /* One thing at a time, left then right. */
+  & .gallery img { border: 0; }
+  & .gallery span { color: var(--soft); }
   & .parts { display: block; }
   & .part:nth-child(n) { margin: 0 0 clamp(44px, 4.4vw, 68px); rotate: none; }
   & .part:last-child { margin-bottom: 0; }

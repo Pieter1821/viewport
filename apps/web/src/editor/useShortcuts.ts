@@ -71,7 +71,7 @@ export function useShortcuts({ editor, overrides, blocked, viewport, open, save,
           ungroup: () => editor.ungroupSelection(),
           selectAll: () => editor.select([...(editor.doc.nodes[editor.state.pageId]?.children ?? [])]),
           autoLayout: () => editor.addAutoLayout(),
-          devMode: () => editor.set({ mode: editor.state.mode === "dev" ? "design" : "dev", tool: "move" }),
+          devMode: () => editor.set({ mode: editor.state.mode === "dev" ? "design" : "dev", tool: "move", drawing: false }),
           forward: () => editor.reorder(1),
           backward: () => editor.reorder(-1),
           // With a brush in hand, the same keys make it larger and smaller.

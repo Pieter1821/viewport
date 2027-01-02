@@ -180,7 +180,7 @@ export function startLine(canvas: HTMLCanvasElement) {
     camera.updateProjectionMatrix();
     radius = phone ? wide * 0.07 : Math.min(wide * 0.04, high * 0.075);
 
-    const [opening, lapse, reel, make, free, close] = [".opening", "#timelapse", ".reel", "#make", "#free", ".close"].map(at) as [Place, Place, Place, Place, Place, Place];
+    const [opening, lapse, reel, make, art, free, close] = [".opening", "#timelapse", ".reel", "#make", "#paint", "#free", ".close"].map(at) as [Place, Place, Place, Place, Place, Place, Place];
     const p = (x: number, y: number, z = 0) => new Vector3((x - 0.5) * wide, -y, z * radius);
     const v = high;
     // By night the letters are light and thin, so the line keeps out of their way.
@@ -202,6 +202,9 @@ export function startLine(canvas: HTMLCanvasElement) {
     swing(reel.top + v * 0.5, reel.bottom - v * 0.3, v * 0.8, 0.02, 0.98, 3);
     path.push(p(0.55, make.top + v * 0.18, 0), p(0.9, make.top + v * 0.2, 2), p(0.96, make.top + v * 0.5, -2));
     swing(make.top + v * 0.75, make.bottom - v * 0.1, v * 0.55, 0.3, 0.8, 4);
+    // Past the paintings at the edge, where it crosses no captions.
+    const edge = phone ? 1.03 : 0.97;
+    path.push(p(night || phone ? edge : 0.8, art.top + v * 0.2, 1), p(edge, art.top + v * 0.6, -1), p(edge, art.bottom - v * 0.2, 0));
     if (night || phone) path.push(p(0.97, free.top + v * 0.05, 0), p(1.01, free.top + v * 0.5, 1), p(0.95, free.bottom - v * 0.06, -1));
     else path.push(p(0.6, free.top + v * 0.12, 0), p(0.94, free.top + v * 0.3, 2), p(0.5, free.bottom - v * 0.08, -3));
     if (!night && !phone) path.push(p(0.2, close.top + v * 0.04, 0));

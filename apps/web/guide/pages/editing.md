@@ -67,7 +67,9 @@ To change a shape later, double-click it, or select it and press **Edit points**
 
 ## Draw by hand
 
-Press B, or the brush at the bottom, and draw with a mouse, a finger or a pen. A pen that feels pressure draws thicker as you press harder.
+Drawing has its own workspace: press **Draw** at the top, or B. It has the brushes, empty canvases and paintings to watch, and leaves out what only websites need. **Website** brings that back. Both work on the same design, so what you draw can go straight into a page.
+
+Draw with a mouse, a finger or a pen. A pen that feels pressure draws thicker as you press harder.
 
 | Brush | What it leaves |
 | --- | --- |
@@ -79,6 +81,7 @@ Press B, or the brush at the bottom, and draw with a mouse, a finger or a pen. A
 | Fill shape | The shape you draw around, filled with colour |
 | Eraser | Rubs out what it touches. Press E |
 
+- **Watch it being painted**, on the left, paints the Mona Lisa, a lion or an elephant stroke by stroke. Pause it, put the original on top to compare, and change any stroke afterwards.
 - Each brush keeps its own **Size** and **Strength**. Press [ and ] to change the size.
 - **Mirror** repeats every stroke, from two halves up to 12 ways round the middle of the screen you draw on.
 - Hold **Shift** for a straight line.

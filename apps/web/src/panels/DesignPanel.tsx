@@ -17,7 +17,7 @@ import {
 import { hasOutline, type Combination, type Editor } from "../editor/editor";
 import { useRevision } from "../editor/hooks";
 import { BUNDLED_FONTS, bundledFont, readFont } from "../fonts";
-import { PRESETS as SCREENS } from "../editor/editor";
+import { CANVASES, PRESETS as SCREENS } from "../editor/editor";
 import { DarkColours, DarkPicture } from "./DarkMode";
 import { StatesSection } from "./States";
 import { DEVICES } from "./devices";
@@ -58,7 +58,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
   useRevision(editor);
   const nodes = editor.selectedNodes();
   const commit = useCommit(editor);
-  if (!nodes.length) return <DocumentPanel editor={editor} />;
+  if (!nodes.length) return editor.state.drawing ? <DrawingPanel editor={editor} /> : <DocumentPanel editor={editor} />;
   const ids = nodes.map((n) => n.id);
   const single = nodes.length === 1 ? nodes[0]! : null;
   const parent = single?.parentId ? editor.doc.nodes[single.parentId] : undefined;
@@ -66,6 +66,8 @@ export function DesignPanel({ editor }: { editor: Editor }) {
   const frames = nodes.filter((n) => n.type === "frame");
   const texts = nodes.filter((n) => n.type === "text");
   const shapes = nodes.filter((n) => n.type !== "group" && n.type !== "page");
+  // Drawing has no use for what belongs to websites: phone versions, states, reuse, notes for developers.
+  const web = !editor.state.drawing;
 
   return (
     <div className="panel-scroll">
@@ -82,8 +84,8 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         )}
       </div>
 
-      {editor.state.tool === "frame" && <NewScreenSection editor={editor} />}
-      {single?.type === "frame" && editor.doc.nodes[single.parentId!]?.type === "page" && single.width > 600 && (
+      {!web ? null : editor.state.tool === "frame" && <NewScreenSection editor={editor} />}
+      {web && single?.type === "frame" && editor.doc.nodes[single.parentId!]?.type === "page" && single.width > 600 && (
         <Section title="Phones and tablets">
           <div className="preset-grid">
             <button className="preset" onClick={() => editor.makeVersion(single.id, "phone")}>Make phone version</button>
@@ -93,10 +95,10 @@ export function DesignPanel({ editor }: { editor: Editor }) {
       )}
       {single?.type === "image" && <DarkPicture editor={editor} id={single.id} />}
       {nodes.filter(hasOutline).length > 0 && nodes.every(hasOutline) && <ShapeSection editor={editor} nodes={nodes} />}
-      {single && <ComponentSection editor={editor} id={single.id} />}
+      {web && single && <ComponentSection editor={editor} id={single.id} />}
       {(() => {
         const id = editor.state.editingState?.id ?? (single && editor.doc.nodes[single.parentId!]?.type !== "page" ? single.id : null);
-        return id && <StatesSection editor={editor} id={id} />;
+        return web && id && <StatesSection editor={editor} id={id} />;
       })()}
       {single && editor.doc.assets[single.assetId ?? ""]?.icon && (
         <Section title="Icon">
@@ -106,9 +108,9 @@ export function DesignPanel({ editor }: { editor: Editor }) {
           </label>
         </Section>
       )}
-      {single && single.type !== "page" && <ReuseSection editor={editor} node={single} />}
+      {web && single && single.type !== "page" && <ReuseSection editor={editor} node={single} />}
 
-      {single && parent?.layout && (
+      {web && single && parent?.layout && (
         <Section title="Placement">
           <div className="row">
             <Segmented
@@ -125,7 +127,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
       )}
 
       <Section title="Position and size">
-        {frames.length === nodes.length && <DevicePicker editor={editor} nodes={frames} />}
+        {web && frames.length === nodes.length && <DevicePicker editor={editor} nodes={frames} />}
         {!inFlow && (
           <div className="align-row" role="group" aria-label="Align">
             {ALIGN.map(([edge, label, Glyph]) => (
@@ -154,7 +156,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
           />
           <NumberField label="↻" value={common(nodes, (n) => n.rotation)} suffix="°" onChange={(v, live) => commit("Rotate", ids, { rotation: ((v % 360) + 360) % 360 }, live)} title="Rotation" />
         </div>
-        {(frames.length > 0 || texts.length > 0 || inFlow) && (
+        {web && (frames.length > 0 || texts.length > 0 || inFlow) && (
           <div className="grid2">
             <Select<Sizing>
               label="Width"
@@ -172,7 +174,7 @@ export function DesignPanel({ editor }: { editor: Editor }) {
         )}
       </Section>
 
-      {single?.type === "frame" && <AutoLayoutSection editor={editor} node={single} />}
+      {web && single?.type === "frame" && <AutoLayoutSection editor={editor} node={single} />}
 
       <Section title="Appearance">
         <div className="grid2">
@@ -191,13 +193,13 @@ export function DesignPanel({ editor }: { editor: Editor }) {
 
       {nodes.every((n) => n.type !== "page") && <AnimateSection editor={editor} nodes={nodes} />}
       {nodes.every((n) => n.type !== "page") && <TiltSection editor={editor} nodes={nodes} />}
-      {single?.type === "frame" && <SceneSection editor={editor} node={single} />}
+      {web && single?.type === "frame" && <SceneSection editor={editor} node={single} />}
       {texts.length > 0 && <TextSection editor={editor} nodes={texts} />}
       {shapes.length > 0 && <FillSection editor={editor} nodes={shapes} />}
       {shapes.length > 0 && single && <StrokeSection editor={editor} node={single} />}
       {single && <EffectsSection editor={editor} node={single} />}
 
-      {single && (
+      {web && single && (
         <Section title="Developer note">
           <textarea
             className="note"
@@ -783,6 +785,31 @@ function NewScreenSection({ editor }: { editor: Editor }) {
         ))}
       </div>
     </Section>
+  );
+}
+
+/** Nothing selected while drawing: canvases to draw on, and the name. */
+function DrawingPanel({ editor }: { editor: Editor }) {
+  return (
+    <div className="panel-scroll">
+      <Section title="New canvas">
+        <div className="preset-grid">
+          {CANVASES.map((c) => (
+            <button key={c.id} className="preset" onClick={() => editor.addCanvas(c.id)}>
+              {c.label}
+              <span>{`${c.width}×${c.height}`}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Drawing">
+        <label className="select">
+          <span className="field-label static">Name</span>
+          <input className="font-input" value={editor.doc.name} onChange={(e) => editor.transact("Rename document", [{ op: "renameDocument", name: e.target.value }], "doc-name")} onBlur={() => editor.store.breakMerge()} />
+        </label>
+        <p className="hint">Every stroke is a layer. Pick one with Move to change its colour, size or place.</p>
+      </Section>
+    </div>
   );
 }
 

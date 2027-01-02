@@ -12,6 +12,7 @@ import { Canvas } from "./canvas/Canvas";
 import { createCanvasMeasurer } from "./canvas/renderer";
 import { PublishDialog } from "./panels/PublishDialog";
 import { LayersPanel } from "./panels/Layers";
+import { DrawPanel } from "./panels/DrawPanel";
 import { DesignPanel } from "./panels/DesignPanel";
 import { loadFont, withFonts } from "./fonts";
 import { Designs } from "./panels/Designs";
@@ -27,8 +28,12 @@ import { QuickBar } from "./panels/QuickBar";
 import { StartScreen } from "./panels/StartScreen";
 import { slotAt } from "./editor/parts";
 import { keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
-import { sketchOps, takeSketch, type Sketch } from "./editor/sketch";
+import { sketchOps, takeSketch } from "./editor/sketch";
 import { BrushBar } from "./panels/BrushBar";
+import { RecipeBar, Reference } from "./panels/RecipeBar";
+import { RecipePlayer, RECIPES, type RecipeKey } from "./editor/recipe";
+import { Assistant } from "./editor/assistant";
+import { AssistantChip, AssistantDialog, AssistantQuestion } from "./panels/AssistantDialog";
 import { Shortcuts } from "./panels/Shortcuts";
 
 const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
@@ -41,41 +46,56 @@ const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "brush", label: "Brush", icon: Brush },
   { tool: "hand", label: "Hand", icon: Hand },
 ];
+/** A toolbar for each workspace. A phone has no tabs, so its Website toolbar keeps the brush as the way in. */
+const DRAW_TOOLS: readonly Tool[] = ["move", "brush", "pen", "rectangle", "ellipse", "hand"];
+
+/** One for the page: it outlives the designs that are opened in it. */
+const assistant = new Assistant();
+// The address an assistant opened holds a secret, so it leaves the address bar before anything else happens.
+const invited = assistant.offer(location.hash);
+if (invited) history.replaceState(null, "", location.pathname + location.search);
 
 export function App() {
   const measurer = useMemo<TextMeasurer>(() => createCanvasMeasurer(), []);
   const [editor, setEditor] = useState<Editor | null>(null);
   /** Where the first design is kept; null for a benchmark, which is not kept. */
   const first = useRef<Slot | null>(null);
-  /** A drawing from the homepage. It can be read only once, so it is held here. */
-  const brought = useRef<Sketch | null>(null);
   const [starting, setStarting] = useState<Starting>(false);
+  /** A picture asked for in the address, drawn as soon as there is somewhere to draw it. */
+  const asked = useRef<RecipeKey | null>(null);
 
   useEffect(() => {
+    let gone = false;
     requestPersistentStorage();
     const params = new URLSearchParams(location.search);
     // New designs are set in Inter, so its widths are known before anything is measured. A slow connection is not waited for.
     const inter = loadFont("Inter").catch(() => undefined);
     Promise.all([lastDesign(), Promise.race([inter, new Promise((r) => setTimeout(r, 2000))])]).then(([last]) => {
+      // Started again meanwhile, as happens while developing: only the last start counts.
+      if (gone) return;
       // ?stress=100x100 opens a generated benchmark document (frames x layers per frame).
       const stress = params.get("stress")?.match(/^(\d{1,4})x(\d{1,4})$/);
       const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument(params.get("name")?.trim().slice(0, 80) || "Untitled") : last?.doc ?? (params.has("start") ? buildSampleDocument(measurer) : buildTemplate("blank", measurer));
       first.current = stress ? null : (!params.has("new") && last?.slot) || newSlot();
       // Reloading comes back to the new design rather than making another.
       if (params.has("new")) history.replaceState(null, "", location.pathname);
+      // A picture asked for in the address makes this a drawing.
+      if (params.has("new") && RECIPES.some((r) => r.key === params.get("draw"))) doc.purpose = "drawing";
       const made = new Editor(new DocumentStore(doc, measurer));
       // Begun on the homepage: the drawing comes along, every stroke a layer.
-      if (params.has("new") && params.has("sketch")) brought.current ??= takeSketch();
-      const sketch = brought.current;
+      if (params.has("new") && RECIPES.some((r) => r.key === params.get("draw"))) asked.current = params.get("draw") as RecipeKey;
+      const sketch = params.has("new") && params.has("sketch") && takeSketch();
+      if (sketch) made.set({ drawing: true });
       if (sketch) made.transact("Bring the drawing", sketchOps(sketch, made.state.pageId));
       setEditor(made);
       // A first visit opens on a blank card. /app/?start offers the templates straight away.
       setStarting(!last && !stress && params.has("start") && "first");
     });
+    return () => void (gone = true);
   }, [measurer]);
 
   if (!editor) return <div className="boot" aria-busy="true" />;
-  return <Workspace firstSlot={first.current} editor={editor} measurer={measurer} replaceEditor={setEditor} starting={starting} setStarting={setStarting} />;
+  return <Workspace asked={asked} firstSlot={first.current} editor={editor} measurer={measurer} replaceEditor={setEditor} starting={starting} setStarting={setStarting} />;
 }
 
 /** The start screen: closed, shown on a first visit, or opened with New. */
@@ -152,7 +172,7 @@ function ZoomLabel({ editor }: { editor: Editor }) {
   return <>{Math.round(st.camera.zoom * 100)}%</>;
 }
 
-function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setStarting }: { firstSlot: Slot | null; editor: Editor; measurer: TextMeasurer; replaceEditor: (e: Editor) => void; starting: Starting; setStarting: (v: Starting) => void }) {
+function Workspace({ asked, firstSlot, editor, measurer, replaceEditor, starting, setStarting }: { asked: { current: RecipeKey | null }; firstSlot: Slot | null; editor: Editor; measurer: TextMeasurer; replaceEditor: (e: Editor) => void; starting: Starting; setStarting: (v: Starting) => void }) {
   const [dropping, setDropping] = useState(false);
   // Panels re-render on edits, selection, tool and mode; never on pan or zoom.
   useRevision(editor);
@@ -249,7 +269,7 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
   /** Build from the frames on the current page: preview it, or download it. */
   const publish = (kind: "preview" | "site" | "showcase" | "review") => {
     // A social post is published as the picture it is.
-    if (kind === "site" && editor.doc.purpose === "post") return void exportArt("png", startScreen(editor.doc, st.pageId)?.id);
+    if (kind === "site" && (editor.doc.purpose === "post" || editor.doc.purpose === "drawing")) return void exportArt("png", startScreen(editor.doc, st.pageId)?.id);
     try {
       const options = { measurer, pageId: st.pageId };
       const name = safeName(editor.doc.name);
@@ -268,6 +288,54 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
       setError((e as Error).message);
     }
   };
+
+  const [player, setPlayer] = useState<RecipePlayer | null>(null);
+  /** The design on screen now, for work that finishes later. */
+  const live = useRef(editor);
+  live.current = editor;
+  const [showAssistant, setShowAssistant] = useState(invited);
+  const drawing = useRef<RecipePlayer | null>(null);
+  drawing.current = player;
+  useEffect(() => {
+    assistant.bind({
+      editor,
+      player: () => drawing.current,
+      play: (recipe, key) => {
+        drawing.current?.stop();
+        const next = new RecipePlayer(editor, recipe, RECIPES.some((r) => r.key === key) ? `/recipes/${key}.jpg` : undefined);
+        setPlayer((drawing.current = next));
+        next.start(viewport());
+        return next;
+      },
+    });
+  }, [editor]);
+  // Once it is let in, get out of the way of what it draws.
+  useEffect(() => assistant.subscribe(() => {
+    const { status } = assistant.state;
+    if (status !== before.current && status === "connected" && before.current === "connecting") setShowAssistant(false);
+    before.current = status;
+  }), []);
+  const before = useRef(assistant.state.status);
+  const draw = useCallback(async (key: RecipeKey) => {
+    const next = await RecipePlayer.load(editor, key);
+    if (live.current !== editor) return;
+    setPlayer((before) => (before?.stop(), next));
+    next.start(viewport());
+  }, [editor]);
+  // It belongs to the design it was drawn in.
+  useEffect(() => () => setPlayer((before) => (before?.stop(), null)), [editor]);
+  useEffect(() => {
+    const key = asked.current;
+    asked.current = null;
+    if (key) void draw(key).catch((e) => setError((e as Error).message));
+  }, [asked, draw]);
+
+  // A drawing opens with the brush in hand.
+  useEffect(() => {
+    if (!editor.state.drawing || asked.current || drawing.current) return;
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => editor.pickBrush(false, viewport())));
+    return () => cancelAnimationFrame(frame);
+  }, [asked, editor]);
 
   const [showLicences, setShowLicences] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -297,7 +365,7 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
   }, [theme, editor]);
 
   const showKeys = useCallback(() => setShowShortcuts(true), []);
-  useShortcuts({ editor, overrides, blocked: showShortcuts || showLicences || sharing || !!starting || showDesigns || !!playing, viewport, open, save, showKeys });
+  useShortcuts({ editor, overrides, blocked: showShortcuts || showLicences || sharing || !!starting || showDesigns || !!playing || showAssistant, viewport, open, save, showKeys });
 
   const nodeCount = Object.keys(editor.doc.nodes).length;
   const saveLabel = { saved: "Saved", unsaved: "Not saved to file", saving: "Saving", local: "Saved" }[saveState];
@@ -321,7 +389,11 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
     return () => cancelAnimationFrame(frame);
   }, [drawer, editor]);
 
+  const drawingNow = st.mode === "design" && st.drawing;
+  const toDraw = () => (editor.set({ mode: "design", drawing: true }), editor.pickBrush(false, viewport()));
+  const toWebsite = () => editor.set({ mode: "design", drawing: false, tool: "move" });
   const menu = [
+    { title: "Make", items: [{ label: "Draw", run: toDraw, hint: "B" }, { label: "Design a website", run: toWebsite }] },
     {
       title: "File",
       items: [
@@ -334,11 +406,13 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
         { label: "Project settings", run: () => editor.set({ mode: "design", selection: [] }) },
       ],
     },
+    { title: "Watch a drawing", items: RECIPES.map((r) => ({ label: r.name, run: () => void draw(r.key).catch((e) => setError((e as Error).message)) })) },
     { title: "Share", items: [{ label: "Preview website", run: () => publish("preview") }, { label: "Download files", run: () => publish("site") }, { label: "3D scroll showcase", run: () => publish("showcase") }] },
     {
       title: "View and help",
       items: [
         { label: theme === "light" ? "Dark appearance" : "Light appearance", run: () => setTheme(theme === "light" ? "dark" : "light") },
+        { label: "Connect an assistant", run: () => setShowAssistant(true) },
         { label: "Docs", run: () => void window.open("/docs/", "_blank", "noopener") },
         { label: "Keyboard shortcuts", run: () => setShowShortcuts(true) },
         { label: "Third-party licences", run: () => setShowLicences(true) },
@@ -373,13 +447,16 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
           <Redo2 size={17} strokeWidth={1.8} aria-hidden />
         </button>
         <div className="mode-switch" role="tablist" aria-label="Workspace">
-          <button role="tab" aria-selected={st.mode === "design"} className={st.mode === "design" ? "on" : ""} onClick={() => editor.set({ mode: "design" })}>
-            Design
+          <button role="tab" aria-selected={drawingNow} className={drawingNow ? "on" : ""} onClick={toDraw} title="Brushes, canvases and paintings (B)">
+            Draw
           </button>
-          <button role="tab" aria-selected={st.mode === "dev"} className={st.mode === "dev" ? "on" : ""} onClick={() => editor.set({ mode: "dev", tool: "move" })} title="Dev mode (Shift+D)">
+          <button role="tab" aria-selected={st.mode === "design" && !st.drawing} className={st.mode === "design" && !st.drawing ? "on" : ""} onClick={toWebsite} title="Ready-made parts, screens and layout">
+            {editor.doc.purpose && editor.doc.purpose !== "drawing" ? "Design" : "Website"}
+          </button>
+          <button role="tab" aria-selected={st.mode === "dev"} className={st.mode === "dev" ? "on" : ""} onClick={() => editor.set({ mode: "dev", tool: "move", drawing: false })} title="Dev mode (Shift+D)">
             Dev
           </button>
-          <button role="tab" aria-selected={st.mode === "prototype"} className={st.mode === "prototype" ? "on" : ""} onClick={() => editor.set({ mode: "prototype", tool: "move" })} title="Link screens and click through them">
+          <button role="tab" aria-selected={st.mode === "prototype"} className={st.mode === "prototype" ? "on" : ""} onClick={() => editor.set({ mode: "prototype", tool: "move", drawing: false })} title="Link screens and click through them">
             Prototype
           </button>
         </div>
@@ -406,7 +483,8 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
       )}
 
       <aside className="left">
-        {st.mode === "design" && <AddPanel onIcon={(id) => void editor.addIcon(id, pagePoint()).catch((e) => setError((e as Error).message))} doc={editor.doc} onPlace={(id) => editor.placeCopy(id, pagePoint(), false)} onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
+        {drawingNow && <DrawPanel onDraw={(key) => void draw(key).catch((e) => setError((e as Error).message))} onAssistant={() => setShowAssistant(true)} />}
+        {st.mode === "design" && !st.drawing && <AddPanel onIcon={(id) => void editor.addIcon(id, pagePoint()).catch((e) => setError((e as Error).message))} doc={editor.doc} onPlace={(id) => editor.placeCopy(id, pagePoint(), false)} onLogo={(file) => void editor.setLogo(file, pagePoint()).catch((e) => setError((e as Error).message))} measurer={measurer} onAdd={(key, style) => (editor.insert(key, pagePoint(), false, style), undefined)} onImage={(files) => addImages(files)} />}
         <LayersPanel editor={editor} />
       </aside>
       <main className={`center${dropping ? " dropping" : ""}`} ref={centerRef} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
@@ -422,7 +500,8 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
             </button>
           </div>
         )}
-        {st.tool === "brush" && st.mode === "design" && <BrushBar editor={editor} />}
+        {player && <Reference editor={editor} player={player} />}
+        {player ? <RecipeBar player={player} onClose={() => (player.stop(), setPlayer(null))} /> : st.tool === "brush" && st.mode === "design" && <BrushBar editor={editor} />}
         {(st.tool === "pen" || st.editingPath) && (
           <div className="state-banner tip" role="status">
             {st.tool === "pen" ? "Click to add points, and drag to curve. Click the first point to close the shape, or press Enter to end the line." : "Drag a point to move it. Double-click the line to add a point, or a point to curve it. Press Delete to remove one."}
@@ -441,8 +520,8 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
         )}
         {st.mode === "design" && (
           <div className="tools" role="toolbar" aria-label="Tools">
-            {TOOLS.map((t) => (
-              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => (t.tool === "brush" ? editor.pickBrush(false, viewport()) : editor.set({ tool: t.tool }))} title={`${t.label}${keysFor(t.tool as ActionId, overrides).map((k) => ` (${showCombo(k)})`).join("")}${t.tool === "hand" ? ", or hold Space" : ""}`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
+            {TOOLS.filter((t) => !st.drawing || DRAW_TOOLS.includes(t.tool)).map((t) => (
+              <button key={t.tool} className={`tool${t.tool === "brush" && !st.drawing ? " phone-only" : ""}${st.tool === t.tool ? " active" : ""}`} onClick={() => (t.tool === "brush" ? editor.pickBrush(false, viewport()) : editor.set({ tool: t.tool }))} title={`${t.label}${keysFor(t.tool as ActionId, overrides).map((k) => ` (${showCombo(k)})`).join("")}${t.tool === "hand" ? ", or hold Space" : ""}`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
                 <t.icon size={18} strokeWidth={1.7} aria-hidden />
               </button>
             ))}
@@ -457,6 +536,8 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
           <DesignPanel editor={editor} />
         )}</aside>
 
+      <AssistantQuestion assistant={assistant} />
+      {showAssistant && <AssistantDialog assistant={assistant} design={editor.doc.name} onClose={() => setShowAssistant(false)} />}
       {showLicences && <Licences doc={editor.doc} onClose={() => setShowLicences(false)} />}
       {playing && <Player html={playing} onClose={stopPlaying} />}
       {showShortcuts && <Shortcuts overrides={overrides} onChange={changeShortcuts} onClose={() => setShowShortcuts(false)} />}
@@ -474,6 +555,7 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
       <footer className="statusbar">
         <span>{st.selection.length ? `${st.selection.length} selected` : `${nodeCount} layers`}</span>
         <span className="grow" />
+        <AssistantChip assistant={assistant} onOpen={() => setShowAssistant(true)} />
         <StatsLabel store={statsStore} />
         <button className="text-btn" onClick={() => editor.zoomToFit(viewport().w, viewport().h)} title="Zoom to fit (Shift+1)">
           <ZoomLabel editor={editor} />

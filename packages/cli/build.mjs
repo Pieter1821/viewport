@@ -1,6 +1,6 @@
 // Bundle the CLI into one ESM file and copy the resvg WebAssembly beside it.
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 
 mkdirSync("dist", { recursive: true });
@@ -15,4 +15,5 @@ await build({
   legalComments: "linked",
 });
 copyFileSync(createRequire(import.meta.url).resolve("@resvg/resvg-wasm/index_bg.wasm"), "dist/resvg.wasm");
+cpSync("../engine/recipes", "dist/recipes", { recursive: true });
 console.log("built dist/viewport.js");

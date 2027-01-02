@@ -20,7 +20,7 @@ Go to the [editor](/app/). You get a blank white card with everything you need a
 | Left | Ready-made parts, your pages and your layers |
 | Middle | Your design, with the tools below it |
 | Right | Settings for what you selected |
-| Top | Undo, **Design**, **Dev** and **Prototype**, **Preview**, **Publish**, and **⋯** for the rest |
+| Top | Undo, **Draw**, **Website**, **Dev** and **Prototype**, **Preview**, **Publish**, and **⋯** for the rest |
 
 Would you rather start from something? Press **⋯**, then **New project**, and pick one:
 
