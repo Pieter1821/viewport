@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapted, buildShowcase, buildTemplate, copyLayers, createDocument, DocumentStore, pasteOps, validateDocument, versionOps, worldBounds, type ViewportDocument, type ViewportNode } from "../src";
+import { adapted, buildShowcase, buildTemplate, copyLayers, createDocument, createNode, DocumentStore, pasteOps, validateDocument, versionOps, worldBounds, type ViewportDocument, type ViewportNode } from "../src";
 
 const site = () => buildTemplate("website");
 const screen = (doc: ViewportDocument) => doc.nodes[doc.nodes[doc.pageIds[0]!]!.children[0]!]!;
@@ -60,5 +60,30 @@ describe("responsive layouts", () => {
     to.transact("Paste", pasted.ops);
     expect(to.doc.nodes[pasted.ids[0]!]!.name).toBe(screen(from).name);
     expect(validateDocument(to.doc as ViewportDocument)).toEqual([]);
+  });
+
+  /** A row 640 wide on a screen that becomes 390. */
+  const rowOn = (height: number, kids: Partial<ViewportNode>[]) => {
+    const flat = { padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start" as const, counterAlign: "center" as const };
+    const doc = createDocument("Row");
+    const page = createNode("frame", { parentId: doc.pageIds[0]!, width: 640, height: 400, layout: { ...flat, direction: "vertical", gap: 0 } });
+    const row = createNode("frame", { parentId: page.id, width: 640, height, layout: { ...flat, direction: "horizontal", gap: 0 } });
+    const store = new DocumentStore(doc);
+    store.transact("Row", [page, row, ...kids.map((k) => createNode("frame", { height: 44, ...k, parentId: row.id }))].map((node) => ({ op: "create", node })));
+    const phone = adapted(store.doc, page.id, 390);
+    return { row: phone.nodes[row.id]!, kids: phone.nodes[row.id]!.children.map((id) => phone.nodes[id]!) };
+  };
+
+  it("keeps the days of a week side by side", () => {
+    const { row, kids } = rowOn(44, Array.from({ length: 7 }, () => ({ horizontalSizing: "fill" as const, width: 91 })));
+    expect(row.layout!.direction).toBe("horizontal");
+    expect(new Set(kids.map((k) => k.y)).size).toBe(1);
+    expect(kids.at(-1)!.x + kids.at(-1)!.width).toBeLessThanOrEqual(390);
+  });
+
+  it("keeps one line of a list together, and still stacks columns", () => {
+    const line = [{ width: 64 }, { width: 500, horizontalSizing: "fill" as const }, { width: 60 }];
+    expect(rowOn(64, line).row.layout!.direction).toBe("horizontal");
+    expect(rowOn(400, line.map((k) => ({ ...k, height: 400 }))).row.layout!.direction).toBe("vertical");
   });
 });

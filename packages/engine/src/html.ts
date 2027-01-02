@@ -136,7 +136,7 @@ function styleOf(doc: Doc, n: ViewportNode, screen: ViewportNode): Css {
     css["max-width"] = "100%";
     const wraps = n.type === "text" && n.textAutoResize !== "width-and-height";
     css.width = spans || (crossFill && !row) ? "100%" : mainFill && row ? "auto" : n.type === "text" ? (wraps ? px(n.width) : "auto") : n.horizontalSizing === "hug" ? "auto" : px(n.width);
-    if (n.type === "text" || n.verticalSizing === "hug" || mainFill || crossFill) css.height = "auto";
+    if (n.type === "text" || n.verticalSizing === "hug" || n.verticalSizing === "fill") css.height = "auto";
     else if (layout || isFree(n)) css[isFree(n) ? "height" : "min-height"] = px(n.height);
     else css.height = px(n.height);
   } else {
@@ -152,6 +152,9 @@ function styleOf(doc: Doc, n: ViewportNode, screen: ViewportNode): Css {
     else css.width = free ? pct(n.width / parent.width) : px(n.width);
     if (n.type === "text" || (layout && n.verticalSizing === "hug")) css.height = "auto";
     else css.height = free ? pct(n.height / parent.height) : px(n.height);
+    // Laid over its parent, such as the dimmed page behind a drawer: as large as the parent turns out to be.
+    if (!free && n.horizontalSizing === "fill") css.width = n.x ? `calc(100% - ${px(n.x * 2)})` : "100%";
+    if (!free && n.verticalSizing === "fill") css.height = n.y ? `calc(100% - ${px(n.y * 2)})` : "100%";
   }
 
   if (isFree(n)) {
@@ -164,7 +167,7 @@ function styleOf(doc: Doc, n: ViewportNode, screen: ViewportNode): Css {
   if (n.type === "text") {
     const s = n.textStyle!;
     const family = s.fontFamily.replace(/[^\w -]/g, "");
-    css["font-family"] = `"${family}",system-ui,"Segoe UI",sans-serif`;
+    css["font-family"] = /^(georgia|times|playfair|garamond|baskerville)/i.test(family) ? `"${family}",Georgia,"Times New Roman",serif` : `"${family}",system-ui,"Segoe UI",sans-serif`;
     // Inside a hand-placed frame, words shrink with everything around them.
     css["font-size"] = parent && !parent.layout ? `min(${px(s.fontSize)},${num((s.fontSize / parent.width) * 100)}cqw)` : px(s.fontSize);
     css["font-weight"] = String(Number(s.fontWeight) || 400);
@@ -405,6 +408,9 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
   if (click) {
     attrs.push("data-click");
     if (tag === "div") attrs.push('tabindex="0"', 'role="button"');
+    // A button that is only a shape is read out by the name of its layer.
+    const worded = subtreeIds(doc, n.id).some((id) => doc.nodes[id]!.type === "text" || doc.nodes[id]!.type === "image");
+    if (tag === "div" && !worded) attrs.push(`aria-label="${esc(n.name)}"`);
   }
   if (pressable(n) && !n.states?.some((s) => s.name === "Hover")) classes.push("press");
   if (n.animation?.enter || n.animation?.loop) classes.push("anim");
@@ -500,6 +506,17 @@ function description(doc: Doc, screens: ViewportNode[]): string {
   return "";
 }
 
+/**
+ * The document with only one screen in it. Each state of each element is worked out on
+ * a copy of the document, so what is not on the screen would be copied for nothing.
+ */
+function only(doc: ViewportDocument, screenId: NodeId): ViewportDocument {
+  const page = doc.nodes[doc.nodes[screenId]!.parentId!]!;
+  const nodes: ViewportDocument["nodes"] = { [page.id]: { ...page, children: [screenId] } };
+  for (const id of subtreeIds(doc, screenId)) nodes[id] = doc.nodes[id]!;
+  return { ...doc, nodes };
+}
+
 /** One HTML document holding `screens`, where `hrefs` says what each link to a screen points at. */
 function renderPage(doc: ViewportDocument, opts: PublishOptions, screens: ViewportNode[], hrefs: Map<NodeId, string>, named: Map<string, string>, title: string): string {
   const all = publishableFrames(doc, opts.pageId);
@@ -509,13 +526,14 @@ function renderPage(doc: ViewportDocument, opts: PublishOptions, screens: Viewpo
   const animations: string[] = [];
 
   const sections = screens.map((screen, f) => {
-    const views: View[] = [{ name: "desktop", doc }];
+    const alone = only(doc, screen.id);
+    const views: View[] = [{ name: "desktop", doc: alone }];
     const own: Partial<Record<Breakpoint, ViewportNode>> = {};
     for (const key of Object.keys(BREAKPOINTS) as Breakpoint[]) {
       const { width, upTo } = BREAKPOINTS[key];
       const below = key === "phone" ? 0 : BREAKPOINTS.phone.upTo;
       own[key] = all.find((n) => n.breakpointOf === screen.id && n.width > below && n.width <= upTo);
-      views.push({ name: key, doc: own[key] || screen.width <= width ? doc : adapted(doc, screen.id, width, opts.measurer) });
+      views.push({ name: key, doc: own[key] || screen.width <= width ? alone : adapted(alone, screen.id, width, opts.measurer) });
     }
     /** One screen's elements and rules, for the layouts named. */
     const draw = (root: NodeId, list: View[], scope: string) => {
@@ -536,7 +554,7 @@ function renderPage(doc: ViewportDocument, opts: PublishOptions, screens: Viewpo
       const node = own[v.name as Breakpoint]!;
       const scope = `s${f + 1}${v.name[0]}`;
       // Named for the device, so its dark and state rules apply there.
-      const part = draw(node.id, [{ name: v.name, doc }], scope);
+      const part = draw(node.id, [{ name: v.name, doc: only(doc, node.id) }], scope);
       rules.media[v.name].push(`.s${f + 1}-${main.tree.root.cls}{display:none}`);
       rules.base.push(`.${scope}-wrap{display:none}`);
       rules.media[v.name].push(`.${scope}-wrap{display:contents}`);
