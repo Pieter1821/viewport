@@ -6,7 +6,7 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   page.on("response", (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once\.\s*Fits every screen\./);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design websites\.\s*For every screen\./);
 
   // The bakery in the opening starts as a phone, and scrolling makes it a desktop.
   await expect(page.locator("#size")).toHaveText("390 wide");
@@ -91,5 +91,5 @@ test("a wrong address leads back to the site", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Open the editor" })).toHaveAttribute("href", "/app/");
   await expect(page.getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", "/docs/");
   await page.getByRole("link", { name: "Go to the front page" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design websites/);
 });

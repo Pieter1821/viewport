@@ -20,7 +20,7 @@
   & h3 { font-size: clamp(30px, 3.4vw, 48px); font-weight: 400; letter-spacing: -0.04em; }
   & .line { padding: 0.06em 0.06em 0.16em 0; margin: -0.06em -0.06em -0.16em 0; }
   & .moves .line > span { rotate: none; }
-  & :is(.tagline, .part p, .premise p, .caption) { font-weight: 300; font-size: 19px; line-height: 1.5; letter-spacing: 0; color: var(--soft); }
+  & :is(.tagline, .part p, .premise p, .caption) { font-weight: 400; font-size: 19px; line-height: 1.5; letter-spacing: 0; color: #e6e6e6; }
   & .band { padding-inline: max(var(--gutter), (100vw - 1280px) / 2); padding-block: clamp(56px, 5.4vw, 84px); background: none; }
 
   /* The bar: words on black. */
@@ -82,9 +82,12 @@
   & .sums span { color: var(--soft); font-weight: 300; font-size: 19px; }
   & .close h2 { font-size: clamp(40px, 6.3vw, 104px); }
   & .line.picked { padding: 0; margin: 0.16em 0 0; line-height: 1.1; }
-  & .close form { max-width: 560px; padding: 0; border: 0; background: none; }
-  & .close label { font-weight: 300; font-size: 19px; color: var(--soft); }
-  & .close input[type="text"] { border: 0; background: #1a1a1a; }
+  & .easel { border: 0; border-radius: 24px; background: #161616; }
+  & .tray, & .name { border: 0; background: none; }
+  & .brushes button:hover { background: #2a2a2a; }
+  & .name label { font-weight: 400; }
+  & .name input { border: 0; background: #262626; }
+  & .tray .pill { border-color: #555; color: #fff; }
   & footer { padding-inline: max(var(--gutter), (100vw - 1280px) / 2); font-weight: 300; }
   & footer nav { font-weight: 500; }
 
@@ -110,6 +113,6 @@ html:not(.moves)[data-theme="dark"] { & .stage { min-height: 100vh; } & h1, & .p
     & .premise .button { margin-top: 16px; }
     & .part > div, & .part:nth-child(even) > div { display: block; }
     & .part h3 { margin-top: 22px; }
-    & .close h2 { font-size: 10.6vw; }
+    & h2.title, & .close h2.title { font-size: 11.4vw; }
   }
 }

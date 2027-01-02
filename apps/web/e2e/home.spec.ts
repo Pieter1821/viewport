@@ -39,7 +39,7 @@ test("scrolling grows the website from a phone to a desktop, and a name given at
   await expect(size).toHaveText("1280 wide");
   await part(0.28);
   await expect(size).toHaveText("390 wide");
-  await expect(page.getByRole("heading", { name: /Stop drawing\s*it three times/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /One design\.\s*Three screens/ })).toBeVisible();
 
   // The close asks for a name, and opens an empty page with that name.
   await page.getByLabel("What are you making?").fill("Corner shop");
@@ -87,7 +87,7 @@ test("scrolling moves the timelapse through every page being designed", async ({
 
 test("a sticker can be peeled off and moved", async ({ page }) => {
   await page.goto("/");
-  const sticker = page.locator(".stickers .sticker").first();
+  const sticker = page.locator(".part .sticker").first();
   await sticker.hover();
   await page.waitForTimeout(1500);
   const before = (await sticker.boundingBox())!;
@@ -116,9 +116,9 @@ test("light and dark follow the device, can be switched, and carry over to the d
       for (let i = 3; i < data.length; i += 4) if (data[i]! > 60) n++;
       return n / (data.length / 4);
     });
-  await expect.poll(lit).toBeGreaterThan(0.03);
-  await page.locator("#example").evaluate((e) => e.scrollIntoView({ behavior: "instant" }));
-  await expect.poll(lit).toBeLessThan(0.01);
+  // A few stars, and not so many that they get in the way of the words.
+  await expect.poll(lit).toBeGreaterThan(0.0003);
+  expect(await lit()).toBeLessThan(0.02);
   await expect(page.locator("#lapse")).toHaveAttribute("src", "/site/timelapse-dark.webm");
 
   await page.getByRole("button", { name: "Light mode" }).click();
@@ -148,7 +148,7 @@ test("with motion turned off, everything is in place without scrolling for it", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator("html")).not.toHaveClass(/moves/);
-  for (const name of [/Stop drawing/, /Watch a website/, /Made by hand/, /And it stays yours/]) await expect(page.getByRole("heading", { name })).toBeVisible();
+  for (const name of [/One design/, /Watch a website/, /Made by hand/, /And it stays yours/]) await expect(page.getByRole("heading", { name })).toBeVisible();
   expect(await page.locator("video").evaluateAll((all) => all.every((v) => (v as HTMLVideoElement).paused))).toBe(true);
   // The timelapse has a button instead.
   await page.locator(".film").hover();
@@ -169,4 +169,52 @@ test("the example can be published with its own Publish button", async ({ page }
   await page.waitForFunction(() => (window as any).__viewport.doc.name === "Fold & Ember");
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByRole("textbox", { name: "Your link" })).toHaveValue(/\/r\/[0-9a-f]{24}$/, { timeout: 15000 });
+});
+
+test("flowers drawn on the homepage come along to the editor as layers", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  const board = page.locator(".board");
+  await board.scrollIntoViewIfNeeded();
+  await expect(board).toHaveClass(/ready/);
+  const open = page.locator(".easel .open");
+  await expect(open).toHaveText("Open an empty page");
+
+  // Drawn by hand, taken back, and drawn again.
+  await board.evaluate((b) => scrollBy({ top: b.getBoundingClientRect().top - 100, behavior: "instant" }));
+  const box = (await board.boundingBox())!;
+  const draw = async () => {
+    await page.mouse.move(box.x + 200, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 320, box.y + 160, { steps: 8 });
+    await page.mouse.up();
+  };
+  await page.getByRole("button", { name: "Red", exact: true }).click();
+  await draw();
+  await expect(open).toHaveText("Keep drawing in the editor");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(open).toHaveText("Open an empty page");
+  await draw();
+  await page.getByRole("button", { name: "Grow one for me" }).click();
+  await page.waitForTimeout(900);
+
+  await page.getByLabel("What are you making?").fill("My vase");
+  await open.click();
+  await page.waitForFunction(() => (window as any).__viewport?.doc.name === "My vase");
+  const layers = await page.evaluate(() => (Object.values((window as any).__viewport.doc.nodes) as any[]).filter((n) => n.type === "vector").map((n) => n.fills[0].color));
+  expect(layers.length).toBeGreaterThan(25);
+  expect(layers.some((c) => Math.abs(c.r - 229 / 255) < 0.01 && Math.abs(c.g - 50 / 255) < 0.01)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("the line in three dimensions is drawn, and the page works without it", async ({ page, browser }) => {
+  await page.goto("/");
+  await expect(page.locator(".line3d")).toBeVisible();
+  // Something is painted in it: read from a picture, as the drawing itself is thrown away after every frame.
+  await expect.poll(async () => (await page.locator(".line3d").screenshot()).length, { timeout: 15000 }).toBeGreaterThan(40_000);
+  const calm = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
+  await calm.goto("/");
+  await expect(calm.locator(".line3d")).toBeHidden();
+  await expect(calm.locator(".opening .ribbon")).toBeVisible();
 });

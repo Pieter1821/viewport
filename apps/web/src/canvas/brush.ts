@@ -1,17 +1,16 @@
-import { writePath, type Point } from "@viewport/engine";
-import type { Sample, Stroke } from "../editor/brush";
+import { writePath, type BrushSample, type BrushStroke, type Point } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 
 /** A stroke being made on the canvas. */
 export interface BrushGesture {
   kind: "brush";
   pointer: number;
-  stroke: Stroke;
+  stroke: BrushStroke;
   /** What mirrored strokes go around. */
   middle: Point;
 }
 
-const sample = (e: PointerEvent, p: Point): Sample => ({ x: p.x, y: p.y, time: e.timeStamp, ...(e.pointerType === "pen" && e.pressure > 0 && { pressure: e.pressure }) });
+const sample = (e: PointerEvent, p: Point): BrushSample => ({ x: p.x, y: p.y, time: e.timeStamp, ...(e.pointerType === "pen" && e.pressure > 0 && { pressure: e.pressure }) });
 
 export function brushDown(editor: Editor, e: PointerEvent, p: Point): BrushGesture {
   const { brush, camera } = editor.state;

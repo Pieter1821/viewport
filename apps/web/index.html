@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Viewport: design once, fit every screen. Free and open source.</title>
-    <meta name="description" content="A free design tool that runs in your browser. Draw, animate and share with a link. No account." />
-    <meta property="og:title" content="Viewport: design once, fit every screen" />
-    <meta property="og:description" content="A free, open-source design tool. Draw, animate and share with a link. No account." />
+    <title>Viewport: design websites in your browser. Free and open source.</title>
+    <meta name="description" content="Viewport is a free design tool for websites. Design in your browser, see it on every screen and send your client a link. No account." />
+    <meta property="og:title" content="Viewport: design websites, for every screen" />
+    <meta property="og:description" content="A free, open-source design tool for websites. Design in your browser and send your client a link. No account." />
     <meta property="og:image" content="https://viewport-design.vercel.app/site/preview.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#e9ccff" />
@@ -37,10 +37,11 @@
     </header>
 
     <main>
+      <canvas class="line3d" aria-hidden="true"></canvas>
       <section class="opening" aria-labelledby="hero-title">
         <div class="stage">
           <img class="ribbon" src="/site/ribbon/ember.webp" width="1800" height="1000" alt="" />
-          <h1 id="hero-title"><span class="line"><span>Design once.</span></span> <span class="line"><span>Fits every screen.</span></span></h1>
+          <h1 id="hero-title"><span class="line"><span>Design websites.</span></span> <span class="line"><span>For every screen.</span></span></h1>
           <div class="live" id="example">
             <p class="beside before" aria-hidden="true">390</p>
             <p class="beside after" aria-hidden="true">Phone</p>
@@ -51,7 +52,7 @@
             </div>
           </div>
           <div class="foot">
-            <h2>Stop drawing it three times.</h2>
+            <h2>One design. Three screens.</h2>
             <div class="sizes" role="group" aria-label="Screen size">
               <button type="button" data-width="390">Phone</button>
               <button type="button" data-width="834">Tablet</button>
@@ -60,8 +61,7 @@
             </div>
             <a class="pill" href="/example/">Open it full size</a>
           </div>
-          <div class="stickers"><svg class="sticker" viewBox="0 0 120 120" style="--x:44;--y:-31;--r:20;--d:2.1" aria-hidden="true"><use href="#s-pen" /></svg><svg class="sticker" viewBox="0 0 120 120" style="--x:17;--y:16;--r:8;--d:2.8" aria-hidden="true"><use href="#s-arrow" /></svg><svg class="sticker" viewBox="0 0 120 120" style="--x:38;--y:36;--r:-16;--d:2.4" aria-hidden="true"><use href="#s-link" /></svg></div>
-          <div class="premise"><p>A free design tool for websites. Draw in your browser, then share a link.</p><a class="button" href="/app/">Start designing</a></div>
+          <div class="premise"><p><strong>Viewport is a free design tool.</strong> Design a website in your browser, then send your client a link to it. No account, nothing to install.</p><a class="button" href="/app/">Start designing</a></div>
         </div>
       </section>
 
@@ -116,11 +116,18 @@
       <section class="band stagey close" aria-labelledby="close-title">
         <img class="ribbon" src="/site/ribbon/ember.webp" width="1800" height="1000" alt="" loading="lazy" />
         <h2 id="close-title" class="title"><span class="line"><span>Stop describing it.</span></span> <span class="line picked"><span>Draw it.</span><i></i><i></i><i></i><i></i></span></h2>
-        <svg class="sticker float" viewBox="0 0 120 120" style="--r:12;right:10vw;top:38%" aria-hidden="true"><use href="#s-smile" /></svg>
-        <form action="/app/">
+                <p class="tagline">This vase has no flowers yet. Draw some, then carry on in the editor.</p>
+        <form action="/app/" class="easel">
           <input type="hidden" name="new" value="" />
-          <label for="name">What are you making?</label>
-          <div><input id="name" name="name" type="text" maxlength="80" placeholder="Name your design" autocomplete="off" /><button class="button">Open an empty page</button></div>
+          <input type="hidden" name="sketch" value="" disabled />
+          <div class="board" role="img" aria-label="A drawing board with an orange vase, its stems still without flowers"><canvas></canvas><canvas></canvas></div>
+          <div class="tray">
+            <div class="brushes" role="group" aria-label="Brush"><button type="button" data-brush="paint" aria-pressed="true"><svg viewBox="0 0 56 28" aria-hidden="true"><path /></svg>Paint</button><button type="button" data-brush="ink" aria-pressed="false"><svg viewBox="0 0 56 28" aria-hidden="true"><path /></svg>Ink</button><button type="button" data-brush="marker" aria-pressed="false"><svg viewBox="0 0 56 28" aria-hidden="true"><path /></svg>Marker</button><button type="button" data-brush="chalk" aria-pressed="false"><svg viewBox="0 0 56 28" aria-hidden="true"><path /></svg>Chalk</button><button type="button" data-brush="spray" aria-pressed="false"><svg viewBox="0 0 56 28" aria-hidden="true"><path /></svg>Spray</button></div>
+            <div class="inks" role="group" aria-label="Colour"><button type="button" data-ink="#ff6fa8" aria-label="Pink" title="Pink" aria-pressed="true" style="background:#ff6fa8"></button><button type="button" data-ink="#e5322d" aria-label="Red" title="Red" aria-pressed="false" style="background:#e5322d"></button><button type="button" data-ink="#fb4903" aria-label="Orange" title="Orange" aria-pressed="false" style="background:#fb4903"></button><button type="button" data-ink="#ffffff" aria-label="White" title="White" aria-pressed="false" style="background:#ffffff"></button><button type="button" data-ink="#8a3fd1" aria-label="Violet" title="Violet" aria-pressed="false" style="background:#8a3fd1"></button><button type="button" data-ink="#1f7a3c" aria-label="Green" title="Green" aria-pressed="false" style="background:#1f7a3c"></button><button type="button" data-ink="#000000" aria-label="Black" title="Black" aria-pressed="false" style="background:#000000"></button></div>
+            <button type="button" class="pill grow">Grow one for me</button>
+            <button type="button" class="pill undo" disabled>Undo</button>
+          </div>
+          <div class="name"><label for="name">What are you making?</label><input id="name" name="name" type="text" maxlength="80" placeholder="Name your design" autocomplete="off" /><button class="button open">Open an empty page</button></div>
         </form>
       </section>
       <footer>

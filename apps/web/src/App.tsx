@@ -27,6 +27,7 @@ import { QuickBar } from "./panels/QuickBar";
 import { StartScreen } from "./panels/StartScreen";
 import { slotAt } from "./editor/parts";
 import { keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
+import { sketchOps, takeSketch, type Sketch } from "./editor/sketch";
 import { BrushBar } from "./panels/BrushBar";
 import { Shortcuts } from "./panels/Shortcuts";
 
@@ -46,6 +47,8 @@ export function App() {
   const [editor, setEditor] = useState<Editor | null>(null);
   /** Where the first design is kept; null for a benchmark, which is not kept. */
   const first = useRef<Slot | null>(null);
+  /** A drawing from the homepage. It can be read only once, so it is held here. */
+  const brought = useRef<Sketch | null>(null);
   const [starting, setStarting] = useState<Starting>(false);
 
   useEffect(() => {
@@ -60,7 +63,12 @@ export function App() {
       first.current = stress ? null : (!params.has("new") && last?.slot) || newSlot();
       // Reloading comes back to the new design rather than making another.
       if (params.has("new")) history.replaceState(null, "", location.pathname);
-      setEditor(new Editor(new DocumentStore(doc, measurer)));
+      const made = new Editor(new DocumentStore(doc, measurer));
+      // Begun on the homepage: the drawing comes along, every stroke a layer.
+      if (params.has("new") && params.has("sketch")) brought.current ??= takeSketch();
+      const sketch = brought.current;
+      if (sketch) made.transact("Bring the drawing", sketchOps(sketch, made.state.pageId));
+      setEditor(made);
       // A first visit opens on a blank card. /app/?start offers the templates straight away.
       setStarting(!last && !stress && params.has("start") && "first");
     });

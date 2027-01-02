@@ -4,7 +4,7 @@
  * They make way for the pointer. Only runs while the page is dark.
  */
 type Point = [x: number, y: number];
-export type Scene = "mark" | "pen" | "sky";
+export type Scene = "mark" | "sky";
 
 const COLOURS = ["#ffffff", "#ffd731", "#fb4903", "#e9ccff", "#8f7dff", "#55db9c"];
 /** How much of the sky each colour takes. Mostly white and warm, so that it stays restful. */
@@ -36,20 +36,6 @@ export async function stars(canvas: HTMLCanvasElement, still: boolean) {
   await logo.decode();
   const shapes: Record<Exclude<Scene, "sky">, Point[]> = {
     mark: sample(count, (c) => c.drawImage(logo, 4, 18, 392, 366)),
-    pen: sample(count, (c) => {
-      c.translate(200, 200);
-      c.rotate(0.6);
-      c.scale(3.1, 3.1);
-      c.translate(-60, -60);
-      c.fill(new Path2D("M60 2l34 56-16 42H42L26 58z"));
-      c.fillRect(38, 104, 44, 15);
-      c.globalCompositeOperation = "destination-out";
-      c.lineWidth = 3.5;
-      c.stroke(new Path2D("M60 2v50"));
-      c.beginPath();
-      c.arc(60, 62, 8, 0, 7);
-      c.fill();
-    }),
   };
   const all = Array.from({ length: count }, (_, i) => {
     const r = Math.random();

@@ -1,6 +1,5 @@
 import { FlipHorizontal2 } from "lucide-react";
-import { writePath } from "@viewport/engine";
-import { BRUSHES, MIRRORS, strokeOutline, type BrushKind } from "../editor/brush";
+import { brushMark, BRUSHES, MIRRORS, type BrushKind } from "@viewport/engine";
 import type { Editor } from "../editor/editor";
 import { useEditorState } from "../editor/hooks";
 
@@ -8,12 +7,8 @@ const COLOURS = ["#1A1A1F", "#FFFFFF", "#E5322D", "#FF6B1A", "#FFC21A", "#2FA84F
 const MIRROR_NAMES: Record<number, string> = { 1: "Off", 2: "Left and right", 4: "4 ways", 6: "6 ways", 8: "8 ways", 12: "12 ways" };
 const MAX = 300;
 
-/** A wave drawn with the brush itself, so that the button shows what it does. */
-const MARKS = Object.fromEntries(BRUSHES.map(({ kind }) => {
-  const samples = Array.from({ length: 30 }, (_, i) => ({ x: 7 + (i * 42) / 29, y: 14 + Math.sin((i / 29) * 6.2832) * 6, time: i * 16, pressure: 0.35 + Math.sin((i / 29) * 3.1416) * 0.6 }));
-  const size = { pencil: 1.6, ink: 6, marker: 8, paint: 14, chalk: 11, spray: 20, fill: 1, eraser: 8 }[kind];
-  return [kind, writePath(strokeOutline({ kind, size, samples, seed: 7, zoom: 2 }))];
-})) as Record<BrushKind, string>;
+/** Each button shows a wave drawn with its own brush. */
+const MARKS = Object.fromEntries(BRUSHES.map(({ kind }) => [kind, brushMark(kind)])) as Record<BrushKind, string>;
 
 export function BrushBar({ editor }: { editor: Editor }) {
   const { brush } = useEditorState(editor);

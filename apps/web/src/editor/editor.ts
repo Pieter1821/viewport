@@ -46,6 +46,12 @@ import {
   type ViewportDocument,
   type ViewportNode,
   sampleOps,
+  BRUSHES,
+  eraseOutline,
+  mirrorOutline,
+  strokeOutline,
+  type BrushKind,
+  type BrushStroke,
   nearestOnPath,
   outlineOf,
   parsePath,
@@ -61,7 +67,7 @@ import {
 } from "@viewport/engine";
 import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readModel, readPicture, variantOps } from "./parts";
 import { fetchIcon } from "../icons/iconify";
-import { BRUSHES, erase, keepBrush, loadBrush, mirrored, strokeOutline, type BrushKind, type BrushSettings, type Stroke } from "./brush";
+import { keepBrush, loadBrush, type BrushSettings } from "./brush";
 
 /** Where a layer stands in the stack of its page, counted from the bottom. */
 function order(doc: Readonly<ViewportDocument>, id: NodeId): number {
@@ -468,11 +474,11 @@ export class Editor {
   }
 
   /** What a stroke will look like, in page points. */
-  strokeShape(stroke: Stroke, middle: { x: number; y: number }): Subpath[] {
-    return mirrored(strokeOutline(stroke), this._state.brush.mirror, middle);
+  strokeShape(stroke: BrushStroke, middle: { x: number; y: number }): Subpath[] {
+    return mirrorOutline(strokeOutline(stroke), this._state.brush.mirror, middle);
   }
 
-  addStroke(stroke: Stroke, middle: { x: number; y: number }) {
+  addStroke(stroke: BrushStroke, middle: { x: number; y: number }) {
     const { brush } = this._state;
     const subs = this.strokeShape(stroke, middle);
     if (!subs.length) return;
@@ -500,7 +506,7 @@ export class Editor {
   }
 
   /** Rub out the parts of drawn shapes under the stroke. */
-  async eraseStroke(stroke: Stroke, middle: { x: number; y: number }) {
+  async eraseStroke(stroke: BrushStroke, middle: { x: number; y: number }) {
     const rubber = this.strokeShape(stroke, middle);
     if (!rubber.length) return;
     const { combinePaths } = await import("./combine");
@@ -519,7 +525,7 @@ export class Editor {
         if (near) ops.push({ op: "delete", id });
         continue;
       }
-      const left = erase(subs, !!n.evenOdd, transformPath(rubber, invert(worldMatrix(this.doc, id))), (shapes) => parsePath(combinePaths(shapes, "subtract")));
+      const left = eraseOutline(subs, !!n.evenOdd, transformPath(rubber, invert(worldMatrix(this.doc, id))), (shapes) => parsePath(combinePaths(shapes, "subtract")));
       if (!left) continue;
       ops.push(left.length ? { op: "update", id, set: { ...pathPatch(left, n), evenOdd: undefined } } : { op: "delete", id });
     }

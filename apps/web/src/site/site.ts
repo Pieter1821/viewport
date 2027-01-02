@@ -5,6 +5,9 @@ import timelapse from "./timelapse.json";
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const root = document.documentElement;
 if (!still) root.classList.add("moves");
+/** With three dimensions the flat ribbons stay away; they are for browsers that cannot draw them. */
+const solid = !still && "WebGL2RenderingContext" in window;
+root.classList.toggle("solid", solid);
 
 const all = <T extends Element>(selector: string) => [...document.querySelectorAll<T>(selector)];
 const one = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
@@ -155,6 +158,19 @@ addEventListener("resize", () => size(width, true));
 size(still && live.clientWidth >= 700 ? WIDE : NARROW);
 void document.fonts.ready.then(() => size(width, true));
 
+if (solid)
+  void document.fonts.ready
+    .then(() => import("./line"))
+    .then((l) => l.startLine(one<HTMLCanvasElement>(".line3d")))
+    .catch(() => root.classList.remove("solid"));
+
+// The drawing board is fetched shortly before it is reached.
+new IntersectionObserver(([e], near) => {
+  if (!e!.isIntersecting) return;
+  near.disconnect();
+  void import("./sketch").then((s) => s.startSketch(one<HTMLElement>(".board"), one<HTMLFormElement>(".easel"), still));
+}, { rootMargin: "150% 0px" }).observe(one(".board"));
+
 // The poster turns towards the pointer.
 const tilt = document.querySelector<HTMLElement>(".tilt")!;
 tilt.addEventListener("pointermove", (e) => {
@@ -277,7 +293,6 @@ const bands = all<HTMLElement>(".band");
 const parts = all<HTMLElement>(".part");
 /** These arrive tilted and are straight by the time they are read. */
 const arriving = [one<HTMLElement>(".lapse"), ...parts];
-all<HTMLElement>(".stickers .sticker").forEach((s, i) => s.style.setProperty("--n", String(i)));
 
 const kept = new WeakMap<HTMLElement, Record<string, string>>();
 const put = (el: HTMLElement, name: string, v: number) => {
@@ -293,8 +308,7 @@ const top = (el: HTMLElement): number => el.offsetTop + (el.offsetParent ? top(e
 
 /** What the stars should be making at this point of the page. */
 function look() {
-  const close = one(".close").getBoundingClientRect();
-  const next: Scene = close.top < innerHeight * 0.55 ? (innerWidth < 720 ? "sky" : "pen") : flown(scrollY) < 0.1 || (still && flown(scrollY) < 1) ? "mark" : "sky";
+  const next: Scene = !solid && (flown(scrollY) < 0.1 || (still && flown(scrollY) < 1)) ? "mark" : "sky";
   if (next === lastScene) return;
   lastScene = next;
   void night?.then((s) => s.show(next));
