@@ -240,7 +240,7 @@ export function renderDocsPage(id: string, pages = loadPages()): string {
 <a class="skip" href="#content">Skip to the page</a>
 <header class="top">
 <button type="button" class="tool menu-button" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">${icon("menu")}</button>
-<a class="logo" href="/"><img src="/brand/symbol-96.png" width="41" height="24" alt=""><img class="for-dark" src="/brand/wordmark-64.png" width="84" height="20" alt="Viewport"><img class="for-light" src="/brand/wordmark-dark-64.png" width="84" height="20" alt="Viewport"></a>
+<a class="logo" href="/"><img class="mark for-dark" src="/brand/symbol-96.png" width="35" height="28" alt=""><img class="mark for-light" src="/brand/symbol-dark-96.png" width="35" height="28" alt=""><img class="for-dark" src="/brand/wordmark-64.png" width="91" height="20" alt="Viewport"><img class="for-light" src="/brand/wordmark-dark-64.png" width="91" height="20" alt="Viewport"></a>
 <nav aria-label="Main">${top}<a href="${REPO}" target="_blank" rel="noreferrer">GitHub</a></nav>
 <button type="button" class="search-button" aria-label="Search">${icon("search")}<span>Search</span><kbd>Ctrl K</kbd></button>
 <button type="button" class="tool theme-button" aria-label="Switch between light and dark">${icon("sun")}${icon("moon")}</button>

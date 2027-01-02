@@ -54,7 +54,7 @@ export function App() {
     Promise.all([lastDesign(), Promise.race([inter, new Promise((r) => setTimeout(r, 2000))])]).then(([last]) => {
       // ?stress=100x100 opens a generated benchmark document (frames x layers per frame).
       const stress = params.get("stress")?.match(/^(\d{1,4})x(\d{1,4})$/);
-      const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : last?.doc ?? (params.has("start") ? buildSampleDocument(measurer) : buildTemplate("blank", measurer));
+      const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument(params.get("name")?.trim().slice(0, 80) || "Untitled") : last?.doc ?? (params.has("start") ? buildSampleDocument(measurer) : buildTemplate("blank", measurer));
       first.current = stress ? null : (!params.has("new") && last?.slot) || newSlot();
       // Reloading comes back to the new design rather than making another.
       if (params.has("new")) history.replaceState(null, "", location.pathname);

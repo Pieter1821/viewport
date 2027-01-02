@@ -77,7 +77,7 @@ body{min-height:100svh;display:flex;flex-direction:column;align-items:center}
 nav{position:sticky;top:0;z-index:2;display:flex;gap:8px;justify-content:center;width:100%;padding:8px;background:#050506}
 nav button{font:inherit;color:inherit;background:#1d1e22;border:0;border-radius:8px;padding:8px 16px;cursor:pointer}
 nav button:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:2px solid #0099ff;outline-offset:2px}
+:focus-visible{outline:2px solid #7c5cff;outline-offset:2px}
 main{flex:1;display:grid;place-items:center;width:100%;padding:8px}
 .screen{position:relative;overflow:hidden;width:min(var(--w),100%)}
 .screen.device{width:min(var(--w),100%,calc((100svh - 72px) * var(--ratio)))}
@@ -86,7 +86,7 @@ main{flex:1;display:grid;place-items:center;width:100%;padding:8px}
 ${GROUP_CSS}
 ${motionCss()}
 .hot{position:absolute;display:block;border-radius:4px}
-.hint .hot{background:rgba(0,102,255,.25);outline:2px solid #0099ff}
+.hint .hot{background:rgba(124,92,255,.25);outline:2px solid #7c5cff}
 [hidden]{display:none!important}
 .screen.fade{animation:fade .3s ease}.screen.slide{animation:slide .3s ease}
 @keyframes fade{from{opacity:0}}@keyframes slide{from{transform:translateX(100%)}}

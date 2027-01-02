@@ -24,6 +24,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/antonio':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource-variable/caveat':
         specifier: ^6.0.3
         version: 6.0.3
@@ -274,6 +277,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/antonio@6.0.1':
+    resolution: {integrity: sha512-gDq6czR2i4D5GMdG4JUDDIGXvwGuXhZAHKG4dVd9RgmYbOjPo+Wih5nQZ3OlCq3myRaSH1AcweRvKdpEpIdWiw==}
 
   '@fontsource-variable/caveat@6.0.3':
     resolution: {integrity: sha512-BOGBYhPQLzM3jwzJt8AmJE24yNznFmDgFWIqBeyCWpb55iAFlnqdxUlgMtI6TRBQR7nj1AlAlx0bciTacUHV5A==}
@@ -1143,6 +1149,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/antonio@6.0.1': {}
 
   '@fontsource-variable/caveat@6.0.3': {}
 

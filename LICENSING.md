@@ -15,7 +15,7 @@ Exceptions, each for a named package:
 
 | Package | Licence | Why |
 | --- | --- | --- |
-| `@fontsource-variable/…` | OFL-1.1 | The typefaces Caveat, DM Sans, Inter, JetBrains Mono, Lora, Manrope, Outfit, Playfair Display and Space Grotesk. OFL is free to bundle and ship, also inside a published page; a font may not be sold on its own. Each page names its fonts and their licence in an HTML comment. |
+| `@fontsource-variable/…` | OFL-1.1 | The typefaces Antonio, Caveat, DM Sans, Inter, JetBrains Mono, Lora, Manrope, Outfit, Playfair Display and Space Grotesk. OFL is free to bundle and ship, also inside a published page; a font may not be sold on its own. Each page names its fonts and their licence in an HTML comment. |
 | `@resvg/resvg-wasm` | MPL-2.0 | Renders PNGs in the command line tool. Used unchanged; MPL only asks that changes to its own files be published. |
 
 Not used, on purpose: GSAP (its licence bars no-code animation builders without permission) and

@@ -8,14 +8,15 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once\.\s*Fits every screen\./);
 
+  await page.locator("#widths").scrollIntoViewIfNeeded();
   // The window narrows to a phone, where the site inside folds its menu into a button.
-  const site = page.frameLocator(".hero .screen iframe");
+  const site = page.frameLocator("#widths iframe");
   await expect(site.getByRole("link", { name: "Harvest" }).first()).toBeVisible();
   await expect.poll(() => site.locator("img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Phone" }).click();
   await expect(page.locator("#size")).toHaveText("390 wide");
   await expect(site.locator("header").getByRole("link", { name: "Harvest" }).first()).toBeHidden();
-  const width = () => page.locator(".hero .screen").evaluate((s) => s.clientWidth);
+  const width = () => page.locator("#widths .screen").evaluate((s) => s.clientWidth);
   expect(await width()).toBe(390);
 
   // Its edge can be dragged, and moved with the arrow keys.
@@ -46,13 +47,11 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-  // On a phone the links are behind a menu button.
-  const links = page.getByRole("navigation", { name: "Page" });
-  await expect(links).toBeHidden();
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await links.getByRole("link", { name: "Features" }).click();
-  await expect(links).toBeHidden();
+  // On a phone the links are at the foot of the page.
+  await expect(page.getByRole("navigation", { name: "Page" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs/");
 
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await page.getByRole("link", { name: "Start designing" }).first().click();
   await expect(page).toHaveURL(/\/app\/$/);
   // Straight onto a blank card.

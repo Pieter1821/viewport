@@ -19,6 +19,12 @@ Fold & Ember is a made-up bakery, designed from start to finish in Viewport. It 
 The design you had open stays in your browser. Press **⋯**, then **Your designs**, to go back to it.
 :::
 
+## Watch it get built
+
+The design file put together again in the editor, one layer after another. Every page, phone version and component is in it.
+
+![A timelapse of the editor: the seven pages of the bakery fill up, one layer after another](/site/timelapse.webm)
+
 ## The pages
 
 | Page | What is on it |

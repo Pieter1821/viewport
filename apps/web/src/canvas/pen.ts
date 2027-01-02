@@ -3,7 +3,7 @@ import type { Editor } from "../editor/editor";
 
 /** Drawing with the pen, and moving the points of a shape that is there already. */
 
-const ACCENT = "#0099FF";
+const ACCENT = "#7C5CFF";
 /** How near, in screen pixels, counts as on a point. */
 const REACH = 8;
 

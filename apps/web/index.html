@@ -7,78 +7,128 @@
     <meta name="description" content="A free design tool that runs in your browser. Draw, animate and share with a link. No account." />
     <meta property="og:title" content="Viewport: design once, fit every screen" />
     <meta property="og:description" content="A free, open-source design tool. Draw, animate and share with a link. No account." />
-    <meta property="og:image" content="https://viewport-design.vercel.app/site/editor.jpg" />
-    <meta name="theme-color" content="#0a0c11" />
-    <meta name="color-scheme" content="dark" />
+    <meta property="og:image" content="https://viewport-design.vercel.app/site/preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#e9ccff" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/site/site.css" />
     <script type="module" src="/src/site/site.ts"></script>
   </head>
   <body>
+    <svg class="defs" width="0" height="0" aria-hidden="true">
+      <symbol id="s-bun" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#ffd731" stroke="#000" stroke-width="2.5" /><path d="M60 60c0-9 14-9 14 3s-15 20-27 11-10-32 8-38 38 8 36 30-24 38-46 32S16 72 20 50 46 14 68 17" fill="none" stroke="#fb4903" stroke-width="9" stroke-linecap="round" /><path d="M60 60c0-9 14-9 14 3s-15 20-27 11-10-32 8-38 38 8 36 30-24 38-46 32S16 72 20 50 46 14 68 17" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" /></symbol>
+      <symbol id="s-pen" viewBox="0 0 120 120"><path d="M60 6l34 52-16 42H42L26 58z" fill="#fb4903" stroke="#000" stroke-width="2.5" stroke-linejoin="round" /><path d="M60 8v46" stroke="#000" stroke-width="2.5" /><circle cx="60" cy="62" r="9" fill="#fff" stroke="#000" stroke-width="2.5" /><rect x="38" y="98" width="44" height="17" rx="6" fill="#ffd731" stroke="#000" stroke-width="2.5" /></symbol>
+      <symbol id="s-arrow" viewBox="0 0 120 120"><path d="M20 10l84 44-37 11-15 38z" fill="#55db9c" stroke="#000" stroke-width="2.5" stroke-linejoin="round" /></symbol>
+      <symbol id="s-link" viewBox="0 0 120 120"><rect x="4" y="34" width="112" height="52" rx="26" fill="#5c4ade" stroke="#000" stroke-width="2.5" /><rect x="22" y="50" width="42" height="20" rx="10" fill="none" stroke="#fff" stroke-width="7" /><rect x="56" y="50" width="42" height="20" rx="10" fill="none" stroke="#fff" stroke-width="7" /></symbol>
+      <symbol id="s-check" viewBox="0 0 120 120"><path d="M60 5l14 11 18-2 6 17 16 9-5 18 7 16-14 11-3 18-18 1-12 13-16-9-17 7-10-15-18-5 2-18-9-16 12-13 1-18 18-4z" fill="#55db9c" stroke="#000" stroke-width="2.5" stroke-linejoin="round" /><path d="M36 61l17 17 32-36" fill="none" stroke="#000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="s-phone" viewBox="0 0 120 120"><rect x="30" y="5" width="60" height="110" rx="15" fill="#fff" stroke="#000" stroke-width="2.5" /><rect x="39" y="17" width="42" height="76" rx="6" fill="#fb4903" stroke="#000" stroke-width="2" /><path d="M46 31h28M46 42h18" stroke="#fff" stroke-width="6" stroke-linecap="round" /><circle cx="60" cy="104" r="5" fill="#000" /></symbol>
+      <symbol id="s-smile" viewBox="0 0 120 120"><path d="M60 4l13 28 30-7-7 30 20 21-28 9-3 30-25-17-25 17-3-30-28-9 20-21-7-30 30 7z" fill="#ffd731" stroke="#000" stroke-width="2.5" stroke-linejoin="round" /><circle cx="48" cy="56" r="5" /><circle cx="72" cy="56" r="5" /><path d="M45 69q15 15 30 0" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" /></symbol>
+    </svg>
+
+    <div class="strip" aria-hidden="true"><div><span>Free and open source</span> <span>No account</span> <span>75 ready-made parts</span> <span>Phones, tablets and desktops</span> <span>Runs in your browser</span> <span>Free and open source</span> <span>No account</span> <span>75 ready-made parts</span> <span>Phones, tablets and desktops</span> <span>Runs in your browser</span></div><div><span>Free and open source</span> <span>No account</span> <span>75 ready-made parts</span> <span>Phones, tablets and desktops</span> <span>Runs in your browser</span> <span>Free and open source</span> <span>No account</span> <span>75 ready-made parts</span> <span>Phones, tablets and desktops</span> <span>Runs in your browser</span></div></div>
     <header class="bar">
-      <a class="logo" href="/"><img src="/brand/symbol-96.png" width="44" height="26" alt="" /><img src="/brand/wordmark-64.png" width="92" height="22" alt="Viewport" /></a>
-      <nav aria-label="Page" id="menu">
-        <a href="#make">Features</a>
-        <a href="#example">Example</a>
-        <a href="/docs/">Docs</a>
-        <a href="/docs/mcp/">MCP</a>
-        <a href="https://github.com/Pieter1821/viewport">GitHub</a>
-      </nav>
-      <a class="button small" href="/app/">Start designing</a>
-      <button type="button" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+      <a class="logo" href="/"><img src="/brand/symbol-dark-96.png" width="36" height="28" alt="" /><img src="/brand/wordmark-dark-64.png" width="91" height="20" alt="Viewport" /></a>
+      <nav aria-label="Page"><a class="pill" href="#build">Timelapse</a> <a class="pill" href="#example">Example</a> <a class="pill" href="/docs/">Docs</a> <a class="pill" href="https://github.com/Pieter1821/viewport">GitHub</a></nav>
+      <a class="button" href="/app/">Start designing</a>
     </header>
 
     <main>
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="frame">
-          <h1 id="hero-title">Design once. Fits every screen.</h1>
-          <p class="lede">Draw it, bring it to life and share it with a link, all in your browser.</p>
-          <a class="button" href="/app/">Start designing</a>
-          <p class="caption">Free. No account, nothing to install.</p>
-          <div class="stage">
-            <div class="shell">
-              <div class="chrome">
-                <div class="sizes" role="group" aria-label="Screen size">
-                  <button type="button" data-width="390">Phone</button>
-                  <button type="button" data-width="834">Tablet</button>
-                  <button type="button" data-width="1280">Desktop</button>
-                </div>
-                <output id="size" aria-live="polite">1280 wide</output>
-              </div>
-              <div class="screen"><iframe src="/site/kloof/index.html" title="A made-up coffee roaster's online shop, designed in Viewport"></iframe></div>
-              <button type="button" class="grip" role="slider" aria-label="Width of the window" aria-valuemin="390" aria-valuemax="1280" aria-valuenow="1280"></button>
-            </div>
+      <section class="opening" aria-labelledby="hero-title">
+        <div class="stage">
+          <img class="ribbon" src="/site/ribbon/ember.webp" width="1800" height="1000" alt="" />
+          <h1 id="hero-title"><span class="line"><span>Design once.</span></span> <span class="line"><span>Fits every screen.</span></span></h1>
+          <div class="deck">
+            <figure class="card other" style="--x:-42;--y:30;--z:-190;--ry:34;--rz:-11"><figcaption>The menu<small>390</small></figcaption><img src="/site/deck/menu-phone.webp" width="480" height="660" alt="" draggable="false" /></figure>
+            <figure class="card other" style="--x:42;--y:28;--z:-200;--ry:-36;--rz:10"><figcaption>Custom cakes<small>390</small></figcaption><img src="/site/deck/cake-phone.webp" width="480" height="660" alt="" draggable="false" /></figure>
+            <figure class="card other" style="--x:36;--y:36;--z:-420;--ry:-26;--rz:-14"><figcaption>Coffee shop<small>390</small></figcaption><img src="/site/deck/shop-product.webp" width="480" height="660" alt="" draggable="false" /></figure>
+            <figure class="card other" style="--x:-36;--y:38;--z:-430;--ry:28;--rz:13"><figcaption>Coffee shop<small>390</small></figcaption><img src="/site/deck/shop-phone.webp" width="480" height="660" alt="" draggable="false" /></figure>
+            <figure class="card screen-card tablet" style="--x:-16;--y:31;--z:-60;--ry:24;--rz:-9"><figcaption>Tablet<small>834</small></figcaption><img src="/site/deck/home-tablet.webp" width="480" height="660" alt="" draggable="false" /></figure>
+            <figure class="card screen-card desktop" style="--x:16;--y:31;--z:-70;--ry:-24;--rz:8"><figcaption>Desktop<small>1280</small></figcaption><img src="/site/deck/home-desktop.webp" width="480" height="660" alt="" draggable="false" /></figure>
+            <figure class="card screen-card phone" style="--x:0;--y:28;--z:40;--ry:0;--rz:-2"><figcaption>Phone<small>390</small></figcaption><img src="/site/deck/home-phone.webp" width="480" height="660" alt="A made-up bakery website on a phone; the cards beside it show the same page on a tablet and a desktop" draggable="false" /></figure>
           </div>
-          <p class="caption">A made-up shop, designed in Viewport. Change its size.</p>
+          <div class="stickers"><svg class="sticker " viewBox="0 0 120 120" style="--x:-45;--y:8;--r:-14;--d:1.5" aria-hidden="true"><use href="#s-bun" /></svg><svg class="sticker " viewBox="0 0 120 120" style="--x:45;--y:-33;--r:20;--d:2.1" aria-hidden="true"><use href="#s-pen" /></svg><svg class="sticker " viewBox="0 0 120 120" style="--x:28;--y:9;--r:8;--d:2.8" aria-hidden="true"><use href="#s-arrow" /></svg><svg class="sticker " viewBox="0 0 120 120" style="--x:-26;--y:14;--r:-10;--d:3.2" aria-hidden="true"><use href="#s-check" /></svg><svg class="sticker " viewBox="0 0 120 120" style="--x:44;--y:42;--r:-16;--d:2.4" aria-hidden="true"><use href="#s-link" /></svg></div>
+          <p class="premise">Draw a page in your browser. It fits phones, tablets and desktops, and you share it with a link.</p>
+          <div class="statement">
+            <h2><span class="from-left">Stop drawing</span> <span class="from-right">it three times.</span></h2>
+            <p>Phone, tablet, desktop. It is the same page, so it should be the same drawing.</p>
+          </div>
         </div>
       </section>
 
-      <section class="chapter frame" id="make" aria-labelledby="make-title">
-        <h2 id="make-title">Draw. Animate. <em>Publish.</em></h2>
-        <div class="cards">
-          <article class="card rise">
-            <h3>Build with ready parts.</h3>
-            <p>Click a navbar, a pricing table or a footer onto the page, then make it yours.</p>
-            <div class="well"><video src="/site/editor.webm" poster="/site/editor.jpg" width="960" height="540" muted loop playsinline preload="auto" autoplay aria-label="The editor adding ready-made sections to a website"></video></div>
-          </article>
-          <article class="card rise">
-            <h3>Give it depth.</h3>
-            <p>Animations on springs, and 3D tilt for any layer. Move your pointer over the poster.</p>
-            <div class="well tilt"><img src="/site/art/studio.jpg" width="600" height="760" alt="Open studio poster" draggable="false" loading="lazy" /></div>
-          </article>
-          <article class="card rise">
+      <section class="band mint" id="build" aria-labelledby="build-title">
+        <img class="ribbon" src="/site/ribbon/sunburst.webp" width="1500" height="1100" alt="" loading="lazy" />
+        <h2 id="build-title" class="title"><span class="line"><span>Watch a website</span></span> <span class="line"><span>get built.</span></span></h2>
+        <p class="tagline">A whole bakery, put together in the editor layer by layer. Seven pages, their phone versions and every component. Nothing is skipped.</p>
+        <div class="lapse">
+          <div class="film"><video id="lapse" src="/site/timelapse.webm" poster="/site/timelapse.jpg" width="1280" height="800" muted loop playsinline preload="none" aria-label="A timelapse of the editor: the seven pages of a bakery website fill up, one layer after another"></video><button type="button" class="pill play" aria-label="Pause the timelapse">Pause</button></div>
+          <div class="ledger">
+            <p class="count"><output id="layers">0</output> <span>layers on <strong id="screen">Home</strong></span></p>
+            <div class="scenes" role="group" aria-label="Go to a page in the timelapse"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band paper" id="widths" aria-labelledby="widths-title">
+        <h2 id="widths-title" class="title"><span class="line"><span>Pull the edge.</span></span> <span class="line"><span>Watch it fit.</span></span></h2>
+        <svg class="sticker float" viewBox="0 0 120 120" style="--r:96;right:9vw;top:120px" aria-hidden="true"><use href="#s-arrow" /></svg>
+        <div class="window-stage">
+          <div class="shell">
+            <div class="chrome">
+              <div class="sizes" role="group" aria-label="Screen size">
+                <button type="button" data-width="390">Phone</button>
+                <button type="button" data-width="834">Tablet</button>
+                <button type="button" data-width="1280">Desktop</button>
+              </div>
+              <output id="size" aria-live="polite">1280 wide</output>
+            </div>
+            <div class="screen"><iframe src="/site/kloof/index.html" title="A made-up coffee roaster's online shop, designed in Viewport" loading="lazy"></iframe></div>
+            <button type="button" class="grip" role="slider" aria-label="Width of the window" aria-valuemin="390" aria-valuemax="1280" aria-valuenow="1280"></button>
+          </div>
+        </div>
+        <p class="caption">A made-up coffee shop, designed in Viewport.</p>
+      </section>
+
+      <section class="band concrete" id="make" aria-labelledby="make-title">
+        <img class="ribbon" src="/site/ribbon/violet.webp" width="1700" height="800" alt="" loading="lazy" />
+        <h2 id="make-title" class="title"><span class="line"><span>Made by hand.</span></span> <span class="line"><span>Sent by link.</span></span></h2>
+        <ul class="parts">
+          <li class="part wide lavender"><div>
+            <div class="media"><video src="/site/editor.webm" poster="/site/editor.jpg" width="960" height="600" muted loop playsinline preload="none" aria-label="The editor adding ready-made sections to a website"></video></div>
+            <h3>Pick a ready-made part.</h3>
+            <p>Navbars, pricing tables, forms and footers. Click one onto the page, then make it yours.</p>
+          </div><svg class="sticker " viewBox="0 0 120 120" style="--r:12" aria-hidden="true"><use href="#s-smile" /></svg></li>
+          <li class="part tall white"><div>
+            <div class="media"><img src="/site/pen.jpg" width="960" height="600" alt="A vase drawn with the pen, with its points and handles showing" loading="lazy" /></div>
+            <h3>Draw with a pen.</h3>
+            <p>Lines, curves and shapes of your own. Cut one out of another, or open an SVG and change it.</p>
+          </div><svg class="sticker " viewBox="0 0 120 120" style="--r:-14" aria-hidden="true"><use href="#s-pen" /></svg></li>
+          <li class="part tall white"><div>
+            <div class="media tilt"><img src="/site/art/studio.jpg" width="600" height="760" alt="Open studio poster" draggable="false" loading="lazy" /></div>
+            <h3>Tilt anything into 3D.</h3>
+            <p>Springs, hovers and depth, without code. Move your pointer over the poster.</p>
+          </div></li>
+          <li class="part wide orange"><div>
+            <div class="media whole"><img src="/site/client.jpg" width="1120" height="840" alt="A made-up bakery&#39;s website opened from a client link, with buttons for its pages and for desktop, tablet and phone" loading="lazy" /></div>
             <h3>Send a link, not a file.</h3>
-            <p>Your client uses the working design in their browser, with no account.</p>
-            <div class="well whole"><img src="/site/client.jpg" width="1120" height="840" alt="A made-up bakery's website opened from a client link, with buttons for its pages and for desktop, tablet and phone" loading="lazy" /></div>
-          </article>
-        </div>
+            <p>Your client opens the working page. They need no account, and neither do you.</p>
+          </div><svg class="sticker " viewBox="0 0 120 120" style="--r:10" aria-hidden="true"><use href="#s-link" /></svg></li>
+        </ul>
       </section>
 
-      <section class="chapter frame" id="example" aria-labelledby="example-title">
-        <h2 id="example-title">One design file. <em>A whole website.</em></h2>
-        <p class="lede">Fold &amp; Ember is a made-up bakery with seven pages, each drawn for desktop and phone. Fill a box, order a cake and check out. It all works, and none of it is code.</p>
-        <div class="shell rise" id="bakery">
+      <section class="band orange tap" aria-labelledby="tap-title">
+        <h2 id="tap-title"><span class="from-left">Tap it</span> <span class="from-right">for real</span></h2>
+        <div class="handset"><video src="/guide/example-phone.webm" poster="/guide/example-phone.jpg" width="780" height="1109" muted loop playsinline preload="none" aria-label="The bakery on a phone: the menu opens, a loaf is chosen and three are added to the box"></video><svg class="sticker " viewBox="0 0 120 120" style="--r:-12" aria-hidden="true"><use href="#s-bun" /></svg><svg class="sticker " viewBox="0 0 120 120" style="--r:14" aria-hidden="true"><use href="#s-check" /></svg></div>
+        <p class="left">Menus open, tabs switch and boxes fill up. You set that up by pointing at layers.</p>
+        <p class="right">A phone can also have a page of its own, when the small screen needs a different order.</p>
+      </section>
+
+      <section class="band paper" id="example" aria-labelledby="example-title">
+        <h2 id="example-title" class="title"><span class="line"><span>One file.</span></span> <span class="line"><span>Seven pages.</span></span></h2>
+        <svg class="sticker float" viewBox="0 0 120 120" style="--r:-14;right:12vw;top:110px" aria-hidden="true"><use href="#s-bun" /></svg>
+        <p class="tagline">This is the bakery from the timelapse. Fill a box, order a cake and check out. It all works.</p>
+        <div class="shell" id="bakery">
           <div class="chrome">
             <nav class="sizes" aria-label="Fold &amp; Ember">
               <a href="/example/index.html" target="bakery" aria-current="page">Home</a>
@@ -91,29 +141,36 @@
           </div>
           <div class="screen"><iframe src="/example/index.html" name="bakery" title="Fold &amp; Ember, a made-up bakery's website designed in Viewport" loading="lazy"></iframe></div>
         </div>
-        <p class="links"><a href="/example/">Open it full size</a> <a href="/docs/example/">See how it is made</a></p>
+        <p class="links"><a class="pill" href="/example/">Open it full size</a> <a class="pill" href="/docs/example/">See how it is made</a></p>
       </section>
 
-      <div class="ending">
-        <section class="close" aria-labelledby="close-title">
-          <h2 id="close-title">Ready to see your idea on <em>every screen?</em></h2>
-          <a class="button" href="/app/">Start designing</a>
-          <p class="caption">Opens in your browser.</p>
-        </section>
-        <footer class="frame">
-          <div class="plate">
-            <a class="logo" href="/"><img src="/brand/symbol-96.png" width="44" height="26" alt="" /><img src="/brand/wordmark-64.png" width="92" height="22" alt="Viewport" /></a>
-            <nav aria-label="Footer">
-              <a href="/app/">Open the editor</a>
-              <a href="/docs/">Docs</a>
-              <a href="https://github.com/Pieter1821/viewport">Code on GitHub</a>
-              <a href="/licences.txt">Licences</a>
-              <a href="#">Back to top</a>
-            </nav>
-            <p>Viewport is open source under the Apache 2.0 licence.</p>
-          </div>
-        </footer>
-      </div>
+      <section class="band concrete" id="free" aria-labelledby="free-title">
+        <h2 id="free-title" class="title"><span class="line"><span>Free. And it</span></span> <span class="line"><span>stays yours.</span></span></h2>
+        <p class="tagline">Your designs are kept in your browser, on your computer. Only what you publish goes online.</p>
+        <ul class="sums">
+          <li class="mint"><strong>0</strong><span>to pay</span></li>
+          <li class="lavender"><strong>0</strong><span>accounts to make</span></li>
+          <li class="white"><strong>75</strong><span>ready-made parts</span></li>
+          <li class="orange"><strong>500</strong><span>steps you can undo</span></li>
+        </ul>
+      </section>
+
+      <section class="band lavender close" aria-labelledby="close-title">
+        <img class="ribbon" src="/site/ribbon/ember.webp" width="1800" height="1000" alt="" loading="lazy" />
+        <h2 id="close-title" class="title"><span class="line"><span>Stop describing it.</span></span> <span class="line"><span>Draw it.</span></span></h2>
+        <svg class="sticker float" viewBox="0 0 120 120" style="--r:12;right:10vw;top:38%" aria-hidden="true"><use href="#s-smile" /></svg>
+        <form action="/app/">
+          <input type="hidden" name="new" value="" />
+          <label for="name">What are you making?</label>
+          <div><input id="name" name="name" type="text" maxlength="80" placeholder="Name your design" autocomplete="off" /><button class="button">Open an empty page</button></div>
+          <small>Opens in your browser. No account.</small>
+        </form>
+      </section>
+      <footer>
+        <a class="logo" href="#hero-title" aria-label="Viewport, back to top"><img src="/brand/symbol-96.png" width="61" height="48" alt="" /><img src="/brand/wordmark-64.png" width="145" height="32" alt="" /></a>
+        <nav aria-label="Footer"><a href="/docs/">Docs</a> <a href="/docs/mcp/">MCP</a> <a href="https://github.com/Pieter1821/viewport">Code on GitHub</a> <a href="/licences.txt">Licences</a></nav>
+        <p>Open source under the Apache 2.0 licence.</p>
+      </footer>
     </main>
   </body>
 </html>

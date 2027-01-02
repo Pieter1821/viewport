@@ -30,7 +30,7 @@ type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const HANDLE_CURSOR: Record<Handle, string> = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" };
 
-const ACCENT = "#0099FF";
+const ACCENT = "#7C5CFF";
 const DEV = "#3FC07A";
 const GUIDE = "#FF3D8A";
 /** How close, in screen pixels, before an edge snaps. */
