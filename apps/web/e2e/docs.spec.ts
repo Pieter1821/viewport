@@ -43,6 +43,8 @@ test("the docs can be searched, stepped through and read in the dark", async ({ 
     await expect(page.locator((await link.getAttribute("href"))!)).toHaveCount(1);
   }
 
+  // The page can be read before its script has arrived, so wait for that before pressing anything.
+  await page.waitForLoadState();
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog", { name: "Search the docs" });
   await search.getByRole("searchbox").fill("check_quality");
@@ -52,6 +54,7 @@ test("the docs can be searched, stepped through and read in the dark", async ({ 
   await page.keyboard.press("Enter");
   await expect(title).toHaveText("Cloud assistants");
 
+  await page.waitForLoadState();
   await page.getByRole("button", { name: "Switch between light and dark" }).click();
   await page.goto("/docs/mcp/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
