@@ -42,6 +42,8 @@ Pick a tool below the canvas, then click or drag.
 | Ellipse | O |
 | Text | T |
 | Pen: lines, curves and shapes of your own | P |
+| Brush: draw by hand | B |
+| Eraser | E |
 | Hand: drag the canvas around | H |
 
 With the frame tool you can also choose a size on the right, such as **Phone**, **Tablet** or **Desktop**.
@@ -62,6 +64,28 @@ To change a shape later, double-click it, or select it and press **Edit points**
 | Double-click a point | Make it a curve or a corner |
 | Delete | Remove the chosen point |
 | Escape | Finish |
+
+## Draw by hand
+
+Press B, or the brush at the bottom, and draw with a mouse, a finger or a pen. A pen that feels pressure draws thicker as you press harder.
+
+| Brush | What it leaves |
+| --- | --- |
+| Pencil | A thin, even line |
+| Ink | A line that thins as you speed up, with pointed ends |
+| Marker | A wide line you can see through |
+| Paint | Bristle marks that run dry |
+| Chalk, Spray | Grains and dots |
+| Fill shape | The shape you draw around, filled with colour |
+| Eraser | Rubs out what it touches. Press E |
+
+- Each brush keeps its own **Size** and **Strength**. Press [ and ] to change the size.
+- **Mirror** repeats every stroke, from two halves up to 12 ways round the middle of the screen you draw on.
+- Hold **Shift** for a straight line.
+
+Press **Done** or Escape to stop. The strokes become one group, so you can move and resize the drawing as a whole. Each stroke is still a shape: change its colour under **Fill**, or double-click it to move its points.
+
+The eraser only works on drawn shapes that are not hidden or locked. To keep a drawing safe, lock it first with Ctrl+Shift+L. A line made with the pen has no inside to cut, so the eraser removes all of it.
 
 ## Combine shapes
 

@@ -1,4 +1,4 @@
-import { Circle, Frame, Hand, MousePointer2, PenTool, Redo2, Square, Type, Undo2, type LucideIcon, Menu, SlidersHorizontal, X } from "lucide-react";
+import { Brush, Circle, Frame, Hand, MousePointer2, PenTool, Redo2, Square, Type, Undo2, type LucideIcon, Menu, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, publishDocument, buildStressDocument, publishFiles, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
@@ -27,6 +27,7 @@ import { QuickBar } from "./panels/QuickBar";
 import { StartScreen } from "./panels/StartScreen";
 import { slotAt } from "./editor/parts";
 import { keysFor, loadOverrides, saveOverrides, showCombo, type ActionId, type Overrides } from "./editor/shortcuts";
+import { BrushBar } from "./panels/BrushBar";
 import { Shortcuts } from "./panels/Shortcuts";
 
 const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
@@ -36,6 +37,7 @@ const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "ellipse", label: "Ellipse", icon: Circle },
   { tool: "text", label: "Text", icon: Type },
   { tool: "pen", label: "Pen", icon: PenTool },
+  { tool: "brush", label: "Brush", icon: Brush },
   { tool: "hand", label: "Hand", icon: Hand },
 ];
 
@@ -412,6 +414,7 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
             </button>
           </div>
         )}
+        {st.tool === "brush" && st.mode === "design" && <BrushBar editor={editor} />}
         {(st.tool === "pen" || st.editingPath) && (
           <div className="state-banner tip" role="status">
             {st.tool === "pen" ? "Click to add points, and drag to curve. Click the first point to close the shape, or press Enter to end the line." : "Drag a point to move it. Double-click the line to add a point, or a point to curve it. Press Delete to remove one."}
@@ -431,7 +434,7 @@ function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setSt
         {st.mode === "design" && (
           <div className="tools" role="toolbar" aria-label="Tools">
             {TOOLS.map((t) => (
-              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => editor.set({ tool: t.tool })} title={`${t.label}${keysFor(t.tool as ActionId, overrides).map((k) => ` (${showCombo(k)})`).join("")}${t.tool === "hand" ? ", or hold Space" : ""}`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
+              <button key={t.tool} className={`tool${st.tool === t.tool ? " active" : ""}`} onClick={() => (t.tool === "brush" ? editor.pickBrush(false, viewport()) : editor.set({ tool: t.tool }))} title={`${t.label}${keysFor(t.tool as ActionId, overrides).map((k) => ` (${showCombo(k)})`).join("")}${t.tool === "hand" ? ", or hold Space" : ""}`} aria-label={t.label} aria-pressed={st.tool === t.tool}>
                 <t.icon size={18} strokeWidth={1.7} aria-hidden />
               </button>
             ))}

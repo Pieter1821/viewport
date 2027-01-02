@@ -49,6 +49,8 @@ export const ACTIONS = [
   { id: "ellipse", label: "Ellipse tool", keys: ["O"] },
   { id: "text", label: "Text tool", keys: ["T"] },
   { id: "pen", label: "Pen tool", keys: ["P"] },
+  { id: "brush", label: "Brush", keys: ["B"] },
+  { id: "eraser", label: "Eraser", keys: ["E"] },
   { id: "hand", label: "Hand tool", keys: ["H"] },
 ] as const;
 

@@ -23,6 +23,7 @@ import { scalePath, usedFonts,
 import type { Editor } from "../editor/editor";
 import { useEditorState } from "../editor/hooks";
 import { loadFonts } from "../fonts";
+import { brushDown, brushDrag, brushUp, drawBrush, type BrushGesture } from "./brush";
 import { drawPen, penDown, penDrag, pointDoubleClick, pointDown, pointDrag, type PenGesture } from "./pen";
 import { fontString, invalidateFrames, renderPage, setImageLoadCallback } from "./renderer";
 
@@ -38,6 +39,7 @@ const SNAP_PX = 6;
 
 type Gesture =
   | PenGesture
+  | BrushGesture
   | { kind: "pan"; lastX: number; lastY: number }
   | { kind: "marquee"; start: { x: number; y: number }; additive: NodeId[] }
   | { kind: "create"; tool: "frame" | "rectangle" | "ellipse" | "text"; start: { x: number; y: number }; current: { x: number; y: number } }
@@ -299,6 +301,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y);
     }
     if (st.pen || st.editingPath) drawPen(ctx, editor, g?.kind === "pen" ? null : penAt.current);
+    if (st.tool === "brush") drawBrush(ctx, editor, g?.kind === "brush" ? g : null, penAt.current);
     if (g?.kind === "create") {
       const r = normRect(g.start, g.current);
       const a = toScreen(r);
@@ -402,6 +405,8 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
+    // A second finger or a resting palm does not disturb the stroke.
+    if (gesture.current?.kind === "brush") return;
     const canvas = canvasRef.current!;
     canvas.focus({ preventScroll: true });
     if (editor.state.playing) editor.set({ playing: null });
@@ -423,6 +428,11 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       if (e.detail > 1 && st.pen && st.pen.length > 1) return editor.finishPen();
       gesture.current = penDown(editor, p, e.shiftKey);
       return;
+    }
+    if (st.tool === "brush") {
+      penAt.current = p;
+      gesture.current = brushDown(editor, e.nativeEvent, p);
+      return requestDraw();
     }
     if (st.editingPath) {
       const g = pointDown(editor, p);
@@ -512,6 +522,11 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const st = editor.state;
     if (!g) {
       if (spaceDown.current || st.tool === "hand") return setCursor("grab");
+      if (st.tool === "brush") {
+        penAt.current = p;
+        setCursor("crosshair");
+        return requestDraw();
+      }
       if (st.tool === "pen") {
         penAt.current = p;
         setCursor("crosshair");
@@ -533,6 +548,12 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
       return;
     }
     switch (g.kind) {
+      case "brush":
+        if (e.pointerId !== g.pointer) break;
+        penAt.current = p;
+        brushDrag(g, e.nativeEvent, (one) => { const at = local(one); return editor.screenToPage(at.x, at.y); });
+        requestDraw();
+        break;
       case "pen":
         penDrag(editor, g, p, e.shiftKey);
         break;
@@ -629,6 +650,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
 
   const onPointerUp = (e: React.PointerEvent) => {
     const g = gesture.current;
+    if (g?.kind === "brush" && e.pointerId !== g.pointer) return;
     gesture.current = null;
     if (g?.kind === "link") {
       const target = hitTestPath(editor.doc, editor.state.pageId, g.current)[0];
@@ -640,6 +662,10 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const st = editor.state;
     if (!g) return;
     if (g.kind === "pan") setCursor(spaceDown.current || st.tool === "hand" ? "grab" : "default");
+    if (g.kind === "brush") {
+      brushUp(editor, g, (error) => console.error(error));
+      if (e.pointerType === "touch") penAt.current = null;
+    }
     if (g.kind === "pen") {
       penAt.current = null;
       if (g.closing) editor.finishPen(true);
@@ -671,7 +697,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
     const s = local(e);
     const p = editor.screenToPage(s.x, s.y);
     const st = editor.state;
-    if (st.tool === "pen") return;
+    if (st.tool === "pen" || st.tool === "brush") return;
     if (st.editingPath) return pointDoubleClick(editor, p);
     const path = hitTestPath(editor.doc, st.pageId, p);
     if (!path.length) return;
@@ -734,7 +760,7 @@ export function Canvas({ editor, measurer, onStats }: { editor: Editor; measurer
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onPointerLeave={() => editor.state.hover && !gesture.current && editor.set({ hover: null })}
+        onPointerLeave={() => { if (editor.state.tool === "brush" && !gesture.current) { penAt.current = null; requestDraw(); } editor.state.hover && !gesture.current && editor.set({ hover: null }); }}
         onDoubleClick={onDoubleClick}
         aria-label="Design canvas"
         role="application"

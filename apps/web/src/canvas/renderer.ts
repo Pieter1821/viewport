@@ -90,6 +90,17 @@ function shapePath(ctx: CanvasRenderingContext2D, n: ViewportNode, inset = 0) {
   else ctx.rect(inset, inset, w, h);
 }
 
+/** Reading a long path takes time, and a drawing has many of them that stay the same from one picture to the next. */
+const paths = new Map<string, Path2D>();
+function pathOf(d: string): Path2D {
+  let path = paths.get(d);
+  if (!path) {
+    if (paths.size > 2000) paths.clear();
+    paths.set(d, (path = new Path2D(d)));
+  }
+  return path;
+}
+
 /** The node's outline as a Path2D (for compound clips). */
 function outline(n: ViewportNode): Path2D {
   const p = new Path2D();
@@ -316,7 +327,7 @@ function drawTilted(ctx: CanvasRenderingContext2D, doc: ViewportDocument, n: Vie
 }
 
 function drawShape(ctx: CanvasRenderingContext2D, n: ViewportNode, doc: ViewportDocument) {
-  const path = n.type === "vector" && n.path ? new Path2D(n.path) : null;
+  const path = n.type === "vector" && n.path ? pathOf(n.path) : null;
   const rule = n.evenOdd ? "evenodd" : "nonzero";
   const fillPath = () => (path ? ctx.fill(path, rule) : (shapePath(ctx, n), ctx.fill()));
   const shadows = n.effects.filter((e) => e.type === "drop-shadow" && e.visible !== false);

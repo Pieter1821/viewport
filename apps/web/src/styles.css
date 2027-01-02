@@ -1352,3 +1352,34 @@ main:has(canvas:active) .quickbar { visibility: hidden; }
 .page-file { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--text); text-align: left; }
 .page-file:hover { background: var(--raised); }
 .page-file span { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- drawing by hand */
+.brush-bar { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 3; width: 900px; max-width: calc(100% - 24px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; background: var(--panel-2); border-radius: 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+.brushes, .brush-row { display: flex; align-items: center; gap: 4px; }
+.brushes { overflow-x: auto; scrollbar-width: none; }
+.brush { flex: 1 0 68px; display: grid; justify-items: center; gap: 2px; padding: 4px 4px 6px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font-size: 11px; }
+.brush svg { width: 56px; height: 28px; fill: currentColor; }
+.brush svg.rub { fill: none; stroke: currentColor; stroke-width: 1.4; }
+.brush:hover { background: var(--raised); color: var(--text); }
+.brush[aria-pressed="true"] { background: var(--accent-strong); color: var(--on-accent); }
+.brush-row { flex-wrap: wrap; gap: 8px 14px; padding: 0 4px; }
+.brush-row .text-btn { margin-left: auto; }
+.inks { display: flex; flex-wrap: wrap; gap: 5px; }
+.ink { position: relative; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.45); cursor: pointer; }
+.ink[aria-pressed="true"], .ink.any:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+.ink.any { background: conic-gradient(#e5322d, #ffc21a, #2fa84f, #12a5a0, #2456e6, #ff6fa8, #e5322d); }
+.ink.any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.brush-slide { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.brush-slide input { width: 76px; accent-color: var(--text); }
+.brush-slide select { border: 0; border-radius: 8px; padding: 5px 6px; background: var(--raised); color: var(--text); font: inherit; }
+.brush-slide output { min-width: 32px; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .brush-bar { bottom: 74px; width: calc(100% - 16px); max-width: none; }
+  .inks { flex: none; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: none; }
+  .ink { flex: none; width: 30px; height: 30px; }
+  .brush-row { gap: 8px 10px; }
+  .brush-slide { font-size: 11px; }
+  .brush-slide input { width: 62px; }
+  .brush-slide output { min-width: 26px; }
+  .app.show-left .brush-bar, .app.show-right .brush-bar { display: none; }
+}
