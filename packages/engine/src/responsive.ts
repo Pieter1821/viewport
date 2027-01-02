@@ -133,7 +133,21 @@ function fitStack(doc: Doc, n: ViewportNode, avail: number, narrow: boolean) {
   }
   const inner = Math.max(40, width - l.padding.left - l.padding.right);
   let kids = flow(doc, n);
-  const need = () => kids.reduce((sum, c) => sum + c.width, 0) + Math.max(0, kids.length - 1) * l.gap;
+  // In a short line, such as one item of a list, the piece that fills what is left needs only enough room to be read.
+  const line = n.height <= 96 && kids.some((c) => c.horizontalSizing !== "fill");
+  const need = () => kids.reduce((sum, c) => sum + (line && c.horizontalSizing === "fill" ? Math.min(c.width, 120) : c.width), 0) + Math.max(0, kids.length - 1) * l.gap;
+
+  // Many small equal pieces, such as the days of a week, mean nothing one above the other.
+  if (l.direction === "horizontal" && kids.length >= 5 && need() > inner && kids.every((c) => c.type === "frame" && c.horizontalSizing === "fill" && c.height <= 64)) {
+    const share = Math.floor((inner - (kids.length - 1) * l.gap) / kids.length);
+    if (share >= 32) {
+      for (const c of kids) {
+        fit(doc, c, share, narrow);
+        c.width = share;
+      }
+      return;
+    }
+  }
 
   if (l.direction === "horizontal" && need() > inner) {
     const links = kids.find((c) => c.type === "frame" && /^(links|menu|nav)$/i.test(c.name));

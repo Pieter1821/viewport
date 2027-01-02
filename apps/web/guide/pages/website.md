@@ -1,6 +1,6 @@
 # A website with several pages
 
-Each screen of a website becomes a page of its own, with its own address.
+Each screen of a website becomes a page of its own, with its own address. To see one finished, open the [example bakery](example.md).
 
 ## Add a page
 

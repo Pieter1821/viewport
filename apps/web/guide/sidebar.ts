@@ -15,7 +15,7 @@ export const SIDEBARS: Record<"docs" | "mcp" | "api", Sidebar> = {
   docs: {
     label: "Docs",
     items: [
-      { label: "Getting started", open: true, pages: ["intro", "editing", "parts", "publish", "saving", { to: "mcp", label: "Design with an AI tool" }] },
+      { label: "Getting started", open: true, pages: ["intro", "editing", "parts", "publish", "saving", "example", { to: "mcp", label: "Design with an AI tool" }] },
       { label: "The editor", open: true, pages: ["layout", "styling", "pictures", "components", "shortcuts"] },
       {
         label: "Guides",

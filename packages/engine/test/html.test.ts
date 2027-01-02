@@ -74,3 +74,37 @@ it("gives a see-through button no background of the browser's own", () => {
   const [page] = publishFiles(buildTemplate("website"));
   expect(page!.html).toMatch(/button\{[^}]*background:none/);
 });
+
+describe("sizes on a published page", () => {
+  const stack = (direction: "vertical" | "horizontal") => ({ direction, gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, primaryAlign: "start" as const, counterAlign: "start" as const });
+  const page = (...layers: Parameters<typeof createNode>[]) => {
+    const doc = createDocument("Sizes");
+    const screen = createNode("frame", { parentId: doc.pageIds[0]!, name: "Home", width: 1440, height: 900, layout: stack("vertical") });
+    applyOps(doc, [{ op: "create", node: screen }, ...layers.map(([type, props]) => ({ op: "create" as const, node: createNode(type, { ...props, parentId: screen.id }) }))]);
+    return buildSite(doc);
+  };
+  /** The first rule for the only element of a kind. */
+  const rule = (html: string, kind: string) => new RegExp(`\\.s1-${kind}-\\d+\\{[^}]*position:[^}]*\\}`, "g").exec(html.replace(/\.s1-box-1\{[^}]*\}/, ""))![0];
+
+  it("keep their height when they fill the width", () => {
+    expect(rule(page(["rectangle", { parentId: null, name: "Line", height: 1, horizontalSizing: "fill" }]), "rectangle")).toMatch(/[;{]height:1px/);
+    expect(rule(page(["frame", { parentId: null, name: "Select", height: 50, horizontalSizing: "fill", verticalSizing: "fixed", layout: stack("horizontal") }]), "box")).toMatch(/min-height:50px/);
+  });
+
+  it("cover the page with a layer laid over it, however large the page turns out", () => {
+    const css = rule(page(["frame", { parentId: null, name: "Overlay", width: 1440, height: 900, positioning: "absolute", horizontalSizing: "fill", verticalSizing: "fill" }]), "box");
+    expect(css).toContain("position:absolute");
+    expect(css).toMatch(/[;{]width:100%/);
+    expect(css).toMatch(/[;{]height:100%/);
+  });
+
+  it("fall back to letters of the same kind", () => {
+    const style = { fontFamily: "Georgia", fontSize: 20, fontWeight: 400, lineHeight: 28, letterSpacing: 0, textAlign: "left" as const };
+    expect(page(["text", { parentId: null, characters: "Bread", textStyle: style }])).toMatch(/font-family:"Georgia",[^;]*serif;/);
+  });
+
+  it("name a button that is only a shape", () => {
+    const html = page(["rectangle", { parentId: null, id: "n_more", name: "One more", interactions: [{ trigger: "click", target: "n_more", state: "" }] }]);
+    expect(html).toContain('role="button" aria-label="One more"');
+  });
+});

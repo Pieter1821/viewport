@@ -64,6 +64,7 @@ Press **Publish**, then **Copy link**. Whoever you send it to sees the page work
 ## What's next
 
 - [Edit your design](editing.md)
+- [Look at a full example website](example.md)
 - [Add ready-made parts](parts.md)
 - [Make it fit phones and tablets](responsive.md)
 - [Let an AI tool design with you](mcp.md)
