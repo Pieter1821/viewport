@@ -25,7 +25,7 @@ A design is one JSON file, so you can keep it in Git, read it with a script, or 
 | `pageIds` | The pages, in order |
 | `nodes` | Every layer, by id. Each one names its `parentId` and its `children` |
 | `assets` | The pictures, as base64 |
-| `tokens` | Colour tokens, in the W3C design tokens format |
+| `tokens` | Colour tokens, in the format of the W3C Design Tokens Community Group |
 | `purpose` | What kind of design it is: `post`, `slides`, `document` or `story`. Not there for a website |
 | `darkColours` | The dark colours you changed yourself |
 

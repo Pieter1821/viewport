@@ -83,6 +83,8 @@ function createStatsStore() {
 }
 function StatsLabel({ store }: { store: ReturnType<typeof createStatsStore> }) {
   const stats = useSyncExternalStore(store.subscribe, store.get);
+  // For working on Viewport itself: it means nothing to somebody designing.
+  if (!import.meta.env.DEV) return null;
   return (
     <span title="Layers drawn / skipped because they are off screen or too small, and time for the last frame">
       {stats.drawn} drawn · {stats.culled} culled · {stats.ms.toFixed(1)} ms

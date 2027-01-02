@@ -4,4 +4,4 @@ Please do not open a public issue for a security problem. Use **Security → Rep
 
 Include the steps to reproduce it and what an attacker could do. Areas that matter most: opening a document from someone else, published and review pages, the share server, client links (`server/share.ts`), and the MCP server.
 
-Only the latest release is supported.
+There are no numbered releases yet. Fixes go into `main`, which is what runs online.

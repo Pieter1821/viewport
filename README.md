@@ -6,24 +6,17 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 ## What you can do
 
-- Drop in ready-made navbars, sidebars, sections, footers and widgets, in four styles, with variants you switch from dropdowns.
-- Upload your logo once and it appears on every navbar, sidebar and footer.
-- Opens on a blank card. New project offers templates: website, social post, presentation, client document and 3D scroll story.
-- Drag text, buttons, cards, sections and pictures onto your design.
-- Size a frame to a phone, tablet or desktop screen from a list.
-- Search open icon libraries (Lucide, Tabler, Phosphor, Heroicons and more) and drag icons in. Only collections that need no credit are offered; see [LICENSING.md](LICENSING.md).
-- Make your own reusable components: change the original and every copy follows, keeping what you changed on the copy.
-- Animate any layer with one tap: rise, drop, pop, float, wiggle and more, on springs from [Motion](https://motion.dev).
-- Link screens in Prototype mode, play them, and send the result as one web page.
-- Tilt and turn any layer in 3D with adjustable perspective.
-- Add WebGL: your own `.glb` models that visitors drag to turn, and moving backgrounds in your colours.
-- Line things up with snapping and alignment guides. Hold Ctrl to place freely.
-- Ungroup without losing how it looks, and underline text in solid, dotted or dashed.
-- Work in dark or light, and change any keyboard shortcut.
-- Press Publish and send your client one link to the working design.
-- Publish a website, a slideshow, a printable document, a picture or a 3D scroll story.
-- Hand off to developers with inspect, CSS, design tokens and an MCP server.
-- Let Claude, Codex, VS Code, Grok Build or Grok Bot design, preview, check and publish a site (see below).
+- **Build a page from ready-made parts.** Navbars, sections, forms and footers in four styles, or draw your own.
+- **Fit every screen.** Pages adapt to phones and tablets, and you can design those versions yourself.
+- **Bring it to life.** Animations, hover and click states, 3D tilt, `.glb` models and moving backgrounds.
+- **Reuse your work.** Make components, change the original and every copy follows.
+- **Link screens** and play them as a prototype.
+- **Publish with one link**, or download plain HTML to host anywhere.
+- **Make more than websites:** social posts, slides, printable documents and 3D scroll stories.
+- **Hand off to developers** with measurements, CSS and design tokens.
+- **Design with an AI tool** such as Claude Code, Codex, VS Code or Grok Build, through the MCP server.
+
+The icon search offers only collections that need no credit; see [LICENSING.md](LICENSING.md). The [limits](https://viewport-design.vercel.app/docs/limits/) are listed in the docs.
 
 ## Try it
 
@@ -102,8 +95,8 @@ cd path/to/your-site   # then run claude, codex or grok, or open VS Code, and de
 ```
 
 `agent init` writes the agent instructions and the MCP setup for Claude, Codex, VS Code and Grok Build,
-and keeps any file that is already there. The paths it writes are for your computer. Agents can only change files inside that
-folder, and publishing never replaces a page Viewport did not make.
+and keeps any file that is already there. The paths it writes are for your computer. Set up this way, agents can only change files inside that
+folder, and publishing never replaces a page Viewport did not make. A design you add with `--doc` can be changed wherever it is.
 Publishing writes semantic HTML and CSS, one file per page. Forms in it do not send anything.
 
 The [MCP docs](https://viewport-design.vercel.app/docs/mcp/) have the setup for each tool, a worked example and every tool's settings.
