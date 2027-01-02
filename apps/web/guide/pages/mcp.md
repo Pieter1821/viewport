@@ -1,6 +1,6 @@
 # Viewport MCP
 
-Connect an AI tool to Viewport and it can design a website with you: build the screens, look at them on a desktop and a phone, fix what is wrong, and publish the pages. It can also read a finished design and turn it into code.
+Connect an AI tool to Viewport and it can design a website with you: draw the screens, look at them on a desktop and a phone, fix what is wrong, and publish the pages. It can also read a finished design and turn it into code.
 
 The Model Context Protocol (MCP) is how tools such as Claude Code, Codex, VS Code and Grok Build talk to other programs. Viewport comes with an MCP server that runs on your own computer.
 
@@ -97,11 +97,11 @@ midday, and let a loaf be the O in the name. Pictures are in "pictures".
 Show me the desktop and phone screenshots before you publish it.
 ```
 
-The tool makes a `.viewport` file in the folder, builds the pages, checks them and writes `index.html`. The request above is an example, so your result will look different. We made this site with a script that calls the same tools:
+The tool makes a `.viewport` file in the folder, designs the pages, checks them and writes `index.html`. The request above is an example, so your result will look different. We made this site with a script that calls the same tools:
 
 ![The front page of a bakery: the words Oven Street fill the screen over a sky before sunrise, and a round loaf is the O](/guide/mcp-desktop.jpg)
 
-See the [whole page and how it was built](mcp-design.md#what-the-agent-does).
+See the [whole page and how it was designed](mcp-design.md#what-the-agent-does).
 
 Open `index.html` in a browser to see it. To carry on by hand, open the `.viewport` file in the [editor](saving.md#open-a-file) with **Open project**.
 

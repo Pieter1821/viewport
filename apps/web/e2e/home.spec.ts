@@ -38,7 +38,7 @@ test("the screens land in one pile, and a name given at the close starts a desig
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("the timelapse shows every page being built, and can be stopped", async ({ page }) => {
+test("the timelapse shows every page being designed, and can be stopped", async ({ page }) => {
   await page.goto("/");
   const number = async () => Number((await page.locator("#layers").textContent())!.replace(/\D/g, ""));
   await page.locator(".lapse").scrollIntoViewIfNeeded();

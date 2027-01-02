@@ -148,8 +148,8 @@ html:not(.moves) .statement { padding: 110px 20px 0; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 24px; }
 
 /* The timelapse */
-#build .ribbon { width: 74vw; right: -16vw; top: -4vw; }
-.moves #build .ribbon { transform: translateY(calc((0.5 - var(--p)) * 46vh)) rotate(calc((var(--p) - 0.5) * 26deg)); }
+#timelapse .ribbon { width: 74vw; right: -16vw; top: -4vw; }
+.moves #timelapse .ribbon { transform: translateY(calc((0.5 - var(--p)) * 46vh)) rotate(calc((var(--p) - 0.5) * 26deg)); }
 /* As wide as leaves the whole of it in sight, its controls included. */
 .lapse { max-width: max(640px, (100svh - 150px) * 1.6); margin: clamp(36px, 4vw, 60px) auto 0; border: 1.5px solid var(--ink); border-radius: 40px; overflow: hidden; background: var(--paper); }
 .moves .lapse { transform: rotate(calc((1 - var(--in, 1)) * -7deg)) scale(calc(0.82 + var(--in, 1) * 0.18)); transform-origin: 50% 0; }

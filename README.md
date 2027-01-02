@@ -10,7 +10,7 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 ## What you can do
 
-- **Build a page from ready-made parts.** Navbars, sections, forms and footers in four styles, or draw your own with the pen.
+- **Design a page from ready-made parts.** Navbars, sections, forms and footers in four styles, or draw your own with the pen.
 - **Fit every screen.** Pages adapt to phones and tablets, and you can design those versions yourself.
 - **Bring it to life.** Animations, hover and click states, 3D tilt, `.glb` models and moving backgrounds.
 - **Use real fonts.** Nine come with it, or add your own file. Published pages carry them.

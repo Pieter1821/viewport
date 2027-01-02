@@ -1,6 +1,6 @@
 # Design a website with an agent
 
-An agent does its best work in steps: agree on a direction, build, look, fix, publish. `agent init` writes these steps into the folder, so you only need to describe the site.
+An agent does its best work in steps: agree on a direction, design, look, fix, publish. `agent init` writes these steps into the folder, so you only need to describe the site.
 
 ## Say what you want
 
@@ -27,7 +27,7 @@ We made this page with a script that calls the MCP tools, the same ones your age
 ![The whole page: a loaf as the O in Oven Street, a short story, three loaves at 05:00, 07:00 and 09:00 on night blue, dawn blue and orange, and Gone by noon on yellow](/guide/mcp-page.jpg)
 
 1. **Starts a design.** `create_document` makes `bakery.viewport`.
-2. **Builds a whole screen at once.** `add_layers` takes a tree of layers. This is the part with the opening words, shortened:
+2. **Designs a whole screen at once.** `add_layers` takes a tree of layers. This is the part with the opening words, shortened:
 
    ```json title="add_layers"
    {
@@ -96,7 +96,7 @@ The editor shows the agent's changes only after you open the file again. If the 
 
 ## Get better results
 
-- **Ask for a direction first.** "Give me two art directions in words before you build."
+- **Ask for a direction first.** "Give me two art directions in words before you design."
 - **Ask to see it.** `check_quality` finds faults that can be measured. It cannot tell whether the design is good.
 - **Name layers for what they are.** Names such as "Navbar", "Footer" and "Prices section" become real parts of the web page.
 - **Keep each request to one section** when you want to steer closely.
