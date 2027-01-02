@@ -3,7 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { buildPrototype, exportSvg, hasDarkMode, startScreen, worldBounds, type ViewportDocument, buildReviewPage, buildSampleDocument, buildShowcase, publishDocument, buildStressDocument, publishFiles, buildTemplate, createDocument, DocumentStore, type TextMeasurer } from "@viewport/engine";
 import { Editor, type Tool } from "./editor/editor";
 import { useEditorState, useRevision } from "./editor/hooks";
-import { downloadBlob, loadWorkingCopy, safeName, requestPersistentStorage } from "./editor/files";
+import { downloadBlob, safeName, requestPersistentStorage } from "./editor/files";
+import { lastDesign, newSlot, type Slot } from "./editor/designs";
 import { useDocumentSession } from "./editor/useDocumentSession";
 import { useShortcuts } from "./editor/useShortcuts";
 import { zip } from "./editor/zip";
@@ -12,6 +13,7 @@ import { createCanvasMeasurer } from "./canvas/renderer";
 import { PublishDialog } from "./panels/PublishDialog";
 import { LayersPanel } from "./panels/Layers";
 import { DesignPanel } from "./panels/DesignPanel";
+import { Designs } from "./panels/Designs";
 import { DevPanel } from "./panels/DevPanel";
 import { Licences } from "./panels/Licences";
 import { Player } from "./panels/Player";
@@ -38,23 +40,28 @@ const TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
 export function App() {
   const measurer = useMemo<TextMeasurer>(() => createCanvasMeasurer(), []);
   const [editor, setEditor] = useState<Editor | null>(null);
+  /** Where the first design is kept; null for a benchmark, which is not kept. */
+  const first = useRef<Slot | null>(null);
   const [starting, setStarting] = useState<Starting>(false);
 
   useEffect(() => {
     requestPersistentStorage();
-    loadWorkingCopy().then((wc) => {
-      const params = new URLSearchParams(location.search);
+    const params = new URLSearchParams(location.search);
+    lastDesign().then((last) => {
       // ?stress=100x100 opens a generated benchmark document (frames x layers per frame).
       const stress = params.get("stress")?.match(/^(\d{1,4})x(\d{1,4})$/);
-      const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : wc?.doc ?? (params.has("start") ? buildSampleDocument(measurer) : buildTemplate("blank", measurer));
+      const doc = stress ? buildStressDocument(+stress[1]!, +stress[2]!) : params.has("new") ? createDocument("Untitled") : last?.doc ?? (params.has("start") ? buildSampleDocument(measurer) : buildTemplate("blank", measurer));
+      first.current = stress ? null : (!params.has("new") && last?.slot) || newSlot();
+      // Reloading comes back to the new design rather than making another.
+      if (params.has("new")) history.replaceState(null, "", location.pathname);
       setEditor(new Editor(new DocumentStore(doc, measurer)));
       // A first visit opens on a blank card. /app/?start offers the templates straight away.
-      setStarting(!wc && !stress && params.has("start") && "first");
+      setStarting(!last && !stress && params.has("start") && "first");
     });
   }, [measurer]);
 
   if (!editor) return <div className="boot" aria-busy="true" />;
-  return <Workspace editor={editor} measurer={measurer} replaceEditor={setEditor} starting={starting} setStarting={setStarting} />;
+  return <Workspace firstSlot={first.current} editor={editor} measurer={measurer} replaceEditor={setEditor} starting={starting} setStarting={setStarting} />;
 }
 
 /** The start screen: closed, shown on a first visit, or opened with New. */
@@ -92,6 +99,14 @@ function StatsLabel({ store }: { store: ReturnType<typeof createStatsStore> }) {
   );
 }
 
+/** The top of the first screen, for the list of designs. */
+async function smallPicture(doc: ViewportDocument, measurer: TextMeasurer): Promise<Blob | null> {
+  const screen = startScreen(doc, doc.pageIds[0]!);
+  if (!screen) return null;
+  const box = worldBounds(doc, screen.id);
+  return renderNodeToPng(doc, screen.id, measurer, { ...box, height: Math.min(box.height, box.width * 0.625) }, 400 / box.width);
+}
+
 /** The project's name, renamed where it stands. */
 function ProjectName({ editor }: { editor: Editor }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -123,7 +138,7 @@ function ZoomLabel({ editor }: { editor: Editor }) {
   return <>{Math.round(st.camera.zoom * 100)}%</>;
 }
 
-function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: { editor: Editor; measurer: TextMeasurer; replaceEditor: (e: Editor) => void; starting: Starting; setStarting: (v: Starting) => void }) {
+function Workspace({ firstSlot, editor, measurer, replaceEditor, starting, setStarting }: { firstSlot: Slot | null; editor: Editor; measurer: TextMeasurer; replaceEditor: (e: Editor) => void; starting: Starting; setStarting: (v: Starting) => void }) {
   const [dropping, setDropping] = useState(false);
   // Panels re-render on edits, selection, tool and mode; never on pan or zoom.
   useRevision(editor);
@@ -132,7 +147,16 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   const [error, setError] = useState<string | null>(null);
   const centerRef = useRef<HTMLElement>(null);
   const viewport = () => ({ w: centerRef.current?.clientWidth ?? 1200, h: centerRef.current?.clientHeight ?? 800 });
-  const { saveState, fileName, save, open, mayReplace, replaceWith } = useDocumentSession({ editor, measurer, replaceEditor, keep: starting !== "first", onError: setError });
+  const { saveState, fileName, save, open, openKept, startNew, designKey } = useDocumentSession({
+    editor,
+    measurer,
+    firstSlot: useMemo(() => firstSlot ?? newSlot(), [firstSlot]),
+    picture: (doc) => smallPicture(doc, measurer),
+    replaceEditor,
+    keep: starting !== "first" && !!firstSlot,
+    onError: setError,
+  });
+  const [showDesigns, setShowDesigns] = useState(false);
 
   // Anything that fails on its way (clipboard, a picture, an export) is said out loud.
   useEffect(() => {
@@ -161,10 +185,8 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
     }
   };
 
-  const startFrom = (key: string) => {
-    if (starting === "new" && !mayReplace()) return;
-    setStarting(false);
-    replaceWith(buildTemplate(key, measurer));
+  const startFrom = async (key: string) => {
+    if (await startNew(buildTemplate(key, measurer))) setStarting(false);
   };
 
   /** The page point in the middle of the canvas, or under the pointer. */
@@ -261,7 +283,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
   }, [theme, editor]);
 
   const showKeys = useCallback(() => setShowShortcuts(true), []);
-  useShortcuts({ editor, overrides, blocked: showShortcuts || showLicences || sharing || !!starting || !!playing, viewport, open, save, showKeys });
+  useShortcuts({ editor, overrides, blocked: showShortcuts || showLicences || sharing || !!starting || showDesigns || !!playing, viewport, open, save, showKeys });
 
   const nodeCount = Object.keys(editor.doc.nodes).length;
   const saveLabel = { saved: "Saved", unsaved: "Not saved to file", saving: "Saving", local: "Saved" }[saveState];
@@ -290,6 +312,7 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       title: "File",
       items: [
         { label: "New project", run: () => setStarting("new") },
+        { label: "Your designs", run: () => setShowDesigns(true) },
         { label: "Open project…", run: open, hint: "Ctrl+O" },
         { label: "Save a copy…", run: () => save(true), hint: "Ctrl+Shift+S" },
         { label: "Export as PNG", run: () => void exportArt("png") },
@@ -414,6 +437,15 @@ function Workspace({ editor, measurer, replaceEditor, starting, setStarting }: {
       {showLicences && <Licences doc={editor.doc} onClose={() => setShowLicences(false)} />}
       {playing && <Player html={playing} onClose={stopPlaying} />}
       {showShortcuts && <Shortcuts overrides={overrides} onChange={changeShortcuts} onClose={() => setShowShortcuts(false)} />}
+      {showDesigns && (
+        <Designs
+          current={designKey()}
+          onOpen={(key) => void openKept(key).then(() => setShowDesigns(false))}
+          onNew={() => (setShowDesigns(false), setStarting("new"))}
+          onError={(message) => (setShowDesigns(false), setError(message))}
+          onClose={() => setShowDesigns(false)}
+        />
+      )}
       {starting && <StartScreen onPick={startFrom} onClose={() => setStarting(false)} />}
 
       <footer className="statusbar">

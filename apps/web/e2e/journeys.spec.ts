@@ -313,21 +313,28 @@ test("work is not lost or changed by accident", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("opening a file asks before replacing unsaved work", async ({ page }, info) => {
+test("opening a file keeps the design that was open", async ({ page }, info) => {
   await start(page, /A blank page/);
   await page.getByRole("button", { name: "Add button" }).click();
   await page.evaluate(() => delete (window as any).showOpenFilePicker);
   const other = info.outputPath("other.viewport");
   writeFileSync(other, await page.evaluate(() => JSON.stringify({ ...(window as any).__viewport.doc, name: "From disk" })));
-  const open = async (accept: boolean) => {
+  const open = async () => {
     const chooser = page.waitForEvent("filechooser");
     await menu(page, "Open project…");
-    page.once("dialog", (d) => void (accept ? d.accept() : d.dismiss()));
     await (await chooser).setFiles(other);
   };
   const title = page.getByRole("textbox", { name: "Project name" });
-  await open(false);
-  await expect(title).toHaveValue("Untitled");
-  await open(true);
+  await open();
   await expect(title).toHaveValue("From disk");
+  // Opened again unchanged, it is still one design in the list.
+  await page.waitForTimeout(700);
+  await open();
+  await page.waitForTimeout(700);
+  await menu(page, "Your designs");
+  const list = page.getByRole("dialog", { name: "Your designs" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await list.getByRole("button", { name: /^Untitled/ }).click();
+  await expect(title).toHaveValue("Untitled");
+  await expect(page.locator(".layer-row").filter({ hasText: "Button" }).first()).toBeVisible();
 });

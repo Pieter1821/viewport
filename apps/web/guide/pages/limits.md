@@ -4,7 +4,7 @@
 
 | What | Limit |
 | --- | --- |
-| Designs kept in the browser | 1 |
+| Designs kept in the browser | As many as the browser has room for |
 | Picture you add | 10 MB |
 | 3D model you add | 2.5 MB, not compressed |
 | Published page | 4 MB, pictures included |
@@ -22,12 +22,12 @@ The pictures on the page are too large. [Make them smaller](pictures.md#keep-pic
 ## My design is gone
 
 - Look in the browser where you made it. Another browser, another computer or a private window does not have it.
-- If you started a new project, it took the place of the old one.
+- Press **⋯**, then **Your designs**. Starting a new project does not remove the old one.
 - If you [saved a file](saving.md#save-a-file), open that.
 
 ## Two tabs show different designs
 
-Close one of them. Both save to the same place, and the last one to save wins.
+The same design was changed in both. Each version is kept: press **⋯**, then **Your designs**, and delete the one you do not need.
 
 ## The font looks different for my client
 
