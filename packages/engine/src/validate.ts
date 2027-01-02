@@ -1,3 +1,4 @@
+import { claimsToBeFont, isFont } from "./fonts";
 import { ENTRANCES, LOOPS } from "./motion";
 import {
   CONTAINER_TYPES,
@@ -94,6 +95,8 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
       checkPaint(s.paint, `${path}.strokes[${i}].paint`, out);
       if (!finite(s.width) || s.width < 0) out.push({ path: `${path}.strokes[${i}].width`, message: "must be >= 0" });
       oneOf(s.align, ["inside", "center", "outside"], `${path}.strokes[${i}].align`, out);
+      if (s.dash !== undefined && !(Array.isArray(s.dash) && s.dash.every((v) => finite(v) && v >= 0))) out.push({ path: `${path}.strokes[${i}].dash`, message: "must be a list of lengths" });
+      if (s.round !== undefined && typeof s.round !== "boolean") out.push({ path: `${path}.strokes[${i}].round`, message: "must be true or false" });
     });
   if (!Array.isArray(n.effects)) out.push({ path: `${path}.effects`, message: "must be an array" });
   else
@@ -147,6 +150,7 @@ export function validateNodeShape(n: ViewportNode, path = `nodes.${n?.id}`): Val
       out.push({ path: `${path}.component`, message: "must name a component, a style and text values" });
   }
   if (n.type === "vector" && typeof n.path !== "string") out.push({ path: `${path}.path`, message: "is required for vectors" });
+  if (n.evenOdd !== undefined && typeof n.evenOdd !== "boolean") out.push({ path: `${path}.evenOdd`, message: "must be true or false" });
   if (n.type === "image" && typeof n.assetId !== "string") out.push({ path: `${path}.assetId`, message: "is required for images" });
   if (n.layout) {
     const l = n.layout;
@@ -191,7 +195,8 @@ function checkStateChanges(nodes: ViewportDocument["nodes"], n: ViewportNode, ou
 function checkAssets(doc: ViewportDocument, out: ValidationIssue[]) {
   for (const [id, a] of Object.entries(doc.assets ?? {})) {
     const at = `assets.${id}`;
-    if (!a || typeof a.data !== "string" || typeof a.mime !== "string" || !/^(image\/[\w.+-]+|model\/gltf-binary)$/.test(a.mime)) out.push({ path: at, message: "needs a picture or model type and its data" });
+    if (!a || typeof a.data !== "string" || typeof a.mime !== "string" || !/^(image\/[\w.+-]+|model\/gltf-binary|font\/(woff2?|ttf|otf))$/.test(a.mime)) out.push({ path: at, message: "needs a picture, model or font type and its data" });
+    else if (claimsToBeFont(a) && !isFont(a)) out.push({ path: at, message: "needs a font type, a family name, a weight and its data" });
     else {
       numbers(a, ["width", "height"], at, out);
       if (a.icon && !(typeof a.icon.body === "string" && finite(a.icon.width) && finite(a.icon.height) && HEX.test(a.icon.color))) out.push({ path: `${at}.icon`, message: "needs a drawing, its size and a hex colour" });

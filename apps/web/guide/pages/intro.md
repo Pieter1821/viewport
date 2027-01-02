@@ -34,7 +34,7 @@ Would you rather start from something? Press **⋯**, then **New project**, and 
 | A 3D scroll story | Scenes that move in depth as you scroll |
 
 :::warning
-Viewport keeps one design at a time in your browser. Before you start another, press **⋯**, then **Save a copy**. See [Save your work](saving.md).
+Viewport keeps every design in your browser. Press **⋯**, then **Your designs**, to go back to one. See [Save your work](saving.md).
 :::
 
 ## Put a page together

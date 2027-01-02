@@ -1,8 +1,48 @@
 [
   {
+    "name": "@fontsource-variable/caveat",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/caveat"
+  },
+  {
+    "name": "@fontsource-variable/dm-sans",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/dm-sans"
+  },
+  {
     "name": "@fontsource-variable/inter",
     "license": "OFL-1.1",
     "homepage": "https://fontsource.org/fonts/inter"
+  },
+  {
+    "name": "@fontsource-variable/jetbrains-mono",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/jetbrains-mono"
+  },
+  {
+    "name": "@fontsource-variable/lora",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/lora"
+  },
+  {
+    "name": "@fontsource-variable/manrope",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/manrope"
+  },
+  {
+    "name": "@fontsource-variable/outfit",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/outfit"
+  },
+  {
+    "name": "@fontsource-variable/playfair-display",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/playfair-display"
+  },
+  {
+    "name": "@fontsource-variable/space-grotesk",
+    "license": "OFL-1.1",
+    "homepage": "https://fontsource.org/fonts/space-grotesk"
   },
   {
     "name": "@modelcontextprotocol/core",
@@ -75,6 +115,11 @@
     "homepage": "https://github.com/sindresorhus/get-stream#readme"
   },
   {
+    "name": "gl-matrix",
+    "license": "MIT",
+    "homepage": "http://glmatrix.net"
+  },
+  {
     "name": "human-signals",
     "license": "Apache-2.0",
     "homepage": "https://git.io/JeluP"
@@ -138,6 +183,11 @@
     "name": "os-paths",
     "license": "MIT",
     "homepage": "https://github.com/rivy/js.os-paths#readme"
+  },
+  {
+    "name": "path-bool",
+    "license": "MIT",
+    "homepage": "https://r-flash.github.io/PathBool.js/"
   },
   {
     "name": "path-key",

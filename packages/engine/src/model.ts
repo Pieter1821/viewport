@@ -50,6 +50,8 @@ export interface Stroke {
   width: number;
   align: "inside" | "center" | "outside";
   dash?: number[];
+  /** Drawn shapes: rounded ends and corners. */
+  round?: boolean;
 }
 
 export type Effect =
@@ -228,6 +230,8 @@ export interface ViewportNode {
 
   /** Vector nodes: SVG path data in the node's local coordinates. */
   path?: string;
+  /** Vector nodes: where the shape overlaps itself there is a hole. */
+  evenOdd?: boolean;
 
   /** Image nodes. */
   assetId?: string;
@@ -253,6 +257,8 @@ export interface Asset {
   credit?: AssetCredit;
   /** Set on icons, so their colour can be changed. */
   icon?: { body: string; width: number; height: number; color: string };
+  /** Set on a font file: the family it belongs to, and its weight or range of weights. */
+  font?: { family: string; weight: string };
 }
 
 export interface AssetCredit {

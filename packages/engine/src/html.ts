@@ -181,6 +181,9 @@ function styleOf(doc: Doc, n: ViewportNode, screen: ViewportNode): Css {
   } else if (n.type === "vector") {
     const ink = n.fills.find((p) => p.visible !== false);
     css.color = ink?.type === "solid" ? colorToCss(ink.color) : "currentColor";
+    css.fill = ink ? "currentColor" : "none";
+    const line = n.strokes.find((s) => s.paint.visible !== false && s.paint.type === "solid" && s.width > 0);
+    if (line?.paint.type === "solid") Object.assign(css, { stroke: colorToCss(line.paint.color), "stroke-width": num(line.width), "stroke-linecap": line.round ? "round" : "butt", "stroke-linejoin": line.round ? "round" : "miter", "stroke-dasharray": line.dash?.length ? line.dash.map(num).join(" ") : "none" });
   } else if (n.type === "image") {
     const icon = n.assetId ? doc.assets[n.assetId]?.icon : undefined;
     if (icon) css.color = /^#[0-9a-fA-F]{3,8}$/.test(icon.color) ? icon.color : "currentColor";
@@ -431,7 +434,7 @@ function element(page: Page, scope: string, item: Item, landmarks = false): stri
     const show = (value: string) => (n.type === "text" ? esc(value) : picture(doc, n, value, altFor(n)));
     inside = item.variants.length === 1 ? show(item.variants[0]!) : item.variants.map((v, i) => `<span data-v="${i}">${show(v)}</span>`).join("");
   } else if (n.type === "vector") {
-    inside = `<svg viewBox="0 0 ${num(n.width)} ${num(n.height)}" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="${esc(n.path ?? "")}"/></svg>`;
+    inside = `<svg viewBox="0 0 ${num(n.width)} ${num(n.height)}" preserveAspectRatio="none" aria-hidden="true"><path${n.evenOdd ? ' fill-rule="evenodd"' : ""} d="${esc(n.path ?? "")}"/></svg>`;
   }
   // Behind everything in the layer, and wired up by the script at the end of the page.
   if (n.scene) inside += `<canvas class="vp-scene" data-scene="${esc(JSON.stringify(n.scene))}"></canvas>`;

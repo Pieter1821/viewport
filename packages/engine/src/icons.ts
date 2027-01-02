@@ -1,3 +1,4 @@
+import { fontAssets } from "./fonts";
 import type { AssetCredit, ViewportDocument } from "./model";
 
 /**
@@ -29,7 +30,7 @@ export function iconSvg(art: IconArt, color: string): string {
 
 /** Where the third-party art in a document came from, one entry per collection. */
 export function assetCredits(doc: Readonly<ViewportDocument>): AssetCredit[] {
-  const used = new Set(Object.values(doc.nodes).map((n) => n.assetId));
+  const used = new Set([...Object.values(doc.nodes).map((n) => n.assetId), ...fontAssets(doc).map((a) => a.id)]);
   const out = new Map<string, AssetCredit>();
   for (const a of Object.values(doc.assets)) if (a.credit && used.has(a.id)) out.set(a.credit.source, a.credit);
   return [...out.values()].sort((a, b) => a.source.localeCompare(b.source));
@@ -38,5 +39,5 @@ export function assetCredits(doc: Readonly<ViewportDocument>): AssetCredit[] {
 /** The same, as an HTML comment to ship inside exported pages. */
 export function creditsComment(doc: Readonly<ViewportDocument>): string {
   const lines = assetCredits(doc).map((c) => `${c.source} by ${c.author}, ${c.license}: ${c.licenseUrl}`);
-  return lines.length ? `<!-- Third-party art used on this page\n${lines.join("\n").replace(/--+/g, "-")}\n-->` : "";
+  return lines.length ? `<!-- Third-party art and fonts used on this page\n${lines.join("\n").replace(/--+/g, "-")}\n-->` : "";
 }

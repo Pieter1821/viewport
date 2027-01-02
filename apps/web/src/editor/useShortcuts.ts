@@ -4,7 +4,7 @@ import type { Editor, Tool } from "./editor";
 import { actionFor, comboOf, type ActionId, type Overrides } from "./shortcuts";
 
 /** Actions that do not change the design, so they work in Dev and Prototype too. */
-const LOOKING: readonly ActionId[] = ["undo", "redo", "open", "save", "saveAs", "copy", "selectAll", "selectParent", "keys", "devMode", "zoomIn", "zoomOut", "zoomReset", "zoomFit", "zoomSelection", "move", "frame", "rectangle", "ellipse", "text", "hand"];
+const LOOKING: readonly ActionId[] = ["undo", "redo", "open", "save", "saveAs", "copy", "selectAll", "selectParent", "keys", "devMode", "zoomIn", "zoomOut", "zoomReset", "zoomFit", "zoomSelection", "move", "frame", "rectangle", "ellipse", "text", "pen", "hand"];
 /** These mean the same inside a text box, where the browser would otherwise save or open its own page. */
 const EVERYWHERE: readonly ActionId[] = ["save", "saveAs", "open"];
 
@@ -38,7 +38,8 @@ export function useShortcuts({ editor, overrides, blocked, viewport, open, save,
         const zoom = (by: number) => editor.zoomAt(w / 2, h / 2, by);
         const tool = (t: Tool) => editor.state.mode === "design" && editor.set({ tool: t });
         const run: Record<ActionId, () => unknown> = {
-          undo: () => editor.store.undo(),
+          // With the pen in hand, a step back is the last point.
+          undo: () => (editor.state.pen ? editor.set({ pen: editor.state.pen.length > 1 ? editor.state.pen.slice(0, -1) : null }) : editor.store.undo()),
           redo: () => editor.store.redo(),
           open,
           save: () => save(false),
@@ -85,10 +86,15 @@ export function useShortcuts({ editor, overrides, blocked, viewport, open, save,
           rectangle: () => tool("rectangle"),
           ellipse: () => tool("ellipse"),
           text: () => tool("text"),
+          pen: () => tool("pen"),
           hand: () => tool("hand"),
         };
         run[action]();
       } else if (e.ctrlKey || e.metaKey || e.altKey) return;
+      else if (editor.state.pen && ["enter", "escape"].includes(k)) editor.finishPen();
+      else if (editor.state.pen && ["delete", "backspace"].includes(k)) editor.set({ pen: editor.state.pen.length > 1 ? editor.state.pen.slice(0, -1) : null });
+      else if (editor.state.editingPath && ["enter", "escape"].includes(k)) editor.set({ editingPath: null });
+      else if (editor.state.editingPath && ["delete", "backspace"].includes(k)) editor.deletePoint();
       // Number keys set how see-through the selection is: 5 is 50%, 0 is solid.
       else if (/^[0-9]$/.test(k) && designing) editor.setOpacity(k === "0" ? 1 : Number(k) / 10);
       else if (k === "tab" && (e.target === document.body || e.target instanceof HTMLCanvasElement) && editor.state.selection.length) {

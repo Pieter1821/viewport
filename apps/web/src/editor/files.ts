@@ -5,8 +5,8 @@ import { parseDocument, serializeDocument, type ViewportDocument } from "@viewpo
  *
  * Chromium browsers: real files on disk through the File System Access API,
  * so the CLI and MCP server can read exactly what the designer saved.
- * Other browsers: download / upload, plus an automatic working copy in
- * IndexedDB so nothing is lost on reload.
+ * Other browsers: download / upload. Every browser also keeps the designs
+ * themselves; see designs.ts.
  */
 
 const PICKER = { types: [{ description: "Viewport document", accept: { "application/json": [".viewport"] } }], excludeAcceptAllOption: false };
@@ -128,63 +128,6 @@ export function downloadBlob(blob: Blob, filename: string) {
 
 export function safeName(name: string) {
   return name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "Untitled";
-}
-
-// ---------- working copy (IndexedDB)
-
-const DB = "viewport";
-const STORE = "working-copy";
-
-function db(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-export async function saveWorkingCopy(doc: ViewportDocument, fileName: string | null) {
-  const d = await db();
-  await new Promise<void>((resolve, reject) => {
-    const tx = d.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put({ text: serializeDocument(doc), fileName, savedAt: Date.now() }, "current");
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  d.close();
-}
-
-export async function loadWorkingCopy(): Promise<{ doc: ViewportDocument; fileName: string | null } | null> {
-  let unreadable: unknown;
-  try {
-    const d = await db();
-    const rec = await new Promise<{ text: string; fileName: string | null } | undefined>((resolve, reject) => {
-      const req = d.transaction(STORE).objectStore(STORE).get("current");
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    d.close();
-    if (!rec) return null;
-    unreadable = rec;
-    return { doc: parseDocument(rec.text), fileName: rec.fileName };
-  } catch {
-    // A corrupt or newer working copy must never block the app from starting,
-    // but the next autosave would write over it, so it is set aside first.
-    if (unreadable) await keepAside(unreadable).catch(() => undefined);
-    return null;
-  }
-}
-
-async function keepAside(record: unknown) {
-  const d = await db();
-  await new Promise<void>((resolve, reject) => {
-    const tx = d.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(record, "unreadable");
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  d.close();
 }
 
 /** Ask the browser not to evict local data under storage pressure. */

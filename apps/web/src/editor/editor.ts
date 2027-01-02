@@ -46,10 +46,26 @@ import {
   type ViewportDocument,
   type ViewportNode,
   sampleOps,
+  outlineOf,
+  parsePath,
+  pathPatch,
+  removePoint,
+  transformPath,
+  writePath,
+  type Paint,
+  type PathPoint,
+  type Subpath,
   type Scene,
 } from "@viewport/engine";
 import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readModel, readPicture, variantOps } from "./parts";
 import { fetchIcon } from "../icons/iconify";
+
+/** Where a layer stands in the stack of its page, counted from the bottom. */
+function order(doc: Readonly<ViewportDocument>, id: NodeId): number {
+  let top = id;
+  while (doc.nodes[doc.nodes[top]!.parentId!]?.parentId) top = doc.nodes[top]!.parentId!;
+  return subtreeIds(doc as ViewportDocument, doc.nodes[top]!.parentId!).indexOf(id);
+}
 
 /** An icon as a document asset. A colour change makes a new one, so undo works. */
 function iconAsset(art: IconArt, color: string, credit: AssetCredit): Asset {
@@ -58,7 +74,7 @@ function iconAsset(art: IconArt, color: string, credit: AssetCredit): Asset {
   return { id: newAssetId("a_"), name: `${credit.name}.svg`, mime: "image/svg+xml", width: Number(width), height: Number(height), data: btoa(String.fromCharCode(...new TextEncoder().encode(svg))), credit, icon: { body: art.body, width: art.width, height: art.height, color } };
 }
 
-export type Tool = "move" | "hand" | "frame" | "rectangle" | "ellipse" | "text";
+export type Tool = "move" | "hand" | "pen" | "frame" | "rectangle" | "ellipse" | "text";
 export type Mode = "design" | "dev" | "prototype";
 
 export interface Camera {
@@ -83,7 +99,17 @@ export interface EditorState {
   /** The element whose state is being looked at and edited, instead of the default. */
   editingState: { id: NodeId; name: string } | null;
   marquee: Rect | null;
+  /** The line being drawn with the pen, in page points. */
+  pen: PathPoint[] | null;
+  /** The drawn shape whose points are being moved, and the point picked out. */
+  editingPath: { id: NodeId; point: { sub: number; index: number } | null } | null;
 }
+
+export type Combination = "union" | "subtract" | "intersect" | "exclude";
+const COMBINE_LABELS: Record<Combination, string> = { union: "Join shapes", subtract: "Cut out shapes", intersect: "Keep the overlap", exclude: "Leave out the overlap" };
+/** Layers with an outline of their own. */
+export const hasOutline = (n: ViewportNode) => n.type === "rectangle" || n.type === "ellipse" || n.type === "vector";
+const INK: Paint = { type: "solid", color: { r: 0.1, g: 0.1, b: 0.12, a: 1 } };
 
 type Listener = () => void;
 
@@ -133,6 +159,8 @@ export class Editor {
       dark: false,
       editingState: null,
       marquee: null,
+      pen: null,
+      editingPath: null,
     };
     store.subscribe((e) => {
       // Drop selection of deleted nodes and fix the page if it disappeared.
@@ -142,6 +170,7 @@ export class Editor {
       if (e.source === "replace") this._state = { ...this._state, pageId: doc.pageIds[0]!, selection: [], hover: null, editingTextId: null };
       else if (sel.length !== this._state.selection.length || pageId !== this._state.pageId) this._state = { ...this._state, selection: sel, pageId };
       const editing = this._state.editingState;
+      if (this._state.editingPath && !doc.nodes[this._state.editingPath.id]) this._state = { ...this._state, editingPath: null };
       if (editing && !doc.nodes[editing.id]?.states?.some((s) => s.name === editing.name)) this._state = { ...this._state, editingState: null };
       this.notify();
     });
@@ -227,6 +256,10 @@ export class Editor {
       const left = (patch.selection && !patch.selection.every(inside)) || (patch.mode && patch.mode !== "design") || (patch.pageId && patch.pageId !== this._state.pageId);
       if (left) patch = { ...patch, editingState: null };
     }
+    // Leaving the pen keeps what was drawn; picking something else ends the editing of points.
+    if (this._state.pen && ((patch.tool && patch.tool !== "pen") || (patch.mode && patch.mode !== "design") || patch.pageId)) this.finishPen();
+    const path = this._state.editingPath;
+    if (path && patch.editingPath === undefined && ((patch.selection && !(patch.selection.length === 1 && patch.selection[0] === path.id)) || (patch.tool && patch.tool !== "move") || (patch.mode && patch.mode !== "design"))) patch = { ...patch, editingPath: null };
     const prevEditing = this._state.editingTextId;
     this._state = { ...this._state, ...patch };
     // Leaving text editing removes a text layer that was left empty.
@@ -351,6 +384,100 @@ export class Editor {
     const node = createNode(type, { parentId, name: `${name} ${count}`, x: Math.round(local.x), y: Math.round(local.y), width: Math.round(rect.width), height: Math.round(rect.height), ...extra });
     this.transact(`Add ${name.toLowerCase()}`, [{ op: "create", node }]);
     return node.id;
+  }
+
+  // ---------- drawn shapes
+
+  /** Turn the line drawn with the pen into a layer. */
+  finishPen(closed = false) {
+    const points = this._state.pen;
+    this._state = { ...this._state, pen: null };
+    if (!points || points.length < 2) return this.notify();
+    const parentId = this.containerAt(points[0]!);
+    const subs = transformPath([{ points, closed }], invert(worldMatrix(this.doc, parentId)));
+    const count = Object.values(this.doc.nodes).filter((n) => n.type === "vector").length + 1;
+    const look: Partial<ViewportNode> = closed ? {} : { fills: [], strokes: [{ paint: INK, width: 2, align: "center", round: true }] };
+    // It stays where it was drawn, also inside a frame that lines things up.
+    const free = this.doc.nodes[parentId]!.layout ? { positioning: "absolute" as const } : {};
+    const node = createNode("vector", { parentId, name: `Shape ${count}`, ...look, ...free });
+    Object.assign(node, pathPatch(subs, node));
+    this.transact("Draw shape", [{ op: "create", node }]);
+    this.set({ tool: "move", selection: [node.id] });
+  }
+
+  /** Show the points of a shape. A rectangle or ellipse becomes a drawn shape first. */
+  editPath(id: NodeId) {
+    const n = this.doc.nodes[id];
+    if (!n || !hasOutline(n)) return;
+    let target = id;
+    if (n.type !== "vector") {
+      const { cornerRadius: _r, type: _t, id: _i, children: _c, source: _s, overrides: _o, ...rest } = structuredClone(n);
+      const node = createNode("vector", { ...rest, path: writePath(outlineOf(n)) });
+      const index = this.doc.nodes[n.parentId!]!.children.indexOf(id);
+      this.transact("Turn into a drawn shape", [{ op: "delete", id }, { op: "create", node, index }]);
+      target = node.id;
+    }
+    this.set({ tool: "move", selection: [target], editingTextId: null });
+    this.set({ editingPath: { id: target, point: null } });
+  }
+
+  /** Store the points of a shape. `from` is the layer they were measured in. */
+  setPoints(id: NodeId, subs: Subpath[], from: ViewportNode, mergeKey?: string) {
+    if (!subs.length) return this.transact("Delete shape", [{ op: "delete", id }]);
+    return this.updateNodes("Edit shape", [id], pathPatch(subs, from), mergeKey);
+  }
+
+  deletePoint() {
+    const at = this._state.editingPath;
+    if (!at?.point) return;
+    const n = this.doc.nodes[at.id]!;
+    const { sub, index } = at.point;
+    this.set({ editingPath: { id: at.id, point: null } });
+    this.setPoints(at.id, removePoint(parsePath(n.path ?? ""), sub, index), n);
+  }
+
+  /** One shape out of several. It takes the look and the place of the lowest one. */
+  async combine(how: Combination) {
+    const ids = new Set(this.topLevelSelection());
+    // In the order they are stacked, the lowest first.
+    const stacked = [...ids].filter((id) => hasOutline(this.doc.nodes[id]!)).sort((a, b) => order(this.doc, a) - order(this.doc, b));
+    if (stacked.length < 2) return;
+    const { combinePaths } = await import("./combine");
+    if (!stacked.every((id) => this.doc.nodes[id])) return;
+    const low = this.doc.nodes[stacked[0]!]!;
+    const shapes = stacked.map((id) => ({ path: writePath(transformPath(outlineOf(this.doc.nodes[id]!), worldMatrix(this.doc, id))), evenOdd: !!this.doc.nodes[id]!.evenOdd }));
+    const subs = parsePath(combinePaths(shapes, how));
+    if (!subs.length) throw new Error(how === "intersect" ? "These shapes do not overlap." : "Nothing would be left of these shapes.");
+    const { cornerRadius: _r, type: _t, id: _i, children: _c, rotation: _o, path: _p, source: _s, overrides: _v, reusable: _u, ...rest } = structuredClone(low);
+    // The points are measured in the frame around it, so the layer starts from that corner.
+    const node = createNode("vector", { ...rest, x: 0, y: 0, name: "Combined shape", evenOdd: true });
+    Object.assign(node, pathPatch(transformPath(subs, invert(worldMatrix(this.doc, low.parentId!))), node));
+    const siblings = this.doc.nodes[low.parentId!]!.children;
+    const index = siblings.slice(0, siblings.indexOf(low.id)).filter((id) => !ids.has(id)).length;
+    this.transact(COMBINE_LABELS[how], [...stacked.map((id): Op => ({ op: "delete", id })), { op: "create", node, index }]);
+    this.select([node.id]);
+  }
+
+  /** Put the shapes of an SVG file on the canvas as layers, or the file as a picture when it holds more than shapes. */
+  private async insertDrawing(file: File, p: { x: number; y: number }): Promise<boolean> {
+    const { readDrawing } = await import("./drawing");
+    const drawing = readDrawing(await file.text());
+    if (!drawing) return false;
+    const name = file.name.replace(/\.[^.]+$/, "") || "Drawing";
+    const scale = Math.min(1, 600 / drawing.width);
+    const parentId = this.containerAt(p);
+    const at = this.toLocal(parentId, p);
+    const box = { x: Math.round(at.x - (drawing.width * scale) / 2), y: Math.round(at.y - (drawing.height * scale) / 2) };
+    const frame = createNode("frame", { parentId, name, ...box, width: Math.max(1, Math.round(drawing.width * scale)), height: Math.max(1, Math.round(drawing.height * scale)), fills: [] });
+    const ops: Op[] = [{ op: "create", node: frame }];
+    drawing.shapes.forEach(({ subs, ...look }, i) => {
+      const node = createNode("vector", { parentId: frame.id, name: `Shape ${i + 1}`, ...look, strokes: look.strokes.map((s) => ({ ...s, width: +(s.width * scale).toFixed(2), dash: s.dash?.map((d) => d * scale) })) });
+      Object.assign(node, pathPatch(transformPath(subs, [scale, 0, 0, scale, 0, 0]), node));
+      ops.push({ op: "create", node });
+    });
+    this.transact("Add drawing", ops);
+    this.set({ selection: [frame.id], tool: "move" });
+    return true;
   }
 
   /**
@@ -702,6 +829,7 @@ export class Editor {
   }
 
   async insertImage(file: File, p: { x: number; y: number }) {
+    if (file.type === "image/svg+xml" && (await this.insertDrawing(file, p))) return;
     const asset = await readPicture(file);
     const scale = Math.min(1, 600 / asset.width);
     const width = Math.round(asset.width * scale);

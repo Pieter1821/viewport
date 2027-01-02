@@ -1,4 +1,5 @@
 import { forSharing, serializeDocument, type NodeId, type ViewportDocument } from "@viewport/engine";
+import { withFonts } from "../fonts";
 
 /** A link made from this browser. The key is what lets it be updated or deleted. */
 export interface ClientLink {
@@ -37,7 +38,8 @@ export const linkFor = (doc: Readonly<ViewportDocument>, pageId: NodeId) => save
 
 /** Put the design online. Publishing it again keeps the same address. */
 export async function publishLink(doc: Readonly<ViewportDocument>, pageId: NodeId): Promise<ClientLink> {
-  const body = serializeDocument(forSharing(doc, pageId));
+  // Files are indented to be read; a third of a large design would be spaces. What is sent has none.
+  const body = JSON.stringify(JSON.parse(serializeDocument(forSharing(withFonts(doc), pageId))));
   const about = { docId: doc.id, pageId, name: doc.name, at: new Date().toISOString() };
   const old = linkFor(doc, pageId);
   if (old) {

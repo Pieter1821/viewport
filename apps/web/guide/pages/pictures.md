@@ -2,7 +2,7 @@
 
 ## Add a picture
 
-Drop a PNG, JPG or SVG file onto your design. You can also add **Picture** from **Basics**, select it and press **Add picture**.
+Drop a PNG, JPG or SVG file onto your design. An SVG file made only of plain shapes becomes layers you can [edit](editing.md#draw-with-the-pen). One with words, gradients or effects stays a picture. You can also add **Picture** from **Basics**, select it and press **Add picture**.
 
 ## Keep pictures small
 

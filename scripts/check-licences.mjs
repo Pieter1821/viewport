@@ -7,7 +7,8 @@ import { writeFileSync } from "node:fs";
 
 const ALLOWED = ["MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "0BSD"];
 /** Accepted for one package each, with the reason written down in LICENSING.md. */
-const EXCEPTIONS = { "@fontsource-variable/inter": "OFL-1.1", "@resvg/resvg-wasm": "MPL-2.0" };
+const FONTS = ["antonio", "caveat", "dm-sans", "inter", "jetbrains-mono", "lora", "manrope", "outfit", "playfair-display", "space-grotesk"];
+const EXCEPTIONS = { ...Object.fromEntries(FONTS.map((f) => [`@fontsource-variable/${f}`, "OFL-1.1"])), "@resvg/resvg-wasm": "MPL-2.0" };
 
 const found = JSON.parse(execSync("pnpm licenses list --prod --json", { encoding: "utf8" }));
 const all = Object.entries(found).flatMap(([license, packages]) => packages.map((p) => ({ name: p.name, license, homepage: p.homepage ?? "" })));
