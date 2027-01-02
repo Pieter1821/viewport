@@ -66,31 +66,62 @@ const seen = new IntersectionObserver(
 );
 for (const el of all("h1, .title, .sums")) seen.observe(el);
 
-// The window: the page inside is laid out at the width chosen, then shrunk to fit if it must.
-const frame = document.querySelector<HTMLIFrameElement>("#example iframe")!;
-const pane = document.querySelector<HTMLElement>("#example .screen")!;
-const grip = document.querySelector<HTMLButtonElement>(".grip")!;
-const stage = document.querySelector<HTMLElement>(".window-stage")!;
-const shell = document.querySelector<HTMLElement>("#example .shell")!;
-const readout = document.querySelector<HTMLOutputElement>("#size")!;
+// The opening has the real website in it, laid out at the width shown. Scrolling takes it from a phone to a desktop.
+const clamp = (v: number, low = 0, high = 1) => Math.min(high, Math.max(low, v));
+const ease = (v: number) => v * v * (3 - 2 * v);
+const opening = one<HTMLElement>(".opening");
+const live = one<HTMLElement>(".live");
+const shell = one<HTMLElement>(".shell");
+const pane = one<HTMLElement>(".screen");
+const frame = one<HTMLIFrameElement>(".screen iframe");
+const grip = one<HTMLButtonElement>(".grip");
+const readout = one<HTMLOutputElement>("#size");
+const before = one<HTMLElement>(".before");
+const after = one<HTMLElement>(".after");
 const presets = all<HTMLButtonElement>(".sizes button");
-const [NARROW, WIDE] = [390, 1280];
-let width = WIDE;
-function size(next: number) {
-  width = Math.round(Math.min(WIDE, Math.max(NARROW, next)));
-  // The frame around the window takes a little of the room.
-  const edge = parseFloat(getComputedStyle(shell).paddingLeft) * 2;
-  const scale = Math.min(1, (stage.clientWidth - edge) / width);
-  const height = pane.clientHeight;
-  pane.style.width = `${width * scale}px`;
+const [NARROW, MIDDLE, WIDE] = [390, 834, 1280];
+let width = 0;
+function size(next: number, again = false) {
+  next = Math.round(clamp(next, NARROW, WIDE));
+  if (next === width && !again) return;
+  width = next;
+  const room = live.clientWidth;
+  // A large screen shows all three at one scale. A small one shrinks the wider two to fit.
+  const scale = room < 700 ? Math.min(1, room / width) : Math.min(1.3, room / WIDE);
+  const across = width * scale;
+  pane.style.width = `${across}px`;
   frame.style.width = `${width}px`;
-  frame.style.height = `${height / scale}px`;
+  frame.style.height = `${pane.clientHeight / scale}px`;
   frame.style.scale = String(scale);
   readout.textContent = `${width} wide`;
   grip.setAttribute("aria-valuenow", String(width));
   for (const p of presets) p.setAttribute("aria-pressed", String(Number(p.dataset.width) === width));
+  // The number and the name stand against its sides, and are squeezed as it grows.
+  before.textContent = String(width);
+  after.textContent = width < 700 ? "Phone" : width < 1060 ? "Tablet" : "Desktop";
+  const side = (innerWidth - across) / 2 - 56;
+  for (const [el, way] of [[before, -1], [after, 1]] as const) {
+    const fit = clamp(side / el.offsetWidth);
+    el.style.transform = `translate(${way * (across / 2 + 28)}px, -50%) scale(${fit})`;
+    el.style.opacity = String(clamp((side - 30) / 60));
+  }
 }
-for (const p of presets) p.addEventListener("click", () => size(Number(p.dataset.width)));
+/** How far the opening has been scrolled, from 0 to 1. */
+const flown = (y: number) => (y - opening.offsetTop) / Math.max(1, opening.offsetHeight - innerHeight);
+const widthAt = (f: number) => NARROW + (MIDDLE - NARROW) * ease(clamp((f - 0.3) / 0.2)) + (WIDE - MIDDLE) * ease(clamp((f - 0.6) / 0.22));
+/** To the end of the opening, where the window is the visitor's to change. */
+const arrive = () => !still && flown(scrollY) < 0.84 && scrollTo({ top: opening.offsetTop + (opening.offsetHeight - innerHeight) * 0.93, behavior: "instant" });
+function choose(next: number) {
+  arrive();
+  // After the scrolling has had its say.
+  requestAnimationFrame(() => requestAnimationFrame(() => size(next)));
+}
+for (const p of presets) p.addEventListener("click", () => choose(Number(p.dataset.width)));
+one('.bar a[href="#example"]').addEventListener("click", (e) => {
+  if (still) return;
+  e.preventDefault();
+  scrollTo({ top: opening.offsetTop + (opening.offsetHeight - innerHeight) * 0.93 });
+});
 grip.addEventListener("keydown", (e) => {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   e.preventDefault();
@@ -98,22 +129,31 @@ grip.addEventListener("keydown", (e) => {
 });
 grip.addEventListener("pointerdown", (down) => {
   grip.setPointerCapture(down.pointerId);
-  stage.classList.add("resizing");
+  live.classList.add("resizing");
   // The window stays centred, so its edge moves half as far as its width changes.
-  const from = pane.getBoundingClientRect().width;
+  const from = pane.clientWidth;
   const scale = from / width;
   const move = (e: PointerEvent) => size((from + (e.clientX - down.clientX) * 2) / scale);
   const drop = () => {
-    stage.classList.remove("resizing");
+    live.classList.remove("resizing");
     grip.removeEventListener("pointermove", move);
     grip.removeEventListener("lostpointercapture", drop);
   };
   grip.addEventListener("pointermove", move);
   grip.addEventListener("lostpointercapture", drop);
 });
-addEventListener("resize", () => size(width));
-// A phone opens on the phone layout, where the words can be read.
-size(stage.clientWidth < 600 ? NARROW : WIDE);
+// The website inside would swallow the scrolling, so it waits for a click and lets go when the pointer leaves.
+const use = one<HTMLButtonElement>(".use");
+const letGo = () => live.classList.remove("used");
+use.addEventListener("click", () => {
+  arrive();
+  live.classList.add("used");
+  frame.focus({ preventScroll: true });
+});
+shell.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && letGo());
+addEventListener("resize", () => size(width, true));
+size(still && live.clientWidth >= 700 ? WIDE : NARROW);
+void document.fonts.ready.then(() => size(width, true));
 
 // The poster turns towards the pointer.
 const tilt = document.querySelector<HTMLElement>(".tilt")!;
@@ -126,22 +166,21 @@ tilt.addEventListener("pointermove", (e) => {
 // Recordings play while they are in sight. Someone who has turned animation off gets the still pictures.
 const lapse = one<HTMLVideoElement>("#lapse");
 const play = one<HTMLButtonElement>(".play");
-let paused = still;
 const playing = new IntersectionObserver((entries) => {
   for (const e of entries) {
     const clip = e.target as HTMLVideoElement;
-    if (e.isIntersecting && !(clip === lapse && paused)) void clip.play().catch(() => {});
+    if (e.isIntersecting) void clip.play().catch(() => {});
     else clip.pause();
   }
 });
-// The timelapse is fetched a screen early, so that it is already moving when it comes into view.
+// The timelapse is fetched a screen early, so that it is ready when it comes into view.
 if (!still)
   new IntersectionObserver(([e], early) => {
     if (!e!.isIntersecting) return;
     lapse.preload = "auto";
     early.disconnect();
   }, { rootMargin: "100% 0px" }).observe(lapse);
-for (const clip of still ? [] : all<HTMLVideoElement>("video")) playing.observe(clip);
+for (const clip of still ? [] : all<HTMLVideoElement>("video:not(#lapse)")) playing.observe(clip);
 
 // ---------- the timelapse
 // What is on screen at any moment is known, so the count beside it is the real one.
@@ -156,14 +195,47 @@ function count(t = lapse.currentTime) {
   layers.value = Math.min(timelapse.layers, Math.round(now.from + (now.to - now.from) * part)).toLocaleString("en-GB").replace(",", " ");
   screenName.textContent = now.name.replace(" (phone)", ", phone");
 }
-function setPaused(on: boolean) {
-  paused = on;
-  play.classList.toggle("paused", on);
-  play.ariaLabel = on ? "Play the timelapse" : "Pause the timelapse";
-  if (on) lapse.pause();
-  else void lapse.play().catch(() => {});
+/**
+ * Scrolling moves the timelapse. Going down it plays towards the place the page has reached, faster the further
+ * behind it is, which is smoother than jumping from frame to frame. Going up, or far behind, it jumps.
+ */
+const reel = one<HTMLElement>(".reel");
+let following = false;
+let mayPlay = true;
+function follow() {
+  const box = reel.getBoundingClientRect();
+  const along = clamp((70 - box.top) / (box.height - innerHeight));
+  const gap = along * ((lapse.duration || 0) - 0.5) - lapse.currentTime;
+  following = lapse.readyState > 0 && Math.abs(gap) > 0.05;
+  if (!following) return lapse.pause();
+  if (mayPlay && gap > 0 && gap < 8) {
+    lapse.playbackRate = clamp(gap * 0.9, 0.25, 4);
+    if (lapse.paused) lapse.play().catch((e: DOMException) => e.name === "NotAllowedError" && (mayPlay = false));
+  } else {
+    lapse.pause();
+    if (!lapse.seeking) lapse.currentTime += gap;
+  }
+  requestAnimationFrame(follow);
 }
-play.addEventListener("click", () => setPaused(!paused));
+const catchUp = () => {
+  if (following) return;
+  following = true;
+  requestAnimationFrame(follow);
+};
+if (still) {
+  // Without animation it waits for its button.
+  const say = () => {
+    play.classList.toggle("paused", lapse.paused);
+    play.ariaLabel = lapse.paused ? "Play the timelapse" : "Pause the timelapse";
+  };
+  lapse.addEventListener("play", say);
+  lapse.addEventListener("pause", say);
+  play.addEventListener("click", () => void (lapse.paused ? lapse.play().catch(() => {}) : lapse.pause()));
+  say();
+} else {
+  addEventListener("scroll", catchUp, { passive: true });
+  lapse.addEventListener("loadeddata", catchUp);
+}
 // The count belongs to the picture that is showing, which can be a little behind the clock.
 if ("requestVideoFrameCallback" in lapse) {
   const shown: VideoFrameRequestCallback = (_, frame) => {
@@ -172,7 +244,6 @@ if ("requestVideoFrameCallback" in lapse) {
   };
   lapse.requestVideoFrameCallback(shown);
 } else (lapse as HTMLVideoElement).addEventListener("timeupdate", () => count());
-if (still) setPaused(true);
 count();
 
 // ---------- stickers can be peeled off and put somewhere else
@@ -202,14 +273,10 @@ for (const sticker of all<HTMLElement>(".sticker")) {
 
 // ---------- depth
 // The page scrolls by itself; only the scenery follows it, a little behind, which gives it weight.
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const ease = (v: number) => v * v * (3 - 2 * v);
-const opening = one<HTMLElement>(".opening");
 const bands = all<HTMLElement>(".band");
 const parts = all<HTMLElement>(".part");
 /** These arrive tilted and are straight by the time they are read. */
-const arriving = [one<HTMLElement>(".lapse"), stage, ...parts];
-all<HTMLElement>(".card").forEach((card, i) => card.style.setProperty("--n", String(i)));
+const arriving = [one<HTMLElement>(".lapse"), ...parts];
 all<HTMLElement>(".stickers .sticker").forEach((s, i) => s.style.setProperty("--n", String(i)));
 
 const kept = new WeakMap<HTMLElement, Record<string, string>>();
@@ -226,9 +293,8 @@ const top = (el: HTMLElement): number => el.offsetTop + (el.offsetParent ? top(e
 
 /** What the stars should be making at this point of the page. */
 function look() {
-  const flight = (scrollY - opening.offsetTop) / Math.max(1, opening.offsetHeight - innerHeight);
   const close = one(".close").getBoundingClientRect();
-  const next: Scene = close.top < innerHeight * 0.55 ? (innerWidth < 720 ? "sky" : "pen") : scrollY < innerHeight * 0.2 || (still && flight < 1) ? "mark" : flight < 0.4 ? "screens" : flight < 1.02 && !still ? "one" : "sky";
+  const next: Scene = close.top < innerHeight * 0.55 ? (innerWidth < 720 ? "sky" : "pen") : flown(scrollY) < 0.1 || (still && flown(scrollY) < 1) ? "mark" : "sky";
   if (next === lastScene) return;
   lastScene = next;
   void night?.then((s) => s.show(next));
@@ -240,12 +306,19 @@ let y = scrollY;
 const aim = { x: 0, y: 0 };
 const at = { x: 0, y: 0 };
 let running = false;
+let landed = false;
 function draw() {
   const vh = innerHeight;
-  const flight = (y - opening.offsetTop) / (opening.offsetHeight - vh);
-  put(opening, "--a", ease(clamp(flight / 0.62)));
-  put(opening, "--b", ease(clamp((flight - 0.34) / 0.4)));
-  opening.classList.toggle("landing", flight > 0.36);
+  const flight = flown(y);
+  put(opening, "--a", ease(clamp(flight / 0.24)));
+  put(opening, "--b", ease(clamp((flight - 0.03) / 0.22)));
+  opening.classList.toggle("landing", flight > 0.14);
+  // At the end it stays at whatever width it was given.
+  if (flight < 0.84) size(widthAt(flight));
+  else if (!landed) size(WIDE);
+  landed = flight >= 0.84;
+  const going = flown(scrollY);
+  if (going < 0.84 || going > 1.05) letGo();
   put(opening, "--mx", at.x);
   put(opening, "--my", at.y);
   for (const el of bands) put(el, "--p", clamp((y + vh - top(el)) / (vh + el.offsetHeight)));
@@ -253,13 +326,13 @@ function draw() {
   for (const el of arriving) put(el, "--in", ease(clamp((y + vh - top(el)) / (vh * 0.75))));
 }
 function tick() {
-  const before = y;
+  const last = y;
   y += (scrollY - y) * 0.14;
   if (Math.abs(scrollY - y) < 0.3) y = scrollY;
   at.x += (aim.x - at.x) * 0.06;
   at.y += (aim.y - at.y) * 0.06;
   draw();
-  running = y !== before || Math.abs(aim.x - at.x) + Math.abs(aim.y - at.y) > 0.002;
+  running = y !== last || Math.abs(aim.x - at.x) + Math.abs(aim.y - at.y) > 0.002;
   if (running) requestAnimationFrame(tick);
 }
 const wake = () => {

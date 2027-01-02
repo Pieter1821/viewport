@@ -8,20 +8,22 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once\.\s*Fits every screen\./);
 
-  await page.locator("#example").scrollIntoViewIfNeeded();
-  // The window narrows to a phone, where the site inside folds its menu into a button.
+  // The bakery in the opening starts as a phone, and scrolling makes it a desktop.
+  await expect(page.locator("#size")).toHaveText("390 wide");
+  await page.getByRole("navigation", { name: "Page" }).getByRole("link", { name: "Example" }).click();
+  await expect(page.locator("#size")).toHaveText("1280 wide");
   const site = page.frameLocator("#example iframe");
   await expect(site.getByText("Your box (6)", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect.poll(() => site.locator("img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  // On a phone the site inside folds its menu into a button.
   await page.getByRole("button", { name: "Phone" }).click();
   await expect(page.locator("#size")).toHaveText("390 wide");
   await expect(site.getByText("Your box (6)", { exact: true }).filter({ visible: true })).toHaveCount(0);
   const width = () => page.locator("#example .screen").evaluate((s) => s.clientWidth);
-  expect(await width()).toBe(390);
+  expect(await width()).toBeLessThan(460);
 
   // Its edge can be dragged, and moved with the arrow keys.
   const grip = page.getByRole("slider", { name: "Width of the window" });
-  await grip.evaluate((g) => g.scrollIntoView({ block: "center", behavior: "instant" }));
   const at = (await grip.boundingBox())!;
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await page.mouse.down();

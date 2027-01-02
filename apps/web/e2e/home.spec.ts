@@ -6,11 +6,15 @@ test("the whole bakery runs on the homepage, on a desktop and a phone", async ({
   for (const [name, width, height] of [["desktop", 1440, 900], ["tablet", 820, 1100], ["phone", 390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    const window = page.locator("#bakery");
-    await window.scrollIntoViewIfNeeded();
-    const site = page.frameLocator("#bakery iframe");
+    const window = page.locator("#example");
+    const site = page.frameLocator("#example iframe");
     await expect(site.getByText("Fold & Ember").filter({ visible: true }).first()).toBeVisible();
-    await page.locator("#example").screenshot({ path: info.outputPath(`${name}.png`) });
+    // It leaves the scrolling alone until it is pressed.
+    await page.mouse.move(width / 2, height * 0.8);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    await page.getByRole("button", { name: "Try it" }).click();
+    await page.screenshot({ path: info.outputPath(`${name}.png`) });
 
     // It has its own menu; the page around it adds no second one.
     await expect(window.getByRole("link")).toHaveCount(0);
@@ -23,12 +27,18 @@ test("the whole bakery runs on the homepage, on a desktop and a phone", async ({
   expect(errors).toEqual([]);
 });
 
-test("the screens land in one pile, and a name given at the close starts a design", async ({ page }) => {
+test("scrolling grows the website from a phone to a desktop, and a name given at the close starts a design", async ({ page }) => {
   await page.goto("/");
-  const middle = (name: string) => page.locator(`.${name}`).evaluate((c) => (({ left, width }) => left + width / 2)(c.getBoundingClientRect()));
-  await expect.poll(async () => (await middle("desktop")) - (await middle("tablet"))).toBeGreaterThan(300);
-  await page.evaluate(() => scrollTo({ top: innerHeight * 2.1, behavior: "instant" }));
-  await expect.poll(async () => Math.abs((await middle("desktop")) - (await middle("tablet")))).toBeLessThan(20);
+  const part = (of: number) => page.locator(".opening").evaluate((o, of) => scrollTo({ top: ((o as HTMLElement).offsetHeight - innerHeight) * of, behavior: "instant" }), of);
+  const size = page.locator("#size");
+  await expect(size).toHaveText("390 wide");
+  await part(0.55);
+  await expect(size).toHaveText("834 wide");
+  await expect(page.locator(".after")).toHaveText("Tablet");
+  await part(0.95);
+  await expect(size).toHaveText("1280 wide");
+  await part(0.28);
+  await expect(size).toHaveText("390 wide");
   await expect(page.getByRole("heading", { name: /Stop drawing\s*it three times/ })).toBeVisible();
 
   // The close asks for a name, and opens an empty page with that name.
@@ -38,22 +48,28 @@ test("the screens land in one pile, and a name given at the close starts a desig
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("the timelapse shows every page being designed, and can be stopped", async ({ page }) => {
+test("scrolling moves the timelapse through every page being designed", async ({ page }) => {
   await page.goto("/");
   const number = async () => Number((await page.locator("#layers").textContent())!.replace(/\D/g, ""));
-  await page.locator(".lapse").scrollIntoViewIfNeeded();
-  await expect.poll(number).toBeGreaterThan(3);
-  await page.locator("#lapse").evaluate((v: HTMLVideoElement) => (v.currentTime = 28));
+  const clock = () => page.locator("#lapse").evaluate((v: HTMLVideoElement) => v.currentTime);
+  /** Scroll to a part of the way through it. */
+  const to = (part: number) =>
+    page.locator(".reel").evaluate((reel, part) => scrollTo({ top: reel.getBoundingClientRect().top + scrollY - 70 + (reel.clientHeight - innerHeight) * part, behavior: "instant" }), part);
+  const settled = async () => {
+    await expect.poll(async () => { const a = await clock(); await page.waitForTimeout(250); return (await clock()) - a; }, { timeout: 15000 }).toBe(0);
+    return clock();
+  };
+
+  await to(0.05);
+  await expect.poll(number).toBeGreaterThan(20);
+  // It holds still when the page does.
+  const early = await settled();
+  await to(0.65);
   await expect(page.locator("#screen")).toHaveText(/^Checkout/);
   await expect.poll(number).toBeGreaterThan(2500);
-
-  await page.locator(".film").hover();
-  await page.getByRole("button", { name: "Pause the timelapse" }).click();
-  const clock = () => page.locator("#lapse").evaluate((v: HTMLVideoElement) => v.currentTime);
-  const stopped = await clock();
-  await page.waitForTimeout(400);
-  expect(await clock()).toBe(stopped);
-  await expect(page.getByRole("button", { name: "Play the timelapse" })).toBeVisible();
+  expect(await settled()).toBeGreaterThan(early + 15);
+  await to(0.05);
+  expect(Math.abs((await settled()) - early)).toBeLessThan(0.3);
 
   // The whole of it fits in the window, controls and all.
   for (const [width, height] of [[1440, 900], [1280, 720], [820, 1180]] as const) {
@@ -65,13 +81,13 @@ test("the timelapse shows every page being designed, and can be stopped", async 
   // At the end nothing is missing: as many layers as the design file has.
   const file = await (await page.request.get("/example/fold-and-ember.viewport")).json();
   const all = Object.keys(file.nodes).length - file.pageIds.length;
-  await page.locator("#lapse").evaluate((v: HTMLVideoElement) => (v.currentTime = v.duration - 0.5));
+  await to(1);
   await expect.poll(number).toBe(all);
 });
 
 test("a sticker can be peeled off and moved", async ({ page }) => {
   await page.goto("/");
-  const sticker = page.locator(".stickers .sticker").nth(1);
+  const sticker = page.locator(".stickers .sticker").first();
   await sticker.hover();
   await page.waitForTimeout(1500);
   const before = (await sticker.boundingBox())!;
@@ -132,8 +148,13 @@ test("with motion turned off, everything is in place without scrolling for it", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator("html")).not.toHaveClass(/moves/);
-  for (const name of [/Stop drawing/, /Watch a website/, /Made by hand/, /One file/, /And it stays yours/]) await expect(page.getByRole("heading", { name })).toBeVisible();
+  for (const name of [/Stop drawing/, /Watch a website/, /Made by hand/, /And it stays yours/]) await expect(page.getByRole("heading", { name })).toBeVisible();
   expect(await page.locator("video").evaluateAll((all) => all.every((v) => (v as HTMLVideoElement).paused))).toBe(true);
+  // The timelapse has a button instead.
+  await page.locator(".film").hover();
+  await page.getByRole("button", { name: "Play the timelapse" }).click();
+  await page.getByRole("button", { name: "Pause the timelapse" }).click();
+  await expect(page.getByRole("button", { name: "Play the timelapse" })).toBeVisible();
 });
 
 test("the example can be published with its own Publish button", async ({ page }) => {
