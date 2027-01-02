@@ -90,6 +90,17 @@ function shapePath(ctx: CanvasRenderingContext2D, n: ViewportNode, inset = 0) {
   else ctx.rect(inset, inset, w, h);
 }
 
+/** Reading a long path takes time, and a drawing has many of them that stay the same from one picture to the next. */
+const paths = new Map<string, Path2D>();
+function pathOf(d: string): Path2D {
+  let path = paths.get(d);
+  if (!path) {
+    if (paths.size > 20_000) paths.clear();
+    paths.set(d, (path = new Path2D(d)));
+  }
+  return path;
+}
+
 /** The node's outline as a Path2D (for compound clips). */
 function outline(n: ViewportNode): Path2D {
   const p = new Path2D();
@@ -316,7 +327,7 @@ function drawTilted(ctx: CanvasRenderingContext2D, doc: ViewportDocument, n: Vie
 }
 
 function drawShape(ctx: CanvasRenderingContext2D, n: ViewportNode, doc: ViewportDocument) {
-  const path = n.type === "vector" && n.path ? new Path2D(n.path) : null;
+  const path = n.type === "vector" && n.path ? pathOf(n.path) : null;
   const rule = n.evenOdd ? "evenodd" : "nonzero";
   const fillPath = () => (path ? ctx.fill(path, rule) : (shapePath(ctx, n), ctx.fill()));
   const shadows = n.effects.filter((e) => e.type === "drop-shadow" && e.visible !== false);
@@ -449,13 +460,18 @@ function drawText(ctx: CanvasRenderingContext2D, n: ViewportNode, doc: ViewportD
  * blitted on later frames. Panning a zoomed-out board costs one drawImage per
  * frame instead of thousands of draw calls. Edits bump the version and redraw.
  */
-type FrameBitmap = { bucket: number; canvas: OffscreenCanvas; x: number; y: number; w: number; h: number; layers: number };
+type FrameBitmap = { bucket: number; canvas: OffscreenCanvas; x: number; y: number; w: number; h: number; layers: number; measurer: TextMeasurer };
 const frameCache = new Map<NodeId, FrameBitmap>();
 const MAX_CACHED_SIDE = 512; // device pixels
+/** A drawing of this many layers is worth a large bitmap: drawing it anew takes longer than a frame. */
+const MANY_LAYERS = 1200;
+const MAX_LARGE_SIDE = 4096;
 const MIN_CACHED_LAYERS = 24;
 const MAX_CACHE_ENTRIES = 400;
 /** Which cached top-level frame each node was last rasterised into. */
 const ownerOf = new Map<NodeId, NodeId>();
+/** How many layers each top-level frame holds, counted once after each change. */
+const layerCount = new Map<NodeId, number>();
 
 /** Record ownership while counting a frame's layers. */
 function claimLayers(doc: ViewportDocument, id: NodeId, owner: NodeId): number {
@@ -471,7 +487,9 @@ function claimLayers(doc: ViewportDocument, id: NodeId, owner: NodeId): number {
  * Drop cached bitmaps affected by a change: each id's previous owner (covers
  * moves out of a frame and deletes) and its current top-level ancestor.
  */
-export function invalidateFrames(doc: ViewportDocument, ids: Iterable<NodeId> | "all") {
+export function invalidateFrames(doc: ViewportDocument, ids: Iterable<NodeId> | "all", added?: NodeId[]) {
+  layerCount.clear();
+  if (added && paintOnTop(doc, added)) return;
   if (ids === "all") {
     frameCache.clear();
     ownerOf.clear();
@@ -487,6 +505,63 @@ export function invalidateFrames(doc: ViewportDocument, ids: Iterable<NodeId> | 
   }
 }
 
+/** Nothing to see: an empty layer waiting to be drawn in. */
+const unseen = (n: ViewportNode) => !n.visible || (n.type === "frame" && !n.children.length && !n.fills.length && !n.strokes.length && !n.effects.length && !n.scene);
+/** A layer that leaves what is inside it as it is, apart from moving it. */
+const plain = (n: ViewportNode) => n.visible && n.opacity === 1 && !n.effects.length && !isTilted(n) && (n.type === "group" || n.clipContent === false);
+
+/**
+ * New layers above everything else in a frame are painted onto its bitmap, so a drawing of thousands of strokes
+ * stays quick while it grows. False when they are not on top, or there is no bitmap to paint on.
+ */
+function paintOnTop(doc: ViewportDocument, added: NodeId[]): boolean {
+  const fresh = new Set(added);
+  const todo: { id: NodeId; top: NodeId; m: Matrix }[] = [];
+  const clear = new Map<NodeId, { top: NodeId; m: Matrix } | null>();
+  /** The way from a parent up to its screen, when nothing already drawn lies above its newest layers. */
+  const way = (parentId: NodeId): { top: NodeId; m: Matrix } | null => {
+    let m: Matrix = [1, 0, 0, 1, 0, 0];
+    for (let n = doc.nodes[parentId]; n?.parentId; ) {
+      m = multiply(localMatrix(n), m);
+      const parent: ViewportNode = doc.nodes[n.parentId]!;
+      if (parent.type === "page") return n.opacity === 1 && !n.cornerRadius && n.visible && frameCache.has(n.id) ? { top: n.id, m } : null;
+      if (!plain(n) || parent.children.slice(parent.children.indexOf(n.id) + 1).some((id) => !fresh.has(id) && !unseen(doc.nodes[id]!))) return null;
+      n = parent;
+    }
+    return null;
+  };
+  for (const id of added) {
+    const n = doc.nodes[id];
+    if (!n?.parentId || n.children.length) return false;
+    if (!clear.has(n.parentId)) {
+      const siblings = doc.nodes[n.parentId]!.children;
+      const first = siblings.findIndex((s) => fresh.has(s));
+      clear.set(n.parentId, siblings.slice(first).every((s) => fresh.has(s)) ? way(n.parentId) : null);
+    }
+    const found = clear.get(n.parentId);
+    if (!found) return false;
+    todo.push({ id, ...found });
+  }
+  // Only one layer at a time can be the top one.
+  if (clear.size !== 1) return false;
+  const top = doc.nodes[todo[0]!.top]!;
+  const hit = frameCache.get(top.id)!;
+  const c = hit.canvas.getContext("2d")! as unknown as CanvasRenderingContext2D;
+  const base = new DOMMatrix([hit.bucket, 0, 0, hit.bucket, -hit.x * hit.bucket, -hit.y * hit.bucket]);
+  c.save();
+  c.setTransform(base);
+  c.beginPath();
+  c.rect(top.x, top.y, top.width, top.height);
+  c.clip();
+  for (const { id, m } of todo) {
+    drawNode(c, doc, id, m, base, { measurer: hit.measurer }, { drawn: 0, culled: 0 });
+    ownerOf.set(id, top.id);
+  }
+  c.restore();
+  hit.layers += todo.length;
+  return true;
+}
+
 function cachedFrame(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: NodeId, base: DOMMatrix, opts: RenderOptions, stats: RenderStats): boolean {
   if (!opts.cache || typeof OffscreenCanvas === "undefined") return false;
   const n = doc.nodes[id]!;
@@ -495,13 +570,19 @@ function cachedFrame(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: N
   if (base.b !== 0 || base.c !== 0) return false;
   const pad = n.effects.reduce((s, e) => s + ("blur" in e ? e.blur + Math.abs(e.x) + Math.abs(e.y) + e.spread : e.radius), 0) + 2;
   const page = { x: n.x - pad, y: n.y - pad, width: n.width + pad * 2, height: n.height + pad * 2 };
-  if (Math.max(page.width, page.height) * scale > MAX_CACHED_SIDE) return false;
+  const side = Math.max(page.width, page.height) * scale;
+  if (side > MAX_LARGE_SIDE) return false;
+  const bucket = Math.pow(2, Math.ceil(Math.log2(Math.max(scale, 1 / 64))));
+  if (side > MAX_CACHED_SIDE) {
+    if (Math.max(page.width, page.height) * bucket > MAX_LARGE_SIDE) return false;
+    if (!layerCount.has(id)) layerCount.set(id, claimLayers(doc, id, id));
+    if (layerCount.get(id)! < MANY_LAYERS) return false;
+  }
   if (opts.viewport && !rectsIntersect(page, opts.viewport)) {
     stats.culled++;
     return true;
   }
   if (opts.hiddenId && isInside(doc, opts.hiddenId, id)) return false;
-  const bucket = Math.pow(2, Math.ceil(Math.log2(Math.max(scale, 1 / 64))));
   let hit = frameCache.get(id);
   if (!hit || hit.bucket !== bucket || hit.x !== page.x || hit.y !== page.y) {
     const layers = claimLayers(doc, id, id);
@@ -514,7 +595,7 @@ function cachedFrame(ctx: CanvasRenderingContext2D, doc: ViewportDocument, id: N
     c.clearRect(0, 0, canvas.width, canvas.height);
     const cbase = new DOMMatrix([bucket, 0, 0, bucket, -page.x * bucket, -page.y * bucket]);
     drawNode(c as unknown as CanvasRenderingContext2D, doc, id, [1, 0, 0, 1, 0, 0], cbase, { measurer: opts.measurer }, { drawn: 0, culled: 0 });
-    hit = { bucket, canvas, x: page.x, y: page.y, w, h, layers };
+    hit = { bucket, canvas, x: page.x, y: page.y, w, h, layers, measurer: opts.measurer };
     frameCache.delete(id);
     frameCache.set(id, hit);
     if (frameCache.size > MAX_CACHE_ENTRIES) frameCache.delete(frameCache.keys().next().value!);

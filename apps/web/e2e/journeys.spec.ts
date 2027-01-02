@@ -34,6 +34,7 @@ async function download(page: Page, action: () => Promise<unknown>, path: string
 
 const STARTS = [
   { key: "website", choice: /A website/, words: "Ready when you are." },
+  { key: "drawing", choice: /A drawing/, words: "" },
   { key: "social", choice: /A social post/, words: "Big news." },
   { key: "presentation", choice: /A presentation/, words: "The problem" },
   { key: "document", choice: /A client document/, words: "What we will do" },
@@ -48,7 +49,7 @@ async function checkPage(page: Page, s: (typeof STARTS)[number]) {
   if (sheets) expect((await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(sheets);
   if (s.words) await expect(page.getByText(s.words).first()).toBeAttached();
   if (s.key === "story") await expect(page.locator(".scene")).not.toHaveCount(0);
-  if (s.key === "document" || s.key === "social") await expect(page.locator("section.sheet")).toHaveCount(1);
+  if (s.key === "document" || s.key === "social" || s.key === "drawing") await expect(page.locator("section.sheet")).toHaveCount(1);
   if (s.key === "presentation") {
     await expect(page.locator("section.sheet:visible")).toHaveCount(1);
     await expect(page.getByRole("status")).toHaveText("1 of 3");
@@ -90,7 +91,7 @@ for (const s of STARTS) {
     await preview.close();
 
     // A post is published as a picture; everything else as the page just previewed.
-    const post = s.key === "social";
+    const post = s.key === "social" || s.key === "drawing";
     const published = await download(page, () => menu(page, "Download files"), info.outputPath(post ? "post.png" : "site.html"));
     if (post) expect(readFileSync(published).subarray(1, 4).toString()).toBe("PNG");
     const png = await download(page, () => menu(page, "Export as PNG"), info.outputPath("art.png"));
@@ -255,7 +256,7 @@ test("every tool, by mouse and keyboard", async ({ page }, info) => {
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator('iframe[title="Prototype preview"]')).toBeVisible();
   await page.getByRole("button", { name: "Close (Esc)" }).click();
-  await page.getByRole("tab", { name: "Design" }).click();
+  await page.getByRole("tab", { name: /^(Website|Design)$/ }).click();
 
   // Pages.
   await page.getByRole("button", { name: "Add page" }).click();
@@ -301,7 +302,7 @@ test("work is not lost or changed by accident", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Control+d");
   expect(await headline()).toEqual(before);
-  await page.getByRole("tab", { name: "Design" }).click();
+  await page.getByRole("tab", { name: /^(Website|Design)$/ }).click();
 
   // Ctrl+S saves the design, also while typing in a box.
   await page.evaluate(() => delete (window as any).showSaveFilePicker);

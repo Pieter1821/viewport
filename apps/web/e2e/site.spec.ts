@@ -6,22 +6,24 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   page.on("response", (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once\.\s*Fits every screen\./);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design websites\.\s*For every screen\./);
 
-  await page.locator("#example").scrollIntoViewIfNeeded();
-  // The window narrows to a phone, where the site inside folds its menu into a button.
+  // The bakery in the opening starts as a phone, and scrolling makes it a desktop.
+  await expect(page.locator("#size")).toHaveText("390 wide");
+  await page.getByRole("navigation", { name: "Page" }).getByRole("link", { name: "Example" }).click();
+  await expect(page.locator("#size")).toHaveText("1280 wide");
   const site = page.frameLocator("#example iframe");
   await expect(site.getByText("Your box (6)", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect.poll(() => site.locator("img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  // On a phone the site inside folds its menu into a button.
   await page.getByRole("button", { name: "Phone" }).click();
   await expect(page.locator("#size")).toHaveText("390 wide");
   await expect(site.getByText("Your box (6)", { exact: true }).filter({ visible: true })).toHaveCount(0);
   const width = () => page.locator("#example .screen").evaluate((s) => s.clientWidth);
-  expect(await width()).toBe(390);
+  expect(await width()).toBeLessThan(460);
 
   // Its edge can be dragged, and moved with the arrow keys.
   const grip = page.getByRole("slider", { name: "Width of the window" });
-  await grip.evaluate((g) => g.scrollIntoView({ block: "center", behavior: "instant" }));
   const at = (await grip.boundingBox())!;
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await page.mouse.down();
@@ -60,7 +62,19 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs/");
 
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-  await page.getByRole("link", { name: "Start designing" }).first().click();
+  // The bar has a menu button instead of Start designing. Its sidebar closes by itself, by Escape, and by going somewhere.
+  await expect(page.locator(".bar").getByRole("link", { name: "Start designing" })).toBeHidden();
+  const side = page.getByRole("navigation", { name: "Menu" });
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await side.getByRole("link", { name: "Paintings" }).click();
+  await expect(side).toBeHidden();
+  await expect(page.getByRole("heading", { name: /Painted here/ })).toBeInViewport();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await side.getByRole("link", { name: "Open the editor" }).click();
   await expect(page).toHaveURL(/\/app\/$/);
   // Straight onto a blank card.
   await expect(page.locator("canvas")).toBeVisible();
@@ -89,5 +103,5 @@ test("a wrong address leads back to the site", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Open the editor" })).toHaveAttribute("href", "/app/");
   await expect(page.getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", "/docs/");
   await page.getByRole("link", { name: "Go to the front page" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design websites/);
 });

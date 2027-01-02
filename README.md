@@ -10,7 +10,7 @@ A free, open-source design tool that runs in your browser and keeps your work on
 
 ## What you can do
 
-- **Design a page from ready-made parts.** Navbars, sections, forms and footers in four styles, or draw your own with the pen.
+- **Design a page from ready-made parts.** Navbars, sections, forms and footers in four styles, or draw your own with the pen and seven brushes.
 - **Fit every screen.** Pages adapt to phones and tablets, and you can design those versions yourself.
 - **Bring it to life.** Animations, hover and click states, 3D tilt, `.glb` models and moving backgrounds.
 - **Use real fonts.** Nine come with it, or add your own file. Published pages carry them.
@@ -19,6 +19,7 @@ A free, open-source design tool that runs in your browser and keeps your work on
 - **Publish with one link**, or download plain HTML to host anywhere.
 - **Make more than websites:** social posts, slides, printable documents and 3D scroll stories.
 - **Hand off to developers** with measurements, CSS and design tokens.
+- **Let your AI assistant draw in the editor while you watch**: paste its settings once, then ask.
 - **Design with an AI tool** such as Claude Code, Codex, VS Code or Grok Build, through the MCP server.
 
 The icon search offers only collections that need no credit; see [LICENSING.md](LICENSING.md). The [limits](https://viewport-design.vercel.app/docs/limits/) are listed in the docs.

@@ -16,3 +16,4 @@ playwright-report/
 .env*
 server-dist
 apps/web/public/licences.txt
+apps/web/public/install/

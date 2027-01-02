@@ -284,7 +284,7 @@ export interface TokenGroup {
 }
 
 /** What a document is for, which decides how it is published. Without one it is a website. */
-export const PURPOSES = ["post", "slides", "document", "story"] as const;
+export const PURPOSES = ["drawing", "post", "slides", "document", "story"] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 export interface ViewportDocument {

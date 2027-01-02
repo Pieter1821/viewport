@@ -2,7 +2,7 @@
 
 Every tool the server offers. An agent picks them by itself, so you rarely need their names. They help when you want to be exact: "use `get_screenshot` with dark on".
 
-Settings marked * are required. `documentId` is the id or file name of a design, and can be left out when there is only one.
+Settings marked * are required. `documentId` is the id or file name of a design, or `live` for the one open in the editor. It can be left out when there is only one.
 
 ## Look at a design
 
@@ -31,9 +31,30 @@ Always available.
 | `export_svg` | SVG for a layer, for icons and drawings | `documentId`, `nodeId`\* |
 | `generate_design_md` | A `DESIGN.md` that describes the design system | `documentId` |
 
+## Draw
+
+Available in the [editor](mcp.md#quick-start), and with [`--write`](mcp-options.md#read-only-or-read-and-write).
+
+| Tool | What it does | Settings |
+| --- | --- | --- |
+| `open_editor` | Opens Viewport in the browser and waits for you to press **Allow** | `open` (true), `wait` (45 seconds, up to 50) |
+| `list_brushes` | The brushes with their usual sizes, and what cannot be drawn | None |
+| `draw_strokes` | Draws up to 500 strokes in one step, each a layer | `documentId`, `parentId`\*, `layer` (made when it is not there), `mirror` (1, 2, 4, 6, 8 or 12), `strokes`\* |
+| `draw_shapes` | Adds exact shapes from SVG path data | `documentId`, `parentId`\*, `layer`, `shapes`\* |
+| `erase_strokes` | Rubs out drawn shapes along lines | `documentId`, `parentId`\*, `strokes`\* |
+| `list_recipes` | Whole pictures ready to be drawn, and how to write your own | None |
+| `draw_recipe` | Draws one of them, always the same way, in named layers | `documentId`, `recipe`\* |
+| `control_drawing` | Shows how far a recipe is in the editor, or changes it | `action` (`status`, `pause`, `resume`, `finish`, `stop` or `remove`) |
+| `list_changes` | What was changed since the server started | `documentId` |
+| `undo_change` | Takes back the latest changes | `documentId`, `steps` (1, up to 50) |
+| `save_checkpoint` | Remembers this moment | `documentId`, `name`\* |
+| `restore_checkpoint` | Goes back to it | `documentId`, `name`\* |
+
+Each entry in `strokes` has `points`\* (`[x, y]` or `[x, y, pressure]`), and for drawing also `color`\*, `brush`, `size`, `opacity`, `name` and `straight`.
+
 ## Make and change a design
 
-Only with [`--write`](mcp-options.md#read-only-or-read-and-write).
+Available in the [editor](mcp.md#quick-start), and with [`--write`](mcp-options.md#read-only-or-read-and-write). `create_document`, `add_picture` and `publish_site` need the folder given with `--dir`.
 
 | Tool | What it does | Settings |
 | --- | --- | --- |

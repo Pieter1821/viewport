@@ -21,10 +21,13 @@ import {
   summarizeDocument,
   type ViewportDocument,
 } from "@viewport/engine";
+import { Changes } from "./changes";
+import { brushList, listRecipes } from "./draw";
 import { DocumentSource } from "./files";
 import { renderNodePng } from "./render";
 import { registerWriteTools } from "./write";
 import { VERSION } from "./version";
+import type { LiveInfo } from "./live";
 
 /**
  * Viewport MCP server.
@@ -67,13 +70,27 @@ Start with get_document_summary, then get_document_tree on a page or frame (keep
 Use get_screenshot to see a frame. Use generate_design_md for a design-system summary.
 Every tool is read-only. Values come straight from the document: sizes are CSS pixels, colours are hex, token references appear as CSS variables.`;
 
+const LIVE_INSTRUCTIONS = `Viewport is a design and drawing tool that runs in the person's browser. You work on the design that is open there, and they watch it change.
+Start with open_editor: it opens Viewport and waits until the person presses Allow. Then draw with draw_strokes, draw_shapes and draw_recipe, or design screens with add_layers, and look at your work with get_screenshot.
+When asked for a famous picture, look in list_recipes first. Nothing here makes a picture from a sentence: what is drawn is the strokes you give.
+Only add; deleting what the person made asks them first. Undo only your own changes.`;
+
 const WRITE_INSTRUCTIONS = `Viewport creates, edits, previews and publishes website designs (.viewport files) in one folder.
 Build with create_document, add_layer, add_component and update_layer. Look at your work with get_screenshot using device "desktop", "tablet" and "phone",
-run check_quality until nothing is left to fix, then publish_site, which writes semantic HTML. Its forms send nothing anywhere: tell the person.`;
+run check_quality until nothing is left to fix, then publish_site, which writes semantic HTML. Its forms send nothing anywhere: tell the person.
+To draw pictures, use draw_strokes, draw_shapes and draw_recipe. To work on the design open in the person's browser, use open_editor and then the documentId "live".`;
 
-export function buildServer(source: DocumentSource, writeDir?: string): McpServer {
-  const server = new McpServer({ name: "viewport", version: VERSION }, { instructions: writeDir ? WRITE_INSTRUCTIONS : INSTRUCTIONS });
-  if (writeDir) registerWriteTools(server, source, writeDir, json, fail);
+export function buildServer(source: DocumentSource, writeDir?: string, changes = new Changes(source)): McpServer {
+  const { live } = source;
+  const server = new McpServer({ name: "viewport", version: VERSION }, { instructions: writeDir ? WRITE_INSTRUCTIONS : live ? LIVE_INSTRUCTIONS : INSTRUCTIONS });
+  // What the person sees about this server in the editor is what was really registered.
+  const offered: LiveInfo["tools"] = [];
+  const register = server.registerTool.bind(server) as typeof server.registerTool;
+  server.registerTool = ((name: string, config: { title: string; annotations?: { readOnlyHint?: boolean } }, run: never) => {
+    offered.push({ name, title: config.title, changes: !config.annotations?.readOnlyHint });
+    return register(name, config as never, run);
+  }) as never;
+  if (writeDir || live) registerWriteTools(server, source, writeDir, changes, json, fail);
 
   const tool = <S extends z.ZodObject>(
     name: string,
@@ -84,6 +101,7 @@ export function buildServer(source: DocumentSource, writeDir?: string): McpServe
   ) =>
     server.registerTool(name, { title, description, inputSchema, annotations: READ_ONLY }, (async (args: z.infer<S>) => {
       try {
+        await source.refresh();
         const out = await run(args);
         return out && typeof out === "object" && "content" in (out as object) ? out : json(out);
       } catch (e) {
@@ -93,9 +111,29 @@ export function buildServer(source: DocumentSource, writeDir?: string): McpServe
 
   tool("get_viewport_status", "Viewport status", "Server version, mode and number of available documents.", z.object({}), () => ({
     version: VERSION,
-    mode: writeDir ? "read-write" : "read-only",
+    mode: writeDir || live ? "read-write" : "read-only",
+    ...(live && { editor: live.connected ? { connected: true, design: live.current?.name, permission: live.permission } : { connected: false, next: "Use open_editor." } }),
     documents: source.list().length,
   }));
+
+  if (live)
+    tool(
+      "open_editor",
+      "Open the editor",
+      "Connect to Viewport in the person's browser. It opens the editor there and waits for them to press Allow; after that every tool works on the design they see, and they watch it change. Does nothing when already connected.",
+      z.object({ open: z.boolean().default(true).describe("False gives only the address, for the person to open."), wait: z.number().int().min(0).max(50).default(45).describe("Seconds to wait for the person.") }),
+      async ({ open, wait }) => {
+        const ready = async () => {
+          await source.refresh();
+          return { connected: true, documentId: "live", design: live.current!.name, permission: live.permission, screens: live.current!.pageIds.flatMap((p) => live.current!.nodes[p]!.children).slice(0, 30).map((id) => ({ nodeId: id, name: live.current!.nodes[id]!.name })), pageId: live.current!.pageIds[0] };
+        };
+        if (live.connected) return ready();
+        live.info = { ...live.info, client: server.server.getClientVersion()?.name ?? null };
+        const opened = open && !process.env.VIEWPORT_NO_BROWSER && (await live.show());
+        if (await live.arrived(wait * 1000)) return ready();
+        return { connected: false, address: await live.address(), next: `${opened ? "The editor was opened in the browser" : "Ask the person to open this address in their browser"}. They press Allow there; then call open_editor again. The address is private: show it to nobody else.` };
+      },
+    );
 
   tool("list_documents", "List documents", "Documents this server can read, with id, name, node count and last update.", z.object({}), () => source.list());
 
@@ -266,22 +304,62 @@ export function buildServer(source: DocumentSource, writeDir?: string): McpServe
     "document-summary",
     new ResourceTemplate("viewport://doc/{documentId}/summary", { list: undefined }),
     { title: "Document summary", mimeType: "application/json" },
-    async (uri, { documentId }) => ({ contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(summarizeDocument(source.get(String(documentId))), null, 1) }] }),
+    async (uri, { documentId }) => {
+      await source.refresh();
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(summarizeDocument(source.get(String(documentId))), null, 1) }] };
+    },
   );
   server.registerResource(
     "document-tokens-css",
     new ResourceTemplate("viewport://doc/{documentId}/tokens.css", { list: undefined }),
     { title: "Design tokens as CSS variables", mimeType: "text/css" },
-    async (uri, { documentId }) => ({ contents: [{ uri: uri.href, mimeType: "text/css", text: exportCssVariables(source.get(String(documentId)).tokens) }] }),
+    async (uri, { documentId }) => {
+      await source.refresh();
+      return { contents: [{ uri: uri.href, mimeType: "text/css", text: exportCssVariables(source.get(String(documentId)).tokens) }] };
+    },
   );
   server.registerResource(
     "document-design-md",
     new ResourceTemplate("viewport://doc/{documentId}/design.md", { list: undefined }),
     { title: "DESIGN.md", mimeType: "text/markdown" },
-    async (uri, { documentId }) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: generateDesignMd(source.get(String(documentId))).markdown }] }),
+    async (uri, { documentId }) => {
+      await source.refresh();
+      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: generateDesignMd(source.get(String(documentId))).markdown }] };
+    },
   );
 
+  const fixed = (name: string, uri: string, title: string, read: () => unknown) =>
+    server.registerResource(name, uri, { title, mimeType: "application/json" }, async (at) => ({ contents: [{ uri: at.href, mimeType: "application/json", text: JSON.stringify(read(), null, 1) }] }));
+  if (writeDir || live) {
+    fixed("brushes", "viewport://brushes", "Brushes", brushList);
+    fixed("recipes", "viewport://recipes", "Drawing recipes", () => listRecipes(writeDir));
+  }
+  fixed("export-formats", "viewport://formats", "What a design can be turned into", () => ({ tools: { get_screenshot: "PNG", export_svg: "SVG", ...(writeDir && { publish_site: "HTML" }) }, editor: ["PNG", "SVG", "HTML", "a link for a client", ".viewport file"] }));
+  if (live) live.info = { ...live.info, version: VERSION, tools: offered, resources: ["brushes", "recipes", "export-formats", "document-summary", "document-tokens-css", "document-design-md"] };
+
   // Prompts: reusable workflows.
+  if (writeDir || live)
+    server.registerPrompt(
+      "draw-picture",
+      { title: "Draw a picture", description: "Draw something by hand, in organised layers.", argsSchema: z.object({ subject: z.string().describe("What to draw, such as the Mona Lisa, or a lion at sunset.") }) },
+      ({ subject }) => ({
+        messages: [
+          {
+            role: "user" as const,
+            content: {
+              type: "text" as const,
+              text: `Draw this in Viewport: ${subject}
+1. ${live ? "Call open_editor and wait until I have allowed it." : "Make or pick a design to draw in."}
+2. Call list_recipes. If one of them is this picture, call draw_recipe and follow it with control_drawing until it is finished. Then you are done.
+3. Otherwise add a screen for it and plan the layers: background, large shapes, the main figure, shadows, highlights, fine details.
+4. Call save_checkpoint, then draw each layer with draw_strokes (its "layer" setting names the layer), from large brushes to small ones, with at least a few dozen strokes in each.
+5. After every layer call get_screenshot, compare it with what you meant, and correct it.
+6. Tell me honestly what came out well and what did not.`,
+            },
+          },
+        ],
+      }),
+    );
   server.registerPrompt(
     "implement-frame",
     {
@@ -327,7 +405,8 @@ export function buildServer(source: DocumentSource, writeDir?: string): McpServe
 
 export function runMcp(source: DocumentSource, writeDir?: string) {
   // serveStdio speaks both the 2025 and 2026 protocol eras.
-  serveStdio(() => buildServer(source, writeDir), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
+  const changes = new Changes(source);
+  serveStdio(() => buildServer(source, writeDir, changes), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
 }
 
 /** The largest request read. A whole screen of layers is far smaller. */
@@ -340,7 +419,8 @@ const MAX_BODY = 4 * 1024 * 1024;
  */
 export async function runMcpHttp(source: DocumentSource, writeDir: string | undefined, port: number): Promise<{ url: string; server: Server }> {
   const path = `/mcp/${randomBytes(24).toString("hex")}`;
-  const handler = createMcpHandler(() => buildServer(source, writeDir), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
+  const changes = new Changes(source);
+  const handler = createMcpHandler(() => buildServer(source, writeDir, changes), { onerror: (e) => process.stderr.write(`viewport mcp: ${e.message}\n`) });
   const server = createServer(async (req, res) => {
     try {
       if (req.url?.split("?")[0] !== path) return void res.writeHead(404).end();

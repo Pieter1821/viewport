@@ -61,6 +61,6 @@ export function publishDocument(doc: ViewportDocument, opts: PublishOptions = {}
   if (doc.purpose === "story") return buildShowcase(doc, opts);
   if (doc.purpose === "slides") return buildPages(doc, "slides", opts);
   // A post is one picture, shown like a sheet on a table.
-  if (doc.purpose === "document" || doc.purpose === "post") return buildPages(doc, "document", opts);
+  if (doc.purpose === "document" || doc.purpose === "post" || doc.purpose === "drawing") return buildPages(doc, "document", opts);
   return buildSite(doc, opts);
 }

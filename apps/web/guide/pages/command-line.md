@@ -44,7 +44,7 @@ See [Collect feedback](review.md).
 | Command | What it does |
 | --- | --- |
 | `viewport agent init [folder]` | Prepare a folder for Claude Code, Codex, VS Code and Grok Build |
-| `viewport mcp [--doc <file>]... [--dir <folder>] [--write] [--http] [--port <n>]` | Start the [MCP server](mcp.md) |
+| `viewport mcp [--doc <file>]... [--dir <folder>] [--write] [--http] [--port <n>] [--editor <address>]` | Start the [MCP server](mcp.md) |
 
 ## Options for every command
 

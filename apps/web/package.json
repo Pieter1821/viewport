@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node ../../scripts/write-notices.mjs && vite build && vite build -c ../../server/vite.config.mjs",
+    "build": "node ../../scripts/write-notices.mjs && node ../../scripts/pack-mcp.mjs && vite build && vite build -c ../../server/vite.config.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "e2e": "playwright test --grep-invert @speed && playwright test --grep @speed --workers=1",
@@ -25,14 +25,16 @@
     "@viewport/engine": "workspace:*",
     "lucide-react": "^1.96.0",
     "lucide-static": "^1.96.0",
-    "path-bool": "^1.0.5",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "1.66.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "6.4.0",
     "marked": "18.4.5",
     "vite": "8.4.6"

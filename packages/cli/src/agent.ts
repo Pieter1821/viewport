@@ -20,6 +20,9 @@ The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this 
 6. check_quality until nothing is left to fix.
 7. publish_site with the file "index", which web hosts serve first, and tell the person the file names.
 
+To draw a picture, use draw_strokes in named layers from large brushes to small, or draw_recipe when list_recipes has it.
+To work in front of the person, call open_editor and use the documentId "live".
+
 ## Rules
 - Do not ship a page that looks like the template it started from.
 - Each screen is its own page of the site; the first is the front page and the others take their file
@@ -31,7 +34,7 @@ The \`viewport\` MCP server creates and edits the \`.viewport\` designs in this 
   and layers named Navbar, Footer or "... section" become header, footer and section: name them so.
 - A picture's layer name is its description for screen readers: name it for what it shows.
 - Fields accept typing but nothing is sent anywhere. Say so if the site has a form.
-- If the design is open in the Viewport app, it must be opened again to show your changes.
+- A design file that is open in the Viewport app must be opened again to show your changes. With open_editor they show at once.
 `;
 
 export function initAgentProject(dir: string, cli: string): { written: string[]; kept: string[] } {

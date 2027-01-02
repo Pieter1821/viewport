@@ -1,10 +1,10 @@
 /**
  * The night sky of the landing page: small squares and crosses, the two shapes inside the logo.
- * They gather into the logo, then three screens, then one, and scatter behind the rest of the page.
+ * They gather into the logo, scatter behind the rest of the page.
  * They make way for the pointer. Only runs while the page is dark.
  */
 type Point = [x: number, y: number];
-export type Scene = "mark" | "screens" | "one" | "pen" | "sky";
+export type Scene = "mark" | "sky";
 
 const COLOURS = ["#ffffff", "#ffd731", "#fb4903", "#e9ccff", "#8f7dff", "#55db9c"];
 /** How much of the sky each colour takes. Mostly white and warm, so that it stays restful. */
@@ -28,17 +28,6 @@ function sample(count: number, draw: (g: CanvasRenderingContext2D) => void): Poi
   const place = new Map(spots.map((s) => [s, s[0] - s[1] * 0.45 + Math.random() * 0.75]));
   return spots.sort((a, b) => place.get(a)! - place.get(b)!);
 }
-function screen(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  g.lineWidth = 7;
-  g.beginPath();
-  g.roundRect(x, y, w, h, 14);
-  g.stroke();
-  // A page inside: a picture, a heading and two lines of text.
-  g.globalAlpha = 0.99;
-  g.fillRect(x + w * 0.14, y + h * 0.12, w * 0.72, h * 0.34);
-  for (const [at, wide] of [[0.56, 0.6], [0.67, 0.72], [0.76, 0.5]] as const) g.fillRect(x + w * 0.14, y + h * at, w * wide, 6);
-}
-
 export async function stars(canvas: HTMLCanvasElement, still: boolean) {
   const g = canvas.getContext("2d")!;
   const count = innerWidth < 720 ? 1500 : 3400;
@@ -47,26 +36,6 @@ export async function stars(canvas: HTMLCanvasElement, still: boolean) {
   await logo.decode();
   const shapes: Record<Exclude<Scene, "sky">, Point[]> = {
     mark: sample(count, (c) => c.drawImage(logo, 4, 18, 392, 366)),
-    screens: sample(count, (c) => {
-      screen(c, 6, 150, 62, 124);
-      screen(c, 92, 112, 116, 164);
-      screen(c, 232, 124, 162, 118);
-    }),
-    one: sample(count, (c) => screen(c, 110, 30, 180, 340)),
-    pen: sample(count, (c) => {
-      c.translate(200, 200);
-      c.rotate(0.6);
-      c.scale(3.1, 3.1);
-      c.translate(-60, -60);
-      c.fill(new Path2D("M60 2l34 56-16 42H42L26 58z"));
-      c.fillRect(38, 104, 44, 15);
-      c.globalCompositeOperation = "destination-out";
-      c.lineWidth = 3.5;
-      c.stroke(new Path2D("M60 2v50"));
-      c.beginPath();
-      c.arc(60, 62, 8, 0, 7);
-      c.fill();
-    }),
   };
   const all = Array.from({ length: count }, (_, i) => {
     const r = Math.random();
@@ -87,7 +56,7 @@ export async function stars(canvas: HTMLCanvasElement, still: boolean) {
   function draw(time: number, jump = false) {
     const narrow = w < 720;
     const size = narrow ? w * 0.42 : Math.min(w * 0.235, h * 0.4);
-    const [cx, cy] = narrow ? [w / 2, h * (scene === "one" ? 0.3 : 0.56)] : [w * 0.735, h * 0.52];
+    const [cx, cy] = narrow ? [w / 2, h * 0.56] : [w * 0.735, h * 0.52];
     lean += (pointer.tilt - lean) * 0.05;
     const swing = Math.sin(time / 2600) * 0.16 + lean * 0.5;
     const [cos, sin] = [Math.cos(swing), Math.sin(swing)];

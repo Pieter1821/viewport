@@ -46,6 +46,11 @@ import {
   type ViewportDocument,
   type ViewportNode,
   sampleOps,
+  BRUSHES,
+  mirrorOutline,
+  strokeOutline,
+  type BrushKind,
+  type BrushStroke,
   outlineOf,
   parsePath,
   pathPatch,
@@ -59,6 +64,7 @@ import {
 } from "@viewport/engine";
 import { brandLogo, componentOf, logoHeight, logoOps, pictureOps, readModel, readPicture, variantOps } from "./parts";
 import { fetchIcon } from "../icons/iconify";
+import { keepBrush, loadBrush, type BrushSettings } from "./brush";
 
 /** Where a layer stands in the stack of its page, counted from the bottom. */
 function order(doc: Readonly<ViewportDocument>, id: NodeId): number {
@@ -74,7 +80,7 @@ function iconAsset(art: IconArt, color: string, credit: AssetCredit): Asset {
   return { id: newAssetId("a_"), name: `${credit.name}.svg`, mime: "image/svg+xml", width: Number(width), height: Number(height), data: btoa(String.fromCharCode(...new TextEncoder().encode(svg))), credit, icon: { body: art.body, width: art.width, height: art.height, color } };
 }
 
-export type Tool = "move" | "hand" | "pen" | "frame" | "rectangle" | "ellipse" | "text";
+export type Tool = "move" | "hand" | "pen" | "brush" | "frame" | "rectangle" | "ellipse" | "text";
 export type Mode = "design" | "dev" | "prototype";
 
 export interface Camera {
@@ -90,6 +96,8 @@ export interface EditorState {
   hover: NodeId | null;
   tool: Tool;
   mode: Mode;
+  /** The Draw workspace: brushes and canvases, without the parts for websites. */
+  drawing: boolean;
   /** Animations being previewed on the canvas. */
   playing: { ids: NodeId[]; start: number } | null;
   camera: Camera;
@@ -101,6 +109,8 @@ export interface EditorState {
   marquee: Rect | null;
   /** The line being drawn with the pen, in page points. */
   pen: PathPoint[] | null;
+  /** What the brush draws with. */
+  brush: BrushSettings;
   /** The drawn shape whose points are being moved, and the point picked out. */
   editingPath: { id: NodeId; point: { sub: number; index: number } | null } | null;
 }
@@ -134,6 +144,14 @@ export const PRESETS = [
   { id: "phoneCard", label: "Phone card", width: 358, height: 0 },
   { id: "tabletCard", label: "Tablet card", width: 394, height: 0 },
 ] as const;
+/** Empty canvases for the Draw workspace. */
+export const CANVASES = [
+  { id: "landscape", label: "Landscape", width: 1600, height: 1200 },
+  { id: "portrait", label: "Portrait", width: 1200, height: 1600 },
+  { id: "square", label: "Square", width: 1200, height: 1200 },
+  { id: "wide", label: "Wide", width: 1920, height: 1080 },
+] as const;
+export type CanvasId = (typeof CANVASES)[number]["id"];
 export type PresetId = (typeof PRESETS)[number]["id"];
 
 export class Editor {
@@ -153,6 +171,7 @@ export class Editor {
       hover: null,
       tool: "move",
       mode: "design",
+      drawing: store.doc.purpose === "drawing",
       playing: null,
       camera: { x: -80, y: -80, zoom: 1 },
       editingTextId: null,
@@ -160,6 +179,7 @@ export class Editor {
       editingState: null,
       marquee: null,
       pen: null,
+      brush: loadBrush(),
       editingPath: null,
     };
     store.subscribe((e) => {
@@ -258,6 +278,8 @@ export class Editor {
     }
     // Leaving the pen keeps what was drawn; picking something else ends the editing of points.
     if (this._state.pen && ((patch.tool && patch.tool !== "pen") || (patch.mode && patch.mode !== "design") || patch.pageId)) this.finishPen();
+    if (this._state.tool === "brush" && ((patch.tool && patch.tool !== "brush") || (patch.mode && patch.mode !== "design") || patch.pageId)) this.finishDrawing();
+    if (patch.tool === "brush" && this._state.tool !== "brush") patch = { selection: [], hover: null, ...patch };
     const path = this._state.editingPath;
     if (path && patch.editingPath === undefined && ((patch.selection && !(patch.selection.length === 1 && patch.selection[0] === path.id)) || (patch.tool && patch.tool !== "move") || (patch.mode && patch.mode !== "design"))) patch = { ...patch, editingPath: null };
     const prevEditing = this._state.editingTextId;
@@ -405,6 +427,114 @@ export class Editor {
     this.set({ tool: "move", selection: [node.id] });
   }
 
+  // ---------- drawing by hand
+
+  /** The strokes made since the brush was picked up. */
+  private strokes: NodeId[] = [];
+  /** What the mirrored strokes on the bare canvas go around: where the first one began. */
+  private middle: { x: number; y: number } | null = null;
+
+  /** Take up the last brush used, or the eraser. */
+  pickBrush(erase: boolean, view?: { w: number; h: number }) {
+    if (this._state.mode !== "design") return;
+    const { kind } = this._state.brush;
+    if (kind !== "eraser") this.drewWith = kind;
+    this.setBrush({ kind: erase ? "eraser" : this.drewWith });
+    const fresh = this._state.tool !== "brush";
+    this.set({ tool: "brush", drawing: true });
+    // The brushes lie over the bottom of the view. A screen that is seen whole moves up, so that all of it can be drawn on.
+    if (!fresh || !view) return;
+    const room = view.h - (view.w < 700 ? 240 : 190);
+    const under = this.doc.nodes[this._state.pageId]!.children.find((id) => {
+      const r = worldBounds(this.doc, id);
+      const [a, b] = [this.pageToScreen(r.x, r.y), this.pageToScreen(r.x + r.width, r.y + r.height)];
+      return this.doc.nodes[id]!.type === "frame" && a.x >= 0 && a.y >= 0 && b.x <= view.w && b.y <= view.h && b.y > room;
+    });
+    if (under) this.zoomToFit(view.w, room, [under]);
+  }
+  private drewWith: BrushKind = "ink";
+
+  resizeBrush(by: number) {
+    const { kind, sizes } = this._state.brush;
+    const size = Math.round(by > 1 ? Math.max(sizes[kind] + 1, sizes[kind] * by) : Math.min(sizes[kind] - 1, sizes[kind] * by));
+    this.setBrush({ sizes: { ...sizes, [kind]: Math.min(300, Math.max(1, size)) } });
+  }
+
+  /** Drawing goes on the whole screen under the pointer, not into a part of it that would cut it off. */
+  private sheetAt(p: { x: number; y: number }): NodeId {
+    let id = this.containerAt(p);
+    while (id !== this._state.pageId && this.doc.nodes[id]!.parentId !== this._state.pageId) id = this.doc.nodes[id]!.parentId!;
+    return id;
+  }
+
+  setBrush(patch: Partial<BrushSettings>) {
+    const brush = { ...this._state.brush, ...patch };
+    keepBrush(brush);
+    this.set({ brush });
+  }
+
+  /** The middle that mirrored strokes go around: that of the screen being drawn on, or where the drawing began. */
+  mirrorMiddle(at: { x: number; y: number }): { x: number; y: number } {
+    const id = this.sheetAt(at);
+    if (id === this._state.pageId) return this.middle ?? at;
+    const b = worldBounds(this.doc, id);
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  }
+
+  /** What a stroke will look like, in page points. */
+  strokeShape(stroke: BrushStroke, middle: { x: number; y: number }): Subpath[] {
+    return mirrorOutline(strokeOutline(stroke), this._state.brush.mirror, middle);
+  }
+
+  addStroke(stroke: BrushStroke, middle: { x: number; y: number }) {
+    const { brush } = this._state;
+    const subs = this.strokeShape(stroke, middle);
+    if (!subs.length) return;
+    // A stroke that begins beside the screen and runs over it belongs on the screen.
+    const parentId = stroke.samples.map((p) => this.sheetAt(p)).find((id) => id !== this._state.pageId) ?? this._state.pageId;
+    if (parentId === this._state.pageId && brush.mirror > 1) this.middle ??= middle;
+    const label = BRUSHES.find((b) => b.kind === stroke.kind)!.label;
+    const free = this.doc.nodes[parentId]!.layout ? { positioning: "absolute" as const } : {};
+    const n = Number.parseInt(brush.color.slice(1), 16);
+    const color = { r: (n >> 16) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255, a: 1 };
+    const node = createNode("vector", { parentId, name: label, fills: [{ type: "solid", color }], strokes: [], opacity: brush.opacities[stroke.kind], ...free });
+    Object.assign(node, pathPatch(transformPath(subs, invert(worldMatrix(this.doc, parentId))), node));
+    // Hundreds of crumbs do not need their places to a thousandth of a pixel.
+    if (stroke.kind === "chalk" || stroke.kind === "spray") node.path = node.path!.replace(/(\.\d)\d+/g, "$1");
+    this.transact(stroke.kind === "fill" ? "Draw shape" : "Draw stroke", [{ op: "create", node }]);
+    this.store.breakMerge();
+    this.strokes.push(node.id);
+  }
+
+  /** Rub out the parts of drawn shapes under the stroke. */
+  async eraseStroke(stroke: BrushStroke, middle: { x: number; y: number }) {
+    const rubber = this.strokeShape(stroke, middle);
+    if (!rubber.length) return;
+    const { eraseOps } = await import("@viewport/engine/combine");
+    const ops = eraseOps(this.doc, this._state.pageId, stroke, rubber);
+    if (ops.length) this.transact("Erase", ops);
+    this.store.breakMerge();
+  }
+
+  /** Put the brush down. What was drawn becomes one thing that can be moved. */
+  private finishDrawing() {
+    const ids = this.strokes.filter((id) => this.doc.nodes[id]);
+    this.strokes = [];
+    this.middle = null;
+    const parentId = ids[0] && this.doc.nodes[ids[0]]!.parentId!;
+    const own = ids.filter((id) => this.doc.nodes[id]!.parentId === parentId);
+    if (!parentId || own.length < 2) return void (this._state = { ...this._state, selection: own });
+    const nodes = own.map((id) => this.doc.nodes[id]!);
+    const [x, y] = [Math.min(...nodes.map((n) => n.x)), Math.min(...nodes.map((n) => n.y))];
+    const count = Object.values(this.doc.nodes).filter((n) => n.type === "group" && n.name.startsWith("Drawing")).length + 1;
+    const free = this.doc.nodes[parentId]!.layout ? { positioning: "absolute" as const } : {};
+    const group = createNode("group", { parentId, name: `Drawing ${count}`, x, y, width: Math.max(...nodes.map((n) => n.x + n.width)) - x, height: Math.max(...nodes.map((n) => n.y + n.height)) - y, ...free });
+    const index = Math.max(...own.map((id) => this.doc.nodes[parentId]!.children.indexOf(id)));
+    this.transact("Finish drawing", [{ op: "create", node: group, index: index + 1 }, ...nodes.flatMap((n): Op[] => [{ op: "move", id: n.id, parentId: group.id }, { op: "update", id: n.id, set: { x: n.x - x, y: n.y - y, positioning: undefined } }])]);
+    this.store.breakMerge();
+    this._state = { ...this._state, selection: [group.id] };
+  }
+
   /** Show the points of a shape. A rectangle or ellipse becomes a drawn shape first. */
   editPath(id: NodeId) {
     const n = this.doc.nodes[id];
@@ -442,7 +572,7 @@ export class Editor {
     // In the order they are stacked, the lowest first.
     const stacked = [...ids].filter((id) => hasOutline(this.doc.nodes[id]!)).sort((a, b) => order(this.doc, a) - order(this.doc, b));
     if (stacked.length < 2) return;
-    const { combinePaths } = await import("./combine");
+    const { combinePaths } = await import("@viewport/engine/combine");
     if (!stacked.every((id) => this.doc.nodes[id])) return;
     const low = this.doc.nodes[stacked[0]!]!;
     const shapes = stacked.map((id) => ({ path: writePath(transformPath(outlineOf(this.doc.nodes[id]!), worldMatrix(this.doc, id))), evenOdd: !!this.doc.nodes[id]!.evenOdd }));
@@ -1005,6 +1135,14 @@ export class Editor {
   }
 
   /** A new phone, tablet or desktop screen, or a card, beside what is there. */
+  addCanvas(canvas: CanvasId): NodeId {
+    const { label, width, height } = CANVASES.find((c) => c.id === canvas)!;
+    const node = createNode("frame", { parentId: this.state.pageId, name: `${label} canvas`, ...this.nextSpot(), width, height, fills: [{ type: "solid", color: { r: 1, g: 1, b: 1, a: 1 } }] });
+    this.transact("Add canvas", [{ op: "create", node }]);
+    this.set({ selection: [node.id] });
+    return node.id;
+  }
+
   addPreset(preset: PresetId): NodeId {
     const { label, width, height } = PRESETS.find((p) => p.id === preset)!;
     const at = this.nextSpot();
