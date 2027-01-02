@@ -4,6 +4,10 @@
 
 A free, open-source design tool that runs in your browser and keeps your work on your computer. No account.
 
+[**Open the editor**](https://viewport-design.vercel.app/app/) · [Website](https://viewport-design.vercel.app) · [Docs](https://viewport-design.vercel.app/docs/)
+
+![The Viewport editor: ready-made parts and layers on the left, a bakery website on the canvas, and its settings on the right](apps/web/public/guide/editor.jpg)
+
 ## What you can do
 
 - **Build a page from ready-made parts.** Navbars, sections, forms and footers in four styles, or draw your own.
