@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Marked, type RendererThis, type Token, type Tokens } from "marked";
 import type { Plugin } from "vite";
 import { ACTIONS } from "../src/editor/shortcuts.ts";
-import { GROUPS, INSERTABLES } from "../../../packages/engine/src/index.ts";
+import { buildSiteFiles, GROUPS, INSERTABLES, parseDocument } from "../../../packages/engine/src/index.ts";
 import { type Category, HOME, pagesOf, SIDEBARS, type Sidebar } from "./sidebar.ts";
 
 /**
@@ -132,7 +132,11 @@ function parsePage(id: string): Page {
         return `<a href="${esc(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noreferrer"' : ""}>${words}</a>`;
       },
       image({ href, text }: Tokens.Image) {
-        const [width, height] = pictureSize(join(WEB, "public", href));
+        // A recording has a still of the same name, shown until it plays.
+        const film = href.endsWith(".webm");
+        const still = film ? href.replace(/webm$/, "jpg") : href;
+        const [width, height] = pictureSize(join(WEB, "public", still));
+        if (film) return `<video src="${esc(href)}" poster="${esc(still)}" aria-label="${esc(text)}" width="${width / 2}" height="${height / 2}" controls muted loop playsinline preload="none"></video>`;
         // Pictures are stored at twice the size they are shown, for sharp screens.
         return `<img src="${esc(href)}" alt="${esc(text)}" width="${width / 2}" height="${height / 2}" loading="lazy">`;
       },
@@ -270,6 +274,11 @@ ${toc ? `<nav class="toc" aria-label="On this page"><ul>${toc}</ul></nav>` : ""}
 
 const searchIndex = (pages: Map<string, Page>) => JSON.stringify([...pages.values()].flatMap((p) => p.sections.map((s) => ({ url: `${urlOf(p.id)}${s.id ? `#${s.id}` : ""}`, page: p.title, title: s.title, text: s.text }))));
 
+// ---------- the example website
+
+/** The example's pages, published from its design file, so that they always show what Viewport makes of it. */
+const examplePages = (): Map<string, string> => new Map(buildSiteFiles(parseDocument(readFileSync(join(WEB, "public/example/fold-and-ember.viewport"), "utf8"))).map((f) => [f.name, f.html]));
+
 // ---------- Vite
 
 const fileOf = (id: string) => join(WEB, "docs", id === HOME ? "" : id, "index.html").replaceAll("\\", "/");
@@ -280,6 +289,7 @@ export const docsEntries = (): Record<string, string> => Object.fromEntries(Obje
 export function docs(): Plugin {
   const byFile = new Map(Object.values(SIDEBARS).flatMap(pagesOf).map((id) => [fileOf(id), id]));
   let pages: Map<string, Page> | undefined;
+  let example: Map<string, string> | undefined;
   return {
     name: "viewport-docs",
     enforce: "pre",
@@ -289,7 +299,9 @@ export function docs(): Plugin {
       return id && renderDocsPage(id, (pages ??= loadPages()));
     },
     generateBundle() {
-      if (this.environment.name === "client") this.emitFile({ type: "asset", fileName: "docs/search.json", source: searchIndex((pages ??= loadPages())) });
+      if (this.environment.name !== "client") return;
+      this.emitFile({ type: "asset", fileName: "docs/search.json", source: searchIndex((pages ??= loadPages())) });
+      for (const [name, source] of examplePages()) this.emitFile({ type: "asset", fileName: `example/${name}`, source });
     },
     configureServer(server) {
       server.watcher.add(PAGES);
@@ -298,6 +310,9 @@ export function docs(): Plugin {
         const path = (req.url ?? "").split("?")[0]!;
         const id = path === "/docs/" ? HOME : /^\/docs\/([\w-]+)\/$/.exec(path)?.[1];
         try {
+          const shown = /^\/example\/([\w-]+\.html)?$/.exec(path);
+          const sample = shown && (example ??= examplePages()).get(shown[1] ?? "index.html");
+          if (sample) return void res.writeHead(200, { "Content-Type": "text/html" }).end(sample);
           if (path === "/docs/search.json") {
             const index = searchIndex(loadPages());
             return void res.writeHead(200, { "Content-Type": "application/json" }).end(index);

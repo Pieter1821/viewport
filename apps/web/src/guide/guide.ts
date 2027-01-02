@@ -40,6 +40,31 @@ const current = one<HTMLElement>('[aria-current="page"]', sidebar);
 // Long lists open at the page being read.
 if (current.offsetTop > sidebar.clientHeight - 80) sidebar.scrollTop = current.offsetTop - sidebar.clientHeight / 2;
 
+// ---------- recordings play while they are in view, until somebody pauses them
+
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const leftAlone = new WeakSet<Element>();
+  const watching = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        const film = target as HTMLVideoElement;
+        if (!isIntersecting) film.pause();
+        else if (!leftAlone.has(film)) film.play().catch(() => undefined);
+      }
+    },
+    { threshold: 0.5 },
+  );
+  for (const film of all<HTMLVideoElement>("article video")) {
+    watching.observe(film);
+    // Scrolling away pauses a recording too, but then it is no longer in view.
+    film.addEventListener("pause", () => {
+      const { top, bottom } = film.getBoundingClientRect();
+      if (Math.min(bottom, innerHeight) - Math.max(top, 0) > film.clientHeight / 2) leftAlone.add(film);
+    });
+    film.addEventListener("play", () => leftAlone.delete(film));
+  }
+}
+
 // ---------- tabs: choosing one chooses it everywhere
 
 const pick = (group: HTMLElement, name: string) => {
