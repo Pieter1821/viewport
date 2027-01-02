@@ -22,7 +22,6 @@ export const SIDEBARS: Record<"docs" | "mcp" | "api", Sidebar> = {
         open: true,
         pages: ["website", "responsive", "prototypes", "states", "animation", "dark-mode", "3d", "other-formats", "review", "handoff"],
       },
-      { label: "Migration", open: false, pages: ["from-figma"] },
       { label: "Integrations", open: false, pages: [{ to: "mcp-clients", label: "Claude, Codex, VS Code, Grok" }, "hosting", "run-locally"] },
       "limits",
     ],
