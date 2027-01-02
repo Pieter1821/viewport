@@ -6,7 +6,20 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const root = document.documentElement;
 if (!still) root.classList.add("moves");
 /** With three dimensions the flat ribbons stay away; they are for browsers that cannot draw them. */
-const solid = !still && "WebGL2RenderingContext" in window;
+let solid = !still && hasGraphicsChip();
+/** Without a graphics chip the processor would draw three dimensions, so slowly that the page sticks. */
+function hasGraphicsChip(): boolean {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    if (!gl) return false;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  } catch {
+    return false;
+  }
+}
 root.classList.toggle("solid", solid);
 
 const all = <T extends Element>(selector: string) => [...document.querySelectorAll<T>(selector)];
@@ -165,8 +178,14 @@ void document.fonts.ready.then(() => size(width, true));
 if (solid)
   void document.fonts.ready
     .then(() => import("./line"))
-    .then((l) => l.startLine(one<HTMLCanvasElement>(".line3d")))
-    .catch(() => root.classList.remove("solid"));
+    .then((l) => l.startLine(one<HTMLCanvasElement>(".line3d"), flat))
+    .catch(flat);
+/** Back to the painted ribbons. */
+function flat() {
+  solid = false;
+  root.classList.remove("solid");
+  look();
+}
 
 // The drawing board is fetched shortly before it is reached.
 new IntersectionObserver(([e], near) => {

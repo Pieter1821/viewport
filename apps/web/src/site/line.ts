@@ -123,8 +123,10 @@ function pencil() {
   return out;
 }
 
-export function startLine(canvas: HTMLCanvasElement) {
+/** `tooSlow` is called once, when this computer turns out not to keep up; the line is gone by then. */
+export function startLine(canvas: HTMLCanvasElement, tooSlow: () => void) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
+  let gone = false;
   const scene = new Scene();
   const light = new PMREMGenerator(renderer);
   scene.environment = light.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -169,6 +171,7 @@ export function startLine(canvas: HTMLCanvasElement) {
   };
 
   function lay() {
+    if (gone) return;
     wide = document.documentElement.clientWidth;
     high = innerHeight;
     const phone = wide < 720;
@@ -278,9 +281,21 @@ export function startLine(canvas: HTMLCanvasElement) {
   const spot = new Vector3();
   const aim = { x: 0, y: 0 };
 
+  /** How many of the latest frames took long enough to be felt. */
+  let [timed, slow] = [0, 0];
+
   function frame(now: number) {
     asked = false;
-    if (hidden) return;
+    if (hidden || gone) return;
+    const took = now - last;
+    // The first ones also wait for the page itself; a pause of a second is a window that was away.
+    if (last && took < 1000 && ++timed > 10) slow += took > 70 ? 1 : -slow / 30;
+    if (slow > 20) {
+      gone = true;
+      renderer.dispose();
+      renderer.forceContextLoss();
+      return tooSlow();
+    }
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     y = scrollY;
@@ -319,7 +334,7 @@ export function startLine(canvas: HTMLCanvasElement) {
     wake();
   }
   function wake() {
-    if (asked || hidden) return;
+    if (asked || hidden || gone) return;
     asked = true;
     requestAnimationFrame(frame);
   }

@@ -121,7 +121,9 @@ test("light and dark follow the device, can be switched, and carry over to the d
     });
   // A few stars, and not so many that they get in the way of the words.
   await expect.poll(lit).toBeGreaterThan(0.0003);
-  expect(await lit()).toBeLessThan(0.02);
+  // Where there is no third dimension they make the logo there, on purpose, so there are more.
+  const solid = await page.evaluate(() => document.documentElement.classList.contains("solid"));
+  expect(await lit()).toBeLessThan(solid ? 0.02 : 0.05);
   await expect(page.locator("#lapse")).toHaveAttribute("src", "/site/timelapse-dark.webm");
 
   await page.getByRole("button", { name: "Light mode" }).click();
@@ -213,6 +215,17 @@ test("flowers drawn on the homepage come along to the editor as layers", async (
 
 test("the line in three dimensions is drawn, and the page works without it", async ({ page, browser }) => {
   await page.goto("/");
+  // A browser without a graphics chip, as in CI, gets the painted ribbons and a page that scrolls well.
+  const chip = await page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    return !!gl && !!info && !/swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+  });
+  if (!chip) {
+    await expect(page.locator(".line3d")).toBeHidden();
+    await expect(page.locator(".ribbon").first()).toBeVisible();
+    return;
+  }
   await expect(page.locator(".line3d")).toBeVisible();
   // Something is painted in it: read from a picture, as the drawing itself is thrown away after every frame.
   await expect.poll(async () => (await page.locator(".line3d").screenshot()).length, { timeout: 15000 }).toBeGreaterThan(40_000);
