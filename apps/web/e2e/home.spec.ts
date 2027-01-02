@@ -137,6 +137,8 @@ test("with motion turned off, everything is in place without scrolling for it", 
 });
 
 test("the example can be published with its own Publish button", async ({ page }) => {
+  // Listening from the start: on a slow machine a listener added with the key press comes too late.
+  page.on("filechooser", () => {});
   await page.addInitScript(() => delete (window as any).showOpenFilePicker);
   await page.goto("/app/?new");
   await page.waitForFunction(() => (window as any).__viewport);
