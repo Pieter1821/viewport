@@ -60,3 +60,27 @@ test("the landing page shows the work, lets it be pressed and leads to the edito
   await expect(page.locator("dialog.start")).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test("the client link picture is never cut off at the side", async ({ page }) => {
+  for (const width of [1440, 1000, 600, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const picture = page.getByRole("img", { name: /opened from a client link/ });
+    await picture.scrollIntoViewIfNeeded();
+    // Wait for the styling, then compare its shape with the file's own.
+    await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth && Math.abs(i.clientWidth / i.clientHeight - i.naturalWidth / i.naturalHeight)), { message: String(width) }).toBeLessThan(0.02);
+    const fits = await picture.evaluate((i) => i.getBoundingClientRect().right <= i.parentElement!.getBoundingClientRect().right && i.getBoundingClientRect().top >= i.parentElement!.getBoundingClientRect().top);
+    expect(fits, String(width)).toBe(true);
+  }
+});
+
+test("a wrong address leads back to the site", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.goto("/404.html");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page does not exist.");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await expect(page.getByRole("link", { name: "Open the editor" })).toHaveAttribute("href", "/app/");
+  await expect(page.getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", "/docs/");
+  await page.getByRole("link", { name: "Go to the front page" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Design once/);
+});
