@@ -151,7 +151,8 @@ test("work survives a reload (browser working copy)", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("Survives reload");
 });
 
-test("large document stays interactive", async ({ page }) => {
+// Runs by itself after the others (see the e2e script): tests running next to it would slow the frames it times.
+test("large document stays interactive", { tag: "@speed" }, async ({ page }) => {
   await boot(page);
   // 100 frames x 100 layers = 10,100 nodes.
   const timing = await page.evaluate(async () => {

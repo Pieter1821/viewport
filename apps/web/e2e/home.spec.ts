@@ -12,9 +12,9 @@ test("the whole bakery runs on the homepage, on a desktop and a phone", async ({
     await expect(site.getByText("Fold & Ember").filter({ visible: true }).first()).toBeVisible();
     await page.locator("#example").screenshot({ path: info.outputPath(`${name}.png`) });
 
-    await window.getByRole("link", { name: "Menu" }).click();
-    await expect(window.getByRole("link", { name: "Menu" })).toHaveAttribute("aria-current", "page");
-    await expect(window.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    // It has its own menu; the page around it adds no second one.
+    await expect(window.getByRole("link")).toHaveCount(0);
+    await site.getByText("Order Fresh Today").filter({ visible: true }).first().click();
     await expect.poll(() => page.frame({ name: "bakery" })!.url()).toContain("menu.html");
     // The page around it stays where it is.
     expect(new URL(page.url()).pathname).toBe("/");
@@ -38,23 +38,29 @@ test("the screens land in one pile, and a name given at the close starts a desig
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("the timelapse shows every page being built, and can be stopped", async ({ page }) => {
+test("the timelapse shows every page being designed, and can be stopped", async ({ page }) => {
   await page.goto("/");
   const number = async () => Number((await page.locator("#layers").textContent())!.replace(/\D/g, ""));
-  const scenes = page.getByRole("group", { name: "Go to a page in the timelapse" });
-  await scenes.scrollIntoViewIfNeeded();
-  await expect(scenes.getByRole("button")).toHaveText(["Home", "Menu", "Product", "Custom cakes", "Visit us", "Checkout", "Design system"]);
+  await page.locator(".lapse").scrollIntoViewIfNeeded();
   await expect.poll(number).toBeGreaterThan(3);
-  await scenes.getByRole("button", { name: "Checkout" }).click();
+  await page.locator("#lapse").evaluate((v: HTMLVideoElement) => (v.currentTime = 28));
   await expect(page.locator("#screen")).toHaveText(/^Checkout/);
   await expect.poll(number).toBeGreaterThan(2500);
 
+  await page.locator(".film").hover();
   await page.getByRole("button", { name: "Pause the timelapse" }).click();
   const clock = () => page.locator("#lapse").evaluate((v: HTMLVideoElement) => v.currentTime);
   const stopped = await clock();
   await page.waitForTimeout(400);
   expect(await clock()).toBe(stopped);
   await expect(page.getByRole("button", { name: "Play the timelapse" })).toBeVisible();
+
+  // The whole of it fits in the window, controls and all.
+  for (const [width, height] of [[1440, 900], [1280, 720], [820, 1180]] as const) {
+    await page.setViewportSize({ width, height });
+    const box = (await page.locator(".lapse").boundingBox())!;
+    expect(box.height, `${width}x${height}`).toBeLessThan(height - 74);
+  }
 
   // At the end nothing is missing: as many layers as the design file has.
   const file = await (await page.request.get("/example/fold-and-ember.viewport")).json();
@@ -99,10 +105,11 @@ test("light and dark follow the device, can be switched, and carry over to the d
   await expect.poll(lit).toBeLessThan(0.01);
   await expect(page.locator("#lapse")).toHaveAttribute("src", "/site/timelapse-dark.webm");
 
-  await page.getByRole("button", { name: "Dark mode" }).click();
+  await page.getByRole("button", { name: "Light mode" }).click();
   await expect(html).toHaveAttribute("data-theme", "light");
   await expect(logo).toHaveAttribute("src", "/brand/mark-small-dark.svg");
   await expect(stars).toBeHidden();
+  await expect(page.getByRole("button", { name: "Dark mode" })).toBeVisible();
   await expect(page.locator("#lapse")).toHaveAttribute("src", "/site/timelapse.webm");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "light");
@@ -125,11 +132,13 @@ test("with motion turned off, everything is in place without scrolling for it", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator("html")).not.toHaveClass(/moves/);
-  for (const name of [/Stop drawing/, /Pull the edge/, /Made by hand/, /One file/, /And it stays yours/]) await expect(page.getByRole("heading", { name })).toBeVisible();
+  for (const name of [/Stop drawing/, /Watch a website/, /Made by hand/, /One file/, /And it stays yours/]) await expect(page.getByRole("heading", { name })).toBeVisible();
   expect(await page.locator("video").evaluateAll((all) => all.every((v) => (v as HTMLVideoElement).paused))).toBe(true);
 });
 
 test("the example can be published with its own Publish button", async ({ page }) => {
+  // Listening from the start: on a slow machine a listener added with the key press comes too late.
+  page.on("filechooser", () => {});
   await page.addInitScript(() => delete (window as any).showOpenFilePicker);
   await page.goto("/app/?new");
   await page.waitForFunction(() => (window as any).__viewport);

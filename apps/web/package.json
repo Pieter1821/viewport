@@ -8,7 +8,7 @@
     "build": "node ../../scripts/write-notices.mjs && vite build && vite build -c ../../server/vite.config.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
-    "e2e": "playwright test",
+    "e2e": "playwright test --grep-invert @speed && playwright test --grep @speed --workers=1",
     "brand": "node scripts/derive-logo.mjs"
   },
   "dependencies": {

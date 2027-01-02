@@ -15,7 +15,7 @@ const toggle = one<HTMLButtonElement>(".theme");
 const device = matchMedia("(prefers-color-scheme: dark)");
 function setTheme(dark: boolean) {
   root.dataset.theme = dark ? "dark" : "light";
-  toggle.ariaPressed = String(dark);
+  one(".theme span").textContent = dark ? "Light mode" : "Dark mode";
   // The recordings of the editor are made in both of its themes.
   for (const clip of all<HTMLVideoElement>("video[data-dark]")) {
     const day = (clip.dataset.day ??= clip.getAttribute("src")!);
@@ -67,11 +67,11 @@ const seen = new IntersectionObserver(
 for (const el of all("h1, .title, .sums")) seen.observe(el);
 
 // The window: the page inside is laid out at the width chosen, then shrunk to fit if it must.
-const frame = document.querySelector<HTMLIFrameElement>("#widths iframe")!;
-const pane = document.querySelector<HTMLElement>("#widths .screen")!;
+const frame = document.querySelector<HTMLIFrameElement>("#example iframe")!;
+const pane = document.querySelector<HTMLElement>("#example .screen")!;
 const grip = document.querySelector<HTMLButtonElement>(".grip")!;
 const stage = document.querySelector<HTMLElement>(".window-stage")!;
-const shell = document.querySelector<HTMLElement>("#widths .shell")!;
+const shell = document.querySelector<HTMLElement>("#example .shell")!;
 const readout = document.querySelector<HTMLOutputElement>("#size")!;
 const presets = all<HTMLButtonElement>(".sizes button");
 const [NARROW, WIDE] = [390, 1280];
@@ -115,28 +115,6 @@ addEventListener("resize", () => size(width));
 // A phone opens on the phone layout, where the words can be read.
 size(stage.clientWidth < 600 ? NARROW : WIDE);
 
-// The bakery: its pages are links into the window, and the one on show is marked, also after a click inside it.
-const bakery = document.querySelector<HTMLElement>("#bakery")!;
-const shop = bakery.querySelector<HTMLIFrameElement>("iframe")!;
-const shopPane = bakery.querySelector<HTMLElement>(".screen")!;
-const fitShop = () => {
-  const room = shopPane.clientWidth;
-  const across = room < 600 ? NARROW : WIDE;
-  const scale = room / across;
-  shop.style.width = `${across}px`;
-  shop.style.height = `${shopPane.clientHeight / scale}px`;
-  shop.style.scale = String(scale);
-};
-fitShop();
-addEventListener("resize", fitShop);
-shop.addEventListener("load", () => {
-  const page = shop.contentWindow!.location.pathname;
-  for (const a of bakery.querySelectorAll<HTMLAnchorElement>(".sizes a")) {
-    if (a.pathname === page) a.setAttribute("aria-current", "page");
-    else a.removeAttribute("aria-current");
-  }
-});
-
 // The poster turns towards the pointer.
 const tilt = document.querySelector<HTMLElement>(".tilt")!;
 tilt.addEventListener("pointermove", (e) => {
@@ -156,27 +134,19 @@ const playing = new IntersectionObserver((entries) => {
     else clip.pause();
   }
 });
+// The timelapse is fetched a screen early, so that it is already moving when it comes into view.
+if (!still)
+  new IntersectionObserver(([e], early) => {
+    if (!e!.isIntersecting) return;
+    lapse.preload = "auto";
+    early.disconnect();
+  }, { rootMargin: "100% 0px" }).observe(lapse);
 for (const clip of still ? [] : all<HTMLVideoElement>("video")) playing.observe(clip);
 
 // ---------- the timelapse
 // What is on screen at any moment is known, so the count beside it is the real one.
 const layers = one<HTMLOutputElement>("#layers");
 const screenName = one<HTMLElement>("#screen");
-const pages = timelapse.screens.filter((s) => !s.name.endsWith("(phone)"));
-const stops = pages.map((page, i) => {
-  const from = page.frame / timelapse.fps;
-  const to = (pages[i + 1]?.frame ?? timelapse.frames) / timelapse.fps;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = page.name;
-  button.addEventListener("click", () => {
-    lapse.preload = "auto";
-    lapse.currentTime = from + 0.02;
-    if (!still) setPaused(false);
-  });
-  one(".scenes").append(button);
-  return { from, to, button };
-});
 function count(t = lapse.currentTime) {
   const frame = t * timelapse.fps;
   const at = timelapse.screens.findLastIndex((s) => s.frame <= frame);
@@ -184,12 +154,11 @@ function count(t = lapse.currentTime) {
   const end = timelapse.screens[at + 1]?.frame ?? timelapse.frames - 75;
   const part = Math.min(1, (frame - now.frame) / (end - now.frame));
   layers.value = Math.min(timelapse.layers, Math.round(now.from + (now.to - now.from) * part)).toLocaleString("en-GB").replace(",", " ");
-  screenName.textContent = now.name;
-  for (const s of stops) s.button.style.setProperty("--done", String(Math.min(1, Math.max(0, (t - s.from) / (s.to - s.from)))));
+  screenName.textContent = now.name.replace(" (phone)", ", phone");
 }
 function setPaused(on: boolean) {
   paused = on;
-  play.textContent = on ? "Play" : "Pause";
+  play.classList.toggle("paused", on);
   play.ariaLabel = on ? "Play the timelapse" : "Pause the timelapse";
   if (on) lapse.pause();
   else void lapse.play().catch(() => {});
@@ -239,7 +208,7 @@ const opening = one<HTMLElement>(".opening");
 const bands = all<HTMLElement>(".band");
 const parts = all<HTMLElement>(".part");
 /** These arrive tilted and are straight by the time they are read. */
-const arriving = [one<HTMLElement>(".lapse"), bakery, ...parts];
+const arriving = [one<HTMLElement>(".lapse"), stage, ...parts];
 all<HTMLElement>(".card").forEach((card, i) => card.style.setProperty("--n", String(i)));
 all<HTMLElement>(".stickers .sticker").forEach((s, i) => s.style.setProperty("--n", String(i)));
 
